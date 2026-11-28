@@ -1,4 +1,4 @@
-/*	$OpenBSD: ufs_lookup.c,v 1.61 2024/02/03 18:51:58 beck Exp $	*/
+/*	$OpenBSD: ufs_lookup.c,v 1.62 2026/11/28 17:45:09 gnezdo Exp $	*/
 /*	$NetBSD: ufs_lookup.c,v 1.7 1996/02/09 22:36:06 christos Exp $	*/
 
 /*
@@ -596,7 +596,7 @@ ufs_dirbad(struct inode *ip, doff_t offset, char *how)
 	mp = ITOV(ip)->v_mount;
 	(void)printf("%s: bad dir ino %u at offset %d: %s\n",
 	    mp->mnt_stat.f_mntonname, ip->i_number, offset, how);
-	if ((mp->mnt_stat.f_flags & MNT_RDONLY) == 0)
+	if ((mp->mnt_flag & MNT_RDONLY) == 0)
 		panic("bad dir");
 }
 
