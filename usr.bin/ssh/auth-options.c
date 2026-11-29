@@ -1,4 +1,4 @@
-/* $OpenBSD: auth-options.c,v 1.105 2026/11/20 22:52:55 djm Exp $ */
+/* $OpenBSD: auth-options.c,v 1.106 2026/11/29 08:54:53 djm Exp $ */
 /*
  * Copyright (c) 2018 Damien Miller <djm@mindrot.org>
  *
@@ -76,6 +76,7 @@ cert_option_list(struct sshauthopt *opts, struct sshbuf *oblob,
 	char *name = NULL;
 	struct sshbuf *c = NULL, *data = NULL;
 	int r, ret = -1, found;
+	u_int nunsupported = 0;
 
 	if ((c = sshbuf_fromb(oblob)) == NULL) {
 		error_f("sshbuf_fromb failed");
@@ -165,7 +166,11 @@ cert_option_list(struct sshauthopt *opts, struct sshbuf *oblob,
 				error("Certificate critical option \"%s\" "
 				    "is not supported", name);
 				goto out;
-			} else {
+			} else if (nunsupported++ == 0) {
+				/*
+				 * Only log the first one; a certificate
+				 * may contain an arbitrary number of them.
+				 */
 				logit("Certificate extension \"%s\" "
 				    "is not supported", name);
 			}
@@ -176,6 +181,10 @@ cert_option_list(struct sshauthopt *opts, struct sshbuf *oblob,
 		}
 		free(name);
 		name = NULL;
+	}
+	if (nunsupported > 1) {
+		logit("Certificate has %u unsupported extensions",
+		    nunsupported);
 	}
 	/* successfully parsed all options */
 	ret = 0;
