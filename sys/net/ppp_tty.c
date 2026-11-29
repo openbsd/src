@@ -1,4 +1,4 @@
-/*	$OpenBSD: ppp_tty.c,v 1.56 2025/07/07 02:28:50 jsg Exp $	*/
+/*	$OpenBSD: ppp_tty.c,v 1.57 2026/11/29 09:20:40 yasuoka Exp $	*/
 /*	$NetBSD: ppp_tty.c,v 1.12 1997/03/24 21:23:10 christos Exp $	*/
 
 /*
@@ -743,7 +743,7 @@ ppp_timeout(void *x)
 void
 ppppkt(struct ppp_softc *sc)
 {
-    struct ppp_pkt **pktp, *pkt;
+    struct ppp_pkt **pktp, *pkt, *prev = NULL;
     int len;
     int s;
 
@@ -756,10 +756,11 @@ ppppkt(struct ppp_softc *sc)
 	    if (pkt == NULL)
 		break;
 	    PKT_NEXT(pkt) = NULL;
-	    PKT_PREV(pkt) = *pktp;
 	    PKT_LEN(pkt) = 0;
 	    *pktp = pkt;
 	}
+	PKT_PREV(pkt) = prev;
+	prev = pkt;
 	pktp = &PKT_NEXT(pkt);
     }
     splx(s);
@@ -894,8 +895,9 @@ pppinput(int c, struct tty *tp)
 
 	/* excise this mbuf chain */
 	pkt = sc->sc_pkt;
-	sc->sc_pkt = sc->sc_pktc = PKT_NEXT(sc->sc_pktc);
-	PKT_NEXT(pkt) = NULL;
+	sc->sc_pkt = PKT_NEXT(sc->sc_pktc);
+	PKT_NEXT(sc->sc_pktc) = NULL;
+	sc->sc_pktc = sc->sc_pkt;
 
 	ppppktin(sc, pkt, sc->sc_flags & SC_PKTLOST);
 	if (sc->sc_flags & SC_PKTLOST) {

@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ppp.c,v 1.125 2026/11/08 08:42:55 miod Exp $	*/
+/*	$OpenBSD: if_ppp.c,v 1.126 2026/11/29 09:20:40 yasuoka Exp $	*/
 /*	$NetBSD: if_ppp.c,v 1.39 1997/05/17 21:11:59 christos Exp $	*/
 
 /*
@@ -1593,7 +1593,7 @@ ppp_pkt_mbuf(struct ppp_pkt *pkt0)
 
 fail:
 	m_freem(m0);
-	ppp_pkt_free(pkt0);
+	ppp_pkt_free(pkt);
 	return (NULL);
 }
 
