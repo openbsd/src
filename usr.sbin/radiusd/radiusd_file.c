@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_file.c,v 1.10 2026/09/06 18:59:22 deraadt Exp $	*/
+/*	$OpenBSD: radiusd_file.c,v 1.11 2026/11/29 07:33:23 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -144,6 +144,9 @@ main(int argc, char *argv[])
 		err(EXIT_FAILURE, "Receieved IMSG_RADIUSD_FILE_PARAMS "
 		    "message is wrong size");
 	paramsp = imsg.data;
+	if (memchr(paramsp->path, '\0', sizeof(paramsp->path)) == NULL)
+		err(EXIT_FAILURE, "Receieved IMSG_RADIUSD_FILE_PARAMS "
+		    "path is not null terminated");
 	if (paramsp->path[0] != '\0') {
 		strlcpy(pathdb, paramsp->path, sizeof(pathdb));
 		strlcat(pathdb, ".db", sizeof(pathdb));
