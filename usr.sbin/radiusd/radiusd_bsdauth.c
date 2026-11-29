@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_bsdauth.c,v 1.22 2026/09/06 18:59:22 deraadt Exp $	*/
+/*	$OpenBSD: radiusd_bsdauth.c,v 1.23 2026/11/29 07:27:44 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -145,12 +145,10 @@ main(int argc, char *argv[])
 				}
 				args = (struct auth_usercheck_args *)imsg.data;
 
-				if (datalen < sizeof(struct auth_usercheck_args)
-				    + args->userlen + args->passlen) {
-					syslog(LOG_ERR, "Short message");
-					break;
-				}
-				if (args->userlen < 1 || args->passlen < 1) {
+				if (args->userlen < 1 || args->passlen < 1 ||
+				    args->userlen > datalen - sizeof(*args) ||
+				    args->passlen > datalen - sizeof(*args) -
+				    args->userlen) {
 					syslog(LOG_ERR, "Broken message");
 					break;
 				}
@@ -185,13 +183,10 @@ main(int argc, char *argv[])
 					break;
 				}
 				args = (struct auth_groupcheck_args *)imsg.data;
-				if (datalen <
-				    sizeof(struct auth_groupcheck_args) +
-				    args->userlen + args->grouplen) {
-					syslog(LOG_ERR, "Short message");
-					break;
-				}
-				if (args->userlen < 1 || args->grouplen < 1) {
+				if (args->userlen < 1 || args->grouplen < 1 ||
+				    args->userlen > datalen - sizeof(*args) ||
+				    args->grouplen > datalen - sizeof(*args) -
+				    args->userlen) {
 					syslog(LOG_ERR, "Broken message");
 					break;
 				}
