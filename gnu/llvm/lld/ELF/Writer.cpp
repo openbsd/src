@@ -2016,8 +2016,15 @@ template <class ELFT> void Writer<ELFT>::finalizeSections() {
     }
   }
 
+#if defined(__OpenBSD__)
+  if (ctx.in.mipsStubs)
+    ctx.in.mipsStubs->addSymbols();
+#endif
   if (ctx.in.mipsGot)
     ctx.in.mipsGot->build();
+#if defined(__OpenBSD__)
+  finalizeSynthetic(ctx, ctx.in.mipsStubs.get());
+#endif
 
   removeUnusedSyntheticSections(ctx);
   ctx.script->diagnoseOrphanHandling();
