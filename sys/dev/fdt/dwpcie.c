@@ -1,4 +1,4 @@
-/*	$OpenBSD: dwpcie.c,v 1.65 2026/09/28 19:00:05 tobhe Exp $	*/
+/*	$OpenBSD: dwpcie.c,v 1.66 2026/11/29 19:41:21 kettenis Exp $	*/
 /*
  * Copyright (c) 2018 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -1416,7 +1416,7 @@ dwpcie_fu740_init(struct dwpcie_softc *sc)
 {
 	sc->sc_num_viewport = 8;
 
-	return 0;
+	return dwpcie_msi_init(sc);
 }
 
 /* SpacemiT K1 registers */
