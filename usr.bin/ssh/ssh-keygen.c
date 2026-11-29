@@ -1,4 +1,4 @@
-/* $OpenBSD: ssh-keygen.c,v 1.509 2026/11/29 05:31:01 djm Exp $ */
+/* $OpenBSD: ssh-keygen.c,v 1.510 2026/11/29 08:29:27 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1994 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -3303,6 +3303,7 @@ do_download_sk(const char *skprovider, const char *device)
 	char *fp, *pin = NULL, *pass = NULL, *path, *pubpath;
 	const char *ext;
 	struct sshkey *key;
+	struct stat st;
 
 	if (skprovider == NULL)
 		fatal("Cannot download keys without provider");
@@ -3342,9 +3343,17 @@ do_download_sk(const char *skprovider, const char *device)
 		    key->type == KEY_ECDSA_SK ? "ecdsa_sk" : "ed25519_sk",
 		    *ext == '\0' ? "" : "_", ext);
 
-		/* If the file already exists, ask the user to confirm. */
-		if (!confirm_overwrite(path)) {
+		xasprintf(&pubpath, "%s.pub", path);
+
+		/*
+		 * If either file already exists, ask the user to confirm.
+		 * The name is chosen by the token, so the public key file
+		 * may exist without the private one (e.g. a certificate).
+		 */
+		if (!confirm_overwrite(stat(path, &st) == 0 ?
+		    path : pubpath)) {
 			free(path);
+			free(pubpath);
 			break;
 		}
 
@@ -3356,6 +3365,7 @@ do_download_sk(const char *skprovider, const char *device)
 		    openssh_format_cipher, rounds)) != 0) {
 			error_r(r, "Saving key \"%s\" failed", path);
 			free(path);
+			free(pubpath);
 			break;
 		}
 		if (!quiet) {
@@ -3366,7 +3376,6 @@ do_download_sk(const char *skprovider, const char *device)
 		}
 
 		/* Save public key too */
-		xasprintf(&pubpath, "%s.pub", path);
 		free(path);
 		if ((r = sshkey_save_public(key, pubpath,
 		    key->sk_application)) != 0) {
