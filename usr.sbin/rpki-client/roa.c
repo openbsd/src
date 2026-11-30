@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.100 2026/11/30 11:57:02 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.101 2026/11/30 11:58:28 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -59,7 +59,7 @@ ASN1_SEQUENCE(ROAIPAddress) = {
 	ASN1_OPT(ROAIPAddress, maxLength, ASN1_INTEGER),
 } ASN1_SEQUENCE_END(ROAIPAddress);
 
-/* XXX - This is very similar to vrpcmp() below. Can we dedup? */
+/* XXX - very similar to vrpcmp() below apart from prefixlen. Can we dedup? */
 static int
 roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 {
@@ -445,6 +445,7 @@ roa_insert_vrps(struct vrp_tree *tree, struct roa *roa, struct repo *rp)
 	}
 }
 
+/* XXX - can we dedup with ccr_vrp_cmp()? asid priority and prefixlen differ. */
 static inline int
 vrpcmp(struct vrp *a, struct vrp *b)
 {
@@ -454,6 +455,7 @@ vrpcmp(struct vrp *a, struct vrp *b)
 		return 1;
 	if (a->afi < b->afi)
 		return -1;
+
 	switch (a->afi) {
 	case AFI_IPV4:
 		rv = memcmp(&a->addr.addr, &b->addr.addr, 4);
@@ -473,6 +475,7 @@ vrpcmp(struct vrp *a, struct vrp *b)
 		return 1;
 	if (a->addr.prefixlen > b->addr.prefixlen)
 		return -1;
+
 	if (a->maxlength < b->maxlength)
 		return 1;
 	if (a->maxlength > b->maxlength)
