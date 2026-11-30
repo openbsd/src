@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_ipcp.c,v 1.29 2026/11/30 11:16:45 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_ipcp.c,v 1.30 2026/11/30 11:30:04 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 Internet Initiative Japan Inc.
@@ -1153,7 +1153,7 @@ ipcp_accounting_request(void *ctx, u_int q_id, const u_char *pkt,
 			    (type == RADIUS_ACCT_STATUS_TYPE_ACCT_ON)
 			    ? "Receive Acct-On" : "Receive Acct-Off");
 		}
-		return;
+		goto out;
 	}
 
 	if (radius_get_ipv4_attr(radpkt, RADIUS_TYPE_FRAMED_IP_ADDRESS, &addr4)
