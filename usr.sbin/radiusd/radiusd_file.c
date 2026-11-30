@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_file.c,v 1.11 2026/11/29 07:33:23 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_file.c,v 1.12 2026/11/30 00:02:57 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -193,7 +193,7 @@ parent_dispatch_main(struct module_file_params *params, struct imsgbuf *ibuf,
 {
 	size_t				 datalen, entsz, passz;
 	const char			*username;
-	char				*buf, *db[2], *str;
+	char				*buf = NULL, *db[2], *str = NULL;
 	int				 ret;
 	struct module_file_userinfo	*ent;
 
@@ -230,8 +230,12 @@ parent_dispatch_main(struct module_file_params *params, struct imsgbuf *ibuf,
 		freezero(ent, entsz);
 		break;
 	}
+	free(str);
+	free(buf);
 	return;
  on_error:
+	free(str);
+	free(buf);
 	imsg_compose(ibuf, IMSG_RADIUSD_FILE_NG, 0, -1, -1, NULL, 0);
 }
 
