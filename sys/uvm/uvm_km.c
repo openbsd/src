@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_km.c,v 1.160 2026/06/23 14:40:40 bluhm Exp $	*/
+/*	$OpenBSD: uvm_km.c,v 1.161 2026/11/30 20:19:57 kettenis Exp $	*/
 /*	$NetBSD: uvm_km.c,v 1.42 2001/01/14 02:10:01 thorpej Exp $	*/
 
 /* 
@@ -185,10 +185,8 @@ uvm_km_init(vaddr_t base, vaddr_t start, vaddr_t end)
 	
 	kernel_map = &kernel_map_store;
 
-#ifndef __HAVE_PMAP_DIRECT
 	/* allow km_alloc calls before uvm_km_thread starts */
 	mtx_init(&uvm_km_pages.mtx, IPL_VM);
-#endif
 }
 
 /*
@@ -312,26 +310,6 @@ uvm_km_pgremove_intrsafe(vaddr_t start, vaddr_t end)
 	pmap_kremove(start, end - start);
 }
 
-#if defined(__HAVE_PMAP_DIRECT)
-/*
- * uvm_km_page allocator, __HAVE_PMAP_DIRECT arch
- * On architectures with machine memory direct mapped into a portion
- * of KVM, we have very little work to do.  Just get a physical page,
- * and find and return its VA.
- */
-void
-uvm_km_page_init(void)
-{
-	/* nothing */
-}
-
-void
-uvm_km_page_lateinit(void)
-{
-	/* nothing */
-}
-
-#else
 /*
  * uvm_km_page allocator, non __HAVE_PMAP_DIRECT archs
  * This is a special allocator that uses a reserve of free pages
@@ -522,7 +500,6 @@ uvm_km_doputpage(struct uvm_km_free_page *fp)
 	uvm_pagefree(pg);
 	return (nextfp);
 }
-#endif	/* !__HAVE_PMAP_DIRECT */
 
 void *
 km_alloc(size_t sz, const struct kmem_va_mode *kv,
@@ -551,10 +528,6 @@ km_alloc(size_t sz, const struct kmem_va_mode *kv,
 		pla_flags |= UVM_PLA_ZERO;
 
 	pla_align = kp->kp_align;
-#ifdef __HAVE_PMAP_DIRECT
-	if (pla_align < kv->kv_align)
-		pla_align = kv->kv_align;
-#endif
 	pla_maxseg = kp->kp_maxseg;
 	if (pla_maxseg == 0)
 		pla_maxseg = sz / PAGE_SIZE;
@@ -565,21 +538,6 @@ km_alloc(size_t sz, const struct kmem_va_mode *kv,
 		return (NULL);
 	}
 
-#ifdef __HAVE_PMAP_DIRECT
-	/*
-	 * Only use direct mappings for single page or single segment
-	 * allocations.
-	 */
-	if (kv->kv_singlepage || kp->kp_maxseg == 1) {
-		while ((pg = TAILQ_FIRST(&pgl)) != NULL) {
-			TAILQ_REMOVE(&pgl, pg, pageq);
-			va = pmap_map_direct(pg);
-			if (sva == 0)
-				sva = va;
-		}
-		return ((void *)sva);
-	}
-#endif
 alloc_va:
 	prot = PROT_READ | PROT_WRITE;
 
@@ -592,9 +550,6 @@ alloc_va:
 
 	if (kv->kv_singlepage) {
 		KASSERT(sz == PAGE_SIZE);
-#ifdef __HAVE_PMAP_DIRECT
-		panic("km_alloc: DIRECT single page");
-#else
 		mtx_enter(&uvm_km_pages.mtx);
 		while (uvm_km_pages.free == 0) {
 			if (kd->kd_waitok == 0) {
@@ -613,7 +568,6 @@ alloc_va:
 			wakeup(&uvm_km_pages.km_proc);
 		}
 		mtx_leave(&uvm_km_pages.mtx);
-#endif
 	} else {
 		struct uvm_object *uobj = NULL;
 
@@ -664,17 +618,6 @@ km_free(void *v, size_t sz, const struct kmem_va_mode *kv,
 	if (kp->kp_nomem)
 		goto free_va;
 
-#ifdef __HAVE_PMAP_DIRECT
-	if (kv->kv_singlepage || kp->kp_maxseg == 1) {
-		TAILQ_INIT(&pgl);
-		for (va = sva; va < eva; va += PAGE_SIZE) {
-			pg = pmap_unmap_direct(va);
-			TAILQ_INSERT_TAIL(&pgl, pg, pageq);
-		}
-		uvm_pglistfree(&pgl);
-		return;
-	}
-#else
 	if (kv->kv_singlepage) {
 		struct uvm_km_free_page *fp = v;
 
@@ -686,7 +629,6 @@ km_free(void *v, size_t sz, const struct kmem_va_mode *kv,
 		mtx_leave(&uvm_km_pages.mtx);
 		return;
 	}
-#endif
 
 	if (kp->kp_pageable) {
 		pmap_remove(pmap_kernel(), sva, eva);

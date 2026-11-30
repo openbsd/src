@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_km.h,v 1.15 2017/05/11 00:42:05 dlg Exp $	*/
+/*	$OpenBSD: uvm_km.h,v 1.16 2026/11/30 20:19:57 kettenis Exp $	*/
 /*	$NetBSD: uvm_km.h,v 1.9 1999/06/21 17:25:11 thorpej Exp $	*/
 
 /*
@@ -49,8 +49,6 @@ void uvm_km_page_lateinit(void);
 void uvm_km_pgremove(struct uvm_object *, vaddr_t, vaddr_t);
 void uvm_km_pgremove_intrsafe(vaddr_t, vaddr_t);
 
-#if !defined(__HAVE_PMAP_DIRECT)
-
 #define UVM_KM_PAGES_LOWAT_MAX	(2048)
 #define UVM_KM_PAGES_HIWAT_MAX	(4 * UVM_KM_PAGES_LOWAT_MAX)
 
@@ -75,7 +73,6 @@ struct uvm_km_pages {
 };
 
 extern struct uvm_km_pages uvm_km_pages;
-#endif	/* _HAVE_PMAP_DIRECT */
 
 #endif /* _KERNEL */
 

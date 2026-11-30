@@ -1,4 +1,4 @@
-/*	$OpenBSD: pmap.c,v 1.191 2026/06/04 05:22:04 mlarkin Exp $	*/
+/*	$OpenBSD: pmap.c,v 1.192 2026/11/30 20:19:57 kettenis Exp $	*/
 /*	$NetBSD: pmap.c,v 1.3 2003/05/08 18:13:13 thorpej Exp $	*/
 
 /*
@@ -962,7 +962,7 @@ pmap_randomize(void)
 	paddr_t pml4pa;
 	int i;
 
-	pml4va = km_alloc(PAGE_SIZE, &kv_page, &kp_zero, &kd_nowait);
+	pml4va = km_alloc(PAGE_SIZE, &kv_any, &kp_zero, &kd_nowait);
 	if (pml4va == NULL)
 		panic("%s: km_alloc failed", __func__);
 
@@ -1011,7 +1011,7 @@ pmap_randomize_level(pd_entry_t *pde, int level)
 	if (level < PTP_LEVELS - 1 && (*pde & PG_PS))
 		return;
 
-	new_pd_va = km_alloc(PAGE_SIZE, &kv_page, &kp_zero, &kd_nowait);
+	new_pd_va = km_alloc(PAGE_SIZE, &kv_any, &kp_zero, &kd_nowait);
 	if (new_pd_va == NULL)
 		panic("%s: cannot allocate page for L%d page directory",
 		    __func__, level);
