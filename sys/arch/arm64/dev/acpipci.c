@@ -1,4 +1,4 @@
-/*	$OpenBSD: acpipci.c,v 1.44 2026/01/06 11:51:33 patrick Exp $	*/
+/*	$OpenBSD: acpipci.c,v 1.45 2026/11/30 21:39:07 kettenis Exp $	*/
 /*
  * Copyright (c) 2018 Mark Kettenis
  *
@@ -638,6 +638,8 @@ acpipci_intr_establish(void *v, pci_intr_handle_t ih, int level,
 
 		/* Map Requester ID through IORT to get sideband data. */
 		data = acpipci_iort_map_msi(ih.ih_pc, ih.ih_tag, &ic);
+		if (ih.ih_type == PCI_MSI)
+			addr = ih.ih_intrpin;
 		cookie = ic->ic_establish_msi(ic->ic_cookie, &addr,
 		    &data, level, ci, func, arg, name);
 		if (cookie == NULL)
