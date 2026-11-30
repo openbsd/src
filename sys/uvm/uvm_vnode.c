@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_vnode.c,v 1.154 2026/11/08 08:42:55 miod Exp $	*/
+/*	$OpenBSD: uvm_vnode.c,v 1.155 2026/11/30 20:54:46 kettenis Exp $	*/
 /*	$NetBSD: uvm_vnode.c,v 1.36 2000/11/24 20:34:01 chs Exp $	*/
 
 /*
@@ -268,6 +268,7 @@ uvn_reference(struct uvm_object *uobj)
 		panic("uvn_reference: invalid state");
 	}
 #endif
+	KASSERT(uobj->uo_refs > 0);
 	atomic_inc_int(&uobj->uo_refs);
 	rw_exit(uobj->vmobjlock);
 }

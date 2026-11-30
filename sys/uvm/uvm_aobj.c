@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_aobj.c,v 1.123 2026/09/06 21:01:30 kirill Exp $	*/
+/*	$OpenBSD: uvm_aobj.c,v 1.124 2026/11/30 20:54:46 kettenis Exp $	*/
 /*	$NetBSD: uvm_aobj.c,v 1.39 2001/02/18 21:19:08 chs Exp $	*/
 
 /*
@@ -784,6 +784,7 @@ uao_reference(struct uvm_object *uobj)
 	if (UVM_OBJ_IS_KERN_OBJECT(uobj))
 		return;
 
+	KASSERT(uobj->uo_refs > 0);
 	atomic_inc_int(&uobj->uo_refs);
 }
 

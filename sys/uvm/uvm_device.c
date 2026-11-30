@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_device.c,v 1.68 2024/12/15 11:02:59 mpi Exp $	*/
+/*	$OpenBSD: uvm_device.c,v 1.69 2026/11/30 20:54:46 kettenis Exp $	*/
 /*	$NetBSD: uvm_device.c,v 1.30 2000/11/25 06:27:59 chs Exp $	*/
 
 /*
@@ -231,6 +231,7 @@ static void
 udv_reference(struct uvm_object *uobj)
 {
 	rw_enter(uobj->vmobjlock, RW_WRITE);
+	KASSERT(uobj->uo_refs > 0);
 	uobj->uo_refs++;
 	rw_exit(uobj->vmobjlock);
 }
