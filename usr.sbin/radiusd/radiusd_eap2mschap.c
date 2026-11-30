@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_eap2mschap.c,v 1.4 2024/09/15 05:31:23 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_eap2mschap.c,v 1.5 2026/11/30 08:49:03 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 Internet Initiative Japan Inc.
@@ -567,8 +567,9 @@ eap_recv_mschap(struct eap2mschap *self, struct access_req *req,
 		radius_put_raw_attr(radres, RADIUS_TYPE_STATE, req->state,
 		    sizeof(req->state));
 		/* notice authenticated username */
-		radius_put_string_attr(radres, RADIUS_TYPE_USER_NAME,
-		    req->username);
+		if (req->username != NULL)
+			radius_put_string_attr(radres, RADIUS_TYPE_USER_NAME,
+			    req->username);
 		radius_put_message_authenticator(radres, "");	/* dummy */
 
 		/* restore attributes */
