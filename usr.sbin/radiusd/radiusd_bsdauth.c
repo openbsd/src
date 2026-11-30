@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_bsdauth.c,v 1.23 2026/11/29 07:27:44 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_bsdauth.c,v 1.24 2026/11/30 14:06:38 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -381,6 +381,7 @@ module_bsdauth_userpass(void *ctx, u_int q_id, const char *user,
 			if (imsgbuf_read(&module->ibuf) != 1)
 				fatal("imsgbuf_read() failed in "
 				    "module_bsdauth_userpass()");
+			imsg_free(&imsg);
 			if (imsgbuf_get(&module->ibuf, &imsg) <= 0)
 				fatal("imsgbuf_get() failed in "
 				    "module_bsdauth_userpass()");
