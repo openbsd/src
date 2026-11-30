@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.505 2026/11/27 22:30:40 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.506 2026/11/30 20:02:07 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -2791,7 +2791,7 @@ sysctl_sysvipc(int *name, u_int namelen, void *where, size_t *sizep)
 			return (ENOMEM);
 		}
 
-		avail = infolen = min(*sizep, infolen);
+		avail = infolen = ulmin(*sizep, infolen);
 		info = malloc(infolen, M_TEMP, M_WAITOK | M_ZERO);
 
 		memcpy(&info->seminfo, &seminfo_tmp, sizeof(info->seminfo));
@@ -2850,7 +2850,7 @@ sysctl_sysvipc(int *name, u_int namelen, void *where, size_t *sizep)
 			return (ENOMEM);
 		}
 
-		avail = infolen = min(*sizep, infolen); 
+		avail = infolen = ulmin(*sizep, infolen); 
 		info = malloc(infolen, M_TEMP, M_WAITOK | M_ZERO);
 
 		memcpy(&info->shminfo, &shminfo_tmp, sizeof(info->shminfo));
