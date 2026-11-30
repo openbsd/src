@@ -7,6 +7,7 @@ tcp_closing	FIN packets are retransmitted in CLOSING state
 tcp_established	data packets are retransmitted in ESTABLISHED state
 tcp_finwait	FIN retransmitted in FIN_WAIT_1 and goto FIN_WAIT_2 state
 tcp_finwaitidle	FIN_WAIT_2 after close is dropped on idle timeout
+tcp_finwaitkeep	FIN_WAIT_2 after close is dropped although peer sends ACK
 tcp_keepalive	RST is sent in ESTABLISHED state after keepalive timeout
 tcp_lastack	FIN packets are retransmitted in LAST_ACK state
 tcp_reassfull	reassembly queue length is limited for out of order segments

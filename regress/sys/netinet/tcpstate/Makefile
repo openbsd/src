@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.8 2026/11/27 14:07:19 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.9 2026/11/30 20:41:44 bluhm Exp $
 
 # Copyright (c) 2025 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -108,7 +108,7 @@ TCP_SCRIPTS !!=	cd ${.CURDIR} && ls -1 tcp*.py
 
 # Keepalive and idle timeout are special, they need sysctl to see effect
 # within a few seconds.
-.for t in tcp_keepalive tcp_finwaitidle tcp_shutidle
+.for t in tcp_keepalive tcp_finwaitidle tcp_finwaitkeep tcp_shutidle
 run-$t: $t.py addr.py
 	ssh ${REMOTE_SSH} ${SUDO} sysctl \
 	    net.inet.tcp.keepidle=3 net.inet.tcp.keepintvl=1
