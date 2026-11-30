@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.c,v 1.123 2026/08/31 09:26:18 claudio Exp $ */
+/*	$OpenBSD: rde.c,v 1.124 2026/11/30 09:43:32 claudio Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Claudio Jeker <claudio@openbsd.org>
@@ -65,8 +65,8 @@ struct lsa	*orig_asext_lsa(struct kroute *, u_int32_t, u_int16_t);
 struct lsa	*orig_sum_lsa(struct rt_node *, struct area *, u_int8_t, int);
 
 struct ospfd_conf	*rdeconf = NULL, *nconf = NULL;
-static struct imsgev	*iev_ospfe;
-static struct imsgev	*iev_main;
+static struct imsgbuf	*imsg_ospfe;
+static struct imsgbuf	*imsg_main;
 struct rde_nbr		*nbrself;
 struct lsa_tree		 asext_tree;
 
@@ -158,26 +158,11 @@ rde(struct ospfd_conf *xconf, int pipe_parent2rde[2], int pipe_ospfe2rde[2],
 	close(pipe_parent2ospfe[0]);
 	close(pipe_parent2ospfe[1]);
 
-	if ((iev_ospfe = malloc(sizeof(struct imsgev))) == NULL ||
-	    (iev_main = malloc(sizeof(struct imsgev))) == NULL)
+	if ((imsg_ospfe = imsgev_new(pipe_ospfe2rde[1],
+	    rde_dispatch_imsg)) == NULL ||
+	    (imsg_main = imsgev_new(pipe_parent2rde[1],
+	    rde_dispatch_parent)) == NULL)
 		fatal(NULL);
-	if (imsgbuf_init(&iev_ospfe->ibuf, pipe_ospfe2rde[1]) == -1)
-		fatal(NULL);
-	iev_ospfe->handler = rde_dispatch_imsg;
-	if (imsgbuf_init(&iev_main->ibuf, pipe_parent2rde[1]) == -1)
-		fatal(NULL);
-	iev_main->handler = rde_dispatch_parent;
-
-	/* setup event handler */
-	iev_ospfe->events = EV_READ;
-	event_set(&iev_ospfe->ev, iev_ospfe->ibuf.fd, iev_ospfe->events,
-	    iev_ospfe->handler, iev_ospfe);
-	event_add(&iev_ospfe->ev, NULL);
-
-	iev_main->events = EV_READ;
-	event_set(&iev_main->ev, iev_main->ibuf.fd, iev_main->events,
-	    iev_main->handler, iev_main);
-	event_add(&iev_main->ev, NULL);
 
 	evtimer_set(&rdeconf->ev, spf_timer, rdeconf);
 	cand_list_init();
@@ -207,11 +192,6 @@ rde_shutdown(void)
 	struct area	*a;
 	struct vertex	*v, *nv;
 
-	/* close pipes */
-	imsgbuf_clear(&iev_ospfe->ibuf);
-	close(iev_ospfe->ibuf.fd);
-	imsgbuf_clear(&iev_main->ibuf);
-	close(iev_main->ibuf.fd);
 
 	stop_spf_timer(rdeconf);
 	cand_list_clr();
@@ -228,8 +208,8 @@ rde_shutdown(void)
 	rde_asext_free();
 	rde_nbr_free();
 
-	free(iev_ospfe);
-	free(iev_main);
+	imsgev_free(imsg_ospfe);
+	imsgev_free(imsg_main);
 	free(rdeconf);
 
 	log_info("route decision engine exiting");
@@ -240,15 +220,13 @@ int
 rde_imsg_compose_ospfe(int type, u_int32_t peerid, pid_t pid, void *data,
     u_int16_t datalen)
 {
-	return (imsg_compose_event(iev_ospfe, type, peerid, pid, -1,
-	    data, datalen));
+	return (imsg_compose(imsg_ospfe, type, peerid, pid, -1, data, datalen));
 }
 
 void
-rde_dispatch_imsg(int fd, short event, void *bula)
+rde_dispatch_imsg(int fd, short event, void *arg)
 {
-	struct imsgev		*iev = bula;
-	struct imsgbuf		*ibuf;
+	struct imsgbuf		*ibuf = arg;
 	struct imsg		 imsg;
 	struct in_addr		 aid;
 	struct ls_req_hdr	 req_hdr;
@@ -263,8 +241,6 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 	time_t			 now;
 	int			 n, r, state, self, error, shut = 0, verbose;
 	u_int16_t		 l;
-
-	ibuf = &iev->ibuf;
 
 	if (event & EV_READ) {
 		if ((n = imsgbuf_read(ibuf)) == -1)
@@ -355,8 +331,8 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 
 			lsa_snap(nbr);
 
-			imsg_compose_event(iev_ospfe, IMSG_DB_END, imsg.hdr.peerid,
-			    0, -1, NULL, 0);
+			imsg_compose(imsg_ospfe, IMSG_DB_END,
+			    imsg.hdr.peerid, 0, -1, NULL, 0);
 			break;
 		case IMSG_DD:
 			nbr = rde_nbr_find(imsg.hdr.peerid);
@@ -388,7 +364,7 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 					 * newer or missing
 					 */
 					rde_req_list_add(nbr, &lsa_hdr);
-					imsg_compose_event(iev_ospfe, IMSG_DD,
+					imsg_compose(imsg_ospfe, IMSG_DD,
 					    imsg.hdr.peerid, 0, -1, &lsa_hdr,
 					    sizeof(lsa_hdr));
 				}
@@ -399,10 +375,10 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 				    "packet", imsg.hdr.peerid);
 
 			if (!error)
-				imsg_compose_event(iev_ospfe, IMSG_DD_END,
+				imsg_compose(imsg_ospfe, IMSG_DD_END,
 				    imsg.hdr.peerid, 0, -1, NULL, 0);
 			else
-				imsg_compose_event(iev_ospfe, IMSG_DD_BADLSA,
+				imsg_compose(imsg_ospfe, IMSG_DD_BADLSA,
 				    imsg.hdr.peerid, 0, -1, NULL, 0);
 			break;
 		case IMSG_LS_REQ:
@@ -421,12 +397,12 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 				    req_hdr.adv_rtr)) == NULL) {
 					log_debug("rde_dispatch_imsg: "
 					    "requested LSA not found");
-					imsg_compose_event(iev_ospfe,
+					imsg_compose(imsg_ospfe,
 					    IMSG_LS_BADREQ, imsg.hdr.peerid,
 					    0, -1, NULL, 0);
 					continue;
 				}
-				imsg_compose_event(iev_ospfe, IMSG_LS_UPD,
+				imsg_compose(imsg_ospfe, IMSG_LS_UPD,
 				    imsg.hdr.peerid, 0, -1, v->lsa,
 				    ntohs(v->lsa->hdr.len));
 			}
@@ -481,13 +457,13 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 						break;
 
 				/* flood and perhaps ack LSA */
-				imsg_compose_event(iev_ospfe, IMSG_LS_FLOOD,
+				imsg_compose(imsg_ospfe, IMSG_LS_FLOOD,
 				    imsg.hdr.peerid, 0, -1, lsa,
 				    ntohs(lsa->hdr.len));
 
 				/* reflood self originated LSA */
 				if (self && v)
-					imsg_compose_event(iev_ospfe,
+					imsg_compose(imsg_ospfe,
 					    IMSG_LS_FLOOD, v->peerid, 0, -1,
 					    v->lsa, ntohs(v->lsa->hdr.len));
 				/* new LSA was not added so free it */
@@ -503,7 +479,7 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 				 * in the table we should reset the session.
 				 */
 				if (rde_req_list_exists(nbr, &lsa->hdr)) {
-					imsg_compose_event(iev_ospfe,
+					imsg_compose(imsg_ospfe,
 					    IMSG_LS_BADREQ, imsg.hdr.peerid,
 					    0, -1, NULL, 0);
 					free(lsa);
@@ -523,12 +499,12 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 					break;
 
 				/* directly send current LSA, no ack */
-				imsg_compose_event(iev_ospfe, IMSG_LS_UPD,
+				imsg_compose(imsg_ospfe, IMSG_LS_UPD,
 				    imsg.hdr.peerid, 0, -1, v->lsa,
 				    ntohs(v->lsa->hdr.len));
 			} else {
 				/* LSA equal send direct ack */
-				imsg_compose_event(iev_ospfe, IMSG_LS_ACK,
+				imsg_compose(imsg_ospfe, IMSG_LS_ACK,
 				    imsg.hdr.peerid, 0, -1, &lsa->hdr,
 				    sizeof(lsa->hdr));
 				free(lsa);
@@ -591,12 +567,12 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 						    imsg.hdr.pid);
 				}
 			}
-			imsg_compose_event(iev_ospfe, IMSG_CTL_END, 0,
+			imsg_compose(imsg_ospfe, IMSG_CTL_END, 0,
 			    imsg.hdr.pid, -1, NULL, 0);
 			break;
 		case IMSG_CTL_SHOW_RIB:
 			LIST_FOREACH(area, &rdeconf->area_list, entry) {
-				imsg_compose_event(iev_ospfe, IMSG_CTL_AREA,
+				imsg_compose(imsg_ospfe, IMSG_CTL_AREA,
 				    0, imsg.hdr.pid, -1,
 				    &area->id, sizeof(area->id));
 
@@ -606,14 +582,14 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 			aid.s_addr = 0;
 			rt_dump(aid, imsg.hdr.pid, RIB_EXT);
 
-			imsg_compose_event(iev_ospfe, IMSG_CTL_END, 0,
+			imsg_compose(imsg_ospfe, IMSG_CTL_END, 0,
 			    imsg.hdr.pid, -1, NULL, 0);
 			break;
 		case IMSG_CTL_SHOW_SUM:
 			rde_send_summary(imsg.hdr.pid);
 			LIST_FOREACH(area, &rdeconf->area_list, entry)
 				rde_send_summary_area(area, imsg.hdr.pid);
-			imsg_compose_event(iev_ospfe, IMSG_CTL_END, 0,
+			imsg_compose(imsg_ospfe, IMSG_CTL_END, 0,
 			    imsg.hdr.pid, -1, NULL, 0);
 			break;
 		case IMSG_CTL_LOG_VERBOSE:
@@ -631,27 +607,23 @@ rde_dispatch_imsg(int fd, short event, void *bula)
 		imsg_free(&imsg);
 	}
 	if (!shut)
-		imsg_event_add(iev);
+		imsg_event_add(ibuf, imsgbuf_get_userdata(ibuf));
 	else {
-		/* this pipe is dead, so remove the event handler */
-		event_del(&iev->ev);
+		/* this pipe is dead, exit asap */
 		event_loopexit(NULL);
 	}
 }
 
 void
-rde_dispatch_parent(int fd, short event, void *bula)
+rde_dispatch_parent(int fd, short event, void *arg)
 {
 	static struct area	*narea;
 	struct iface		*niface;
 	struct imsg		 imsg;
 	struct kroute		 rr;
-	struct imsgev		*iev = bula;
-	struct imsgbuf		*ibuf;
+	struct imsgbuf		*ibuf = arg;
 	struct redistribute	*nred;
 	int			 n, shut = 0;
-
-	ibuf = &iev->ibuf;
 
 	if (event & EV_READ) {
 		if ((n = imsgbuf_read(ibuf)) == -1)
@@ -747,10 +719,9 @@ rde_dispatch_parent(int fd, short event, void *bula)
 		imsg_free(&imsg);
 	}
 	if (!shut)
-		imsg_event_add(iev);
+		imsg_event_add(ibuf, imsgbuf_get_userdata(ibuf));
 	else {
-		/* this pipe is dead, so remove the event handler */
-		event_del(&iev->ev);
+		/* this pipe is dead, exit asap */
 		event_loopexit(NULL);
 	}
 }
@@ -760,12 +731,12 @@ rde_dump_area(struct area *area, int imsg_type, pid_t pid)
 {
 	struct iface	*iface;
 
-	imsg_compose_event(iev_ospfe, IMSG_CTL_AREA, 0, pid, -1, &area->id,
+	imsg_compose(imsg_ospfe, IMSG_CTL_AREA, 0, pid, -1, &area->id,
 	    sizeof(area->id));
 
 	/* dump link local lsa */
 	LIST_FOREACH(iface, &area->iface_list, entry) {
-		imsg_compose_event(iev_ospfe, IMSG_CTL_IFACE,
+		imsg_compose(imsg_ospfe, IMSG_CTL_IFACE,
 		    0, pid, -1, iface->name, sizeof(iface->name));
 		lsa_dump(&iface->lsa_tree, imsg_type, pid);
 	}
@@ -798,7 +769,7 @@ rde_send_change_kroute(struct rt_node *r)
 	struct rt_nexthop	*rn;
 	struct ibuf		*wbuf;
 
-	if ((wbuf = imsg_create(&iev_main->ibuf, IMSG_KROUTE_CHANGE, 0, 0,
+	if ((wbuf = imsg_create(imsg_main, IMSG_KROUTE_CHANGE, 0, 0,
 	    sizeof(kr))) == NULL) {
 		return;
 	}
@@ -824,8 +795,7 @@ rde_send_change_kroute(struct rt_node *r)
 		rde_send_delete_kroute(r);
 		return;
 	}
-	imsg_close(&iev_main->ibuf, wbuf);
-	imsg_event_add(iev_main);
+	imsg_close(imsg_main, wbuf);
 }
 
 void
@@ -837,7 +807,7 @@ rde_send_delete_kroute(struct rt_node *r)
 	kr.prefix.s_addr = r->prefix.s_addr;
 	kr.prefixlen = r->prefixlen;
 
-	imsg_compose_event(iev_main, IMSG_KROUTE_DELETE, 0, 0, -1,
+	imsg_compose(imsg_main, IMSG_KROUTE_DELETE, 0, 0, -1,
 	    &kr, sizeof(kr));
 }
 

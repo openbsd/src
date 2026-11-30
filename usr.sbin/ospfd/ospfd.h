@@ -1,4 +1,4 @@
-/*	$OpenBSD: ospfd.h,v 1.111 2026/09/10 09:10:36 claudio Exp $ */
+/*	$OpenBSD: ospfd.h,v 1.112 2026/11/30 09:43:32 claudio Exp $ */
 
 /*
  * Copyright (c) 2004 Esben Norby <norby@openbsd.org>
@@ -29,7 +29,7 @@
 #include <netinet/in.h>
 #include <event.h>
 
-#include <imsg.h>
+#include "imsgev.h"
 #include "ospf.h"
 #include "log.h"
 
@@ -65,14 +65,6 @@ static const char * const log_procnames[] = {
 	"parent",
 	"ospfe",
 	"rde"
-};
-
-struct imsgev {
-	struct imsgbuf		 ibuf;
-	void			(*handler)(int, short, void *);
-	struct event		 ev;
-	void			*data;
-	short			 events;
 };
 
 enum imsg_type {
@@ -619,9 +611,6 @@ void	main_imsg_compose_ospfe_fd(int, pid_t, int);
 void	main_imsg_compose_rde(int, pid_t, void *, u_int16_t);
 int	ospf_redistribute(struct kroute *, u_int32_t *);
 void	merge_config(struct ospfd_conf *, struct ospfd_conf *);
-void	imsg_event_add(struct imsgev *);
-int	imsg_compose_event(struct imsgev *, u_int16_t, u_int32_t,
-	    pid_t, int, void *, u_int16_t);
 int	ifstate_is_up(struct kif *kif);
 struct iface
 	*iface_txsan(const struct iface *);

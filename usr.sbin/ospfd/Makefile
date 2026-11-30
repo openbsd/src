@@ -1,7 +1,7 @@
-#	$OpenBSD: Makefile,v 1.9 2016/09/02 14:02:48 benno Exp $
+#	$OpenBSD: Makefile,v 1.10 2026/11/30 09:43:32 claudio Exp $
 
 PROG=	ospfd
-SRCS=	area.c auth.c carp.c control.c database.c hello.c \
+SRCS=	area.c auth.c carp.c control.c database.c hello.c imsgev.c \
 	in_cksum.c interface.c iso_cksum.c kroute.c lsack.c \
 	lsreq.c lsupdate.c log.c logmsg.c neighbor.c ospfd.c ospfe.c packet.c \
 	parse.y printconf.c rde.c rde_lsdb.c rde_spf.c name2id.c

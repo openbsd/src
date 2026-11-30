@@ -1,4 +1,4 @@
-/*	$OpenBSD: ospfe.h,v 1.50 2026/09/03 13:07:50 claudio Exp $ */
+/*	$OpenBSD: ospfe.h,v 1.51 2026/11/30 09:43:32 claudio Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Esben Norby <norby@openbsd.org>
@@ -102,7 +102,7 @@ int		 auth_gen(struct ibuf *, struct iface *);
 void		 md_list_add(struct auth_md_head *, u_int8_t, char *);
 void		 md_list_copy(struct auth_md_head *, struct auth_md_head *);
 void		 md_list_clr(struct auth_md_head *);
-int		 md_list_send(struct auth_md_head *, struct imsgev *);
+int		 md_list_send(struct auth_md_head *, struct imsgbuf *);
 
 /* database.c */
 int	 send_db_description(struct nbr *);

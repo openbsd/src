@@ -1,4 +1,4 @@
-/*	$OpenBSD: ospfd.c,v 1.129 2026/09/10 09:10:36 claudio Exp $ */
+/*	$OpenBSD: ospfd.c,v 1.130 2026/11/30 09:43:32 claudio Exp $ */
 
 /*
  * Copyright (c) 2005 Claudio Jeker <claudio@openbsd.org>
@@ -69,8 +69,8 @@ int	pipe_ospfe2rde[2];
 
 enum ospfd_process	 ospfd_process;
 struct ospfd_conf	*ospfd_conf = NULL;
-static struct imsgev	*iev_ospfe;
-static struct imsgev	*iev_rde;
+static struct imsgbuf	*imsg_ospfe;
+static struct imsgbuf	*imsg_rde;
 char			*conffile;
 
 pid_t			 ospfe_pid = 0;
@@ -260,27 +260,12 @@ main(int argc, char *argv[])
 	close(pipe_ospfe2rde[0]);
 	close(pipe_ospfe2rde[1]);
 
-	if ((iev_ospfe = malloc(sizeof(struct imsgev))) == NULL ||
-	    (iev_rde = malloc(sizeof(struct imsgev))) == NULL)
+	if ((imsg_ospfe = imsgev_new(pipe_parent2ospfe[0],
+	    main_dispatch_ospfe)) == NULL ||
+	    (imsg_rde = imsgev_new(pipe_parent2rde[0],
+	    main_dispatch_rde)) == NULL)
 		fatal(NULL);
-	if (imsgbuf_init(&iev_ospfe->ibuf, pipe_parent2ospfe[0]) == -1)
-		fatal(NULL);
-	imsgbuf_allow_fdpass(&iev_ospfe->ibuf);
-	iev_ospfe->handler = main_dispatch_ospfe;
-	if (imsgbuf_init(&iev_rde->ibuf, pipe_parent2rde[0]) == -1)
-		fatal(NULL);
-	iev_rde->handler = main_dispatch_rde;
-
-	/* setup event handler */
-	iev_ospfe->events = EV_READ;
-	event_set(&iev_ospfe->ev, iev_ospfe->ibuf.fd, iev_ospfe->events,
-	    iev_ospfe->handler, iev_ospfe);
-	event_add(&iev_ospfe->ev, NULL);
-
-	iev_rde->events = EV_READ;
-	event_set(&iev_rde->ev, iev_rde->ibuf.fd, iev_rde->events,
-	    iev_rde->handler, iev_rde);
-	event_add(&iev_rde->ev, NULL);
+	imsgbuf_allow_fdpass(imsg_ospfe);
 
 	if ((control_fd = control_init(ospfd_conf->csock)) == -1)
 		fatalx("control socket setup failed");
@@ -316,12 +301,6 @@ ospfd_shutdown(void)
 	int			 status;
 	struct redistribute	*r;
 
-	/* close pipes */
-	imsgbuf_clear(&iev_ospfe->ibuf);
-	close(iev_ospfe->ibuf.fd);
-	imsgbuf_clear(&iev_rde->ibuf);
-	close(iev_rde->ibuf.fd);
-
 	control_cleanup();
 	while ((r = SIMPLEQ_FIRST(&ospfd_conf->redist_list)) != NULL) {
 		SIMPLEQ_REMOVE_HEAD(&ospfd_conf->redist_list, entry);
@@ -329,6 +308,9 @@ ospfd_shutdown(void)
 	}
 	kr_shutdown();
 	carp_demote_shutdown();
+
+	imsgev_free(imsg_ospfe);
+	imsgev_free(imsg_rde);
 
 	log_debug("waiting for children to terminate");
 	do {
@@ -342,8 +324,6 @@ ospfd_shutdown(void)
 			    "ospf engine", WTERMSIG(status));
 	} while (pid != -1 || (pid == -1 && errno == EINTR));
 
-	free(iev_ospfe);
-	free(iev_rde);
 	free(ospfd_conf);
 
 	log_info("terminating");
@@ -352,15 +332,12 @@ ospfd_shutdown(void)
 
 /* imsg handling */
 void
-main_dispatch_ospfe(int fd, short event, void *bula)
+main_dispatch_ospfe(int fd, short event, void *arg)
 {
-	struct imsgev		*iev = bula;
-	struct imsgbuf		*ibuf;
+	struct imsgbuf		*ibuf = arg;
 	struct imsg		 imsg;
 	struct demote_msg	 dmsg;
 	int			 n, shut = 0, verbose;
-
-	ibuf = &iev->ibuf;
 
 	if (event & EV_READ) {
 		if ((n = imsgbuf_read(ibuf)) == -1)
@@ -432,23 +409,19 @@ main_dispatch_ospfe(int fd, short event, void *bula)
 		imsg_free(&imsg);
 	}
 	if (!shut)
-		imsg_event_add(iev);
+		imsg_event_add(ibuf, imsgbuf_get_userdata(ibuf));
 	else {
-		/* this pipe is dead, so remove the event handler */
-		event_del(&iev->ev);
+		/* this pipe is dead, exit asap */
 		event_loopexit(NULL);
 	}
 }
 
 void
-main_dispatch_rde(int fd, short event, void *bula)
+main_dispatch_rde(int fd, short event, void *arg)
 {
-	struct imsgev	*iev = bula;
-	struct imsgbuf  *ibuf;
+	struct imsgbuf  *ibuf = arg;
 	struct imsg	 imsg;
 	int		 n, shut = 0;
-
-	ibuf = &iev->ibuf;
 
 	if (event & EV_READ) {
 		if ((n = imsgbuf_read(ibuf)) == -1)
@@ -490,10 +463,9 @@ main_dispatch_rde(int fd, short event, void *bula)
 		imsg_free(&imsg);
 	}
 	if (!shut)
-		imsg_event_add(iev);
+		imsg_event_add(ibuf, imsgbuf_get_userdata(ibuf));
 	else {
-		/* this pipe is dead, so remove the event handler */
-		event_del(&iev->ev);
+		/* this pipe is dead, exit asap */
 		event_loopexit(NULL);
 	}
 }
@@ -501,46 +473,22 @@ main_dispatch_rde(int fd, short event, void *bula)
 void
 main_imsg_compose_ospfe(int type, pid_t pid, void *data, u_int16_t datalen)
 {
-	if (iev_ospfe)
-		imsg_compose_event(iev_ospfe, type, 0, pid, -1, data, datalen);
+	if (imsg_ospfe)
+		imsg_compose(imsg_ospfe, type, 0, pid, -1, data, datalen);
 }
 
 void
 main_imsg_compose_ospfe_fd(int type, pid_t pid, int fd)
 {
-	if (iev_ospfe)
-		imsg_compose_event(iev_ospfe, type, 0, pid, fd, NULL, 0);
+	if (imsg_ospfe)
+		imsg_compose(imsg_ospfe, type, 0, pid, fd, NULL, 0);
 }
 
 void
 main_imsg_compose_rde(int type, pid_t pid, void *data, u_int16_t datalen)
 {
-	if (iev_rde)
-		imsg_compose_event(iev_rde, type, 0, pid, -1, data, datalen);
-}
-
-void
-imsg_event_add(struct imsgev *iev)
-{
-	iev->events = EV_READ;
-	if (imsgbuf_queuelen(&iev->ibuf) > 0)
-		iev->events |= EV_WRITE;
-
-	event_del(&iev->ev);
-	event_set(&iev->ev, iev->ibuf.fd, iev->events, iev->handler, iev);
-	event_add(&iev->ev, NULL);
-}
-
-int
-imsg_compose_event(struct imsgev *iev, u_int16_t type, u_int32_t peerid,
-    pid_t pid, int fd, void *data, u_int16_t datalen)
-{
-	int	ret;
-
-	if ((ret = imsg_compose(&iev->ibuf, type, peerid,
-	    pid, fd, data, datalen)) != -1)
-		imsg_event_add(iev);
-	return (ret);
+	if (imsg_rde)
+		imsg_compose(imsg_rde, type, 0, pid, -1, data, datalen);
 }
 
 int
@@ -764,7 +712,7 @@ ospf_reload(void)
 				return (-1);
 			if (iface->auth_type == AUTH_CRYPT)
 				if (md_list_send(&iface->auth_md_list,
-				    iev_ospfe) == -1)
+				    imsg_ospfe) == -1)
 					return (-1);
 		}
 	}
@@ -781,9 +729,9 @@ ospf_reload(void)
 int
 ospf_sendboth(enum imsg_type type, void *buf, u_int16_t len)
 {
-	if (imsg_compose_event(iev_ospfe, type, 0, 0, -1, buf, len) == -1)
+	if (imsg_compose(imsg_ospfe, type, 0, 0, -1, buf, len) == -1)
 		return (-1);
-	if (imsg_compose_event(iev_rde, type, 0, 0, -1, buf, len) == -1)
+	if (imsg_compose(imsg_rde, type, 0, 0, -1, buf, len) == -1)
 		return (-1);
 	return (0);
 }
