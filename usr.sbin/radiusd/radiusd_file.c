@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_file.c,v 1.14 2026/11/30 11:56:45 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_file.c,v 1.15 2026/11/30 12:03:59 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -524,13 +524,15 @@ auth_mschapv2(struct module_file *self, u_int q_id, RADIUS_PACKET *radpkt,
 
 	attrlen = sizeof(chall);
 	if (radius_get_vs_raw_attr(radpkt, RADIUS_VENDOR_MICROSOFT,
-	    RADIUS_VTYPE_MS_CHAP_CHALLENGE, chall, &attrlen) != 0) {
+	    RADIUS_VTYPE_MS_CHAP_CHALLENGE, chall, &attrlen) != 0 ||
+	    attrlen != sizeof(chall)) {
 		log_info("q=%u failed to retribute MS-CHAP-Challenge", q_id);
 		goto on_error;
 	}
 	attrlen = sizeof(resp);
 	if (radius_get_vs_raw_attr(radpkt, RADIUS_VENDOR_MICROSOFT,
-	    RADIUS_VTYPE_MS_CHAP2_RESPONSE, &resp, &attrlen) != 0) {
+	    RADIUS_VTYPE_MS_CHAP2_RESPONSE, &resp, &attrlen) != 0 ||
+	    attrlen != sizeof(resp)) {
 		log_info("q=%u failed to retribute MS-CHAP2-Response", q_id);
 		goto on_error;
 	}
