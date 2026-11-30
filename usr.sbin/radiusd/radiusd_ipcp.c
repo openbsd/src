@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_ipcp.c,v 1.28 2026/10/22 04:39:59 bket Exp $	*/
+/*	$OpenBSD: radiusd_ipcp.c,v 1.29 2026/11/30 11:16:45 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 Internet Initiative Japan Inc.
@@ -1272,9 +1272,12 @@ ipcp_accounting_request(void *ctx, u_int q_id, const u_char *pkt,
 		    &stat.opackets);
 
 		if (radius_get_uint32_attr(radpkt,
-		    RADIUS_TYPE_ACCT_TERMINATE_CAUSE, &uval) == 0)
-			strlcpy(stat.cause, radius_terminate_cause_string(uval),
-			    sizeof(stat.cause));
+		    RADIUS_TYPE_ACCT_TERMINATE_CAUSE, &uval) == 0) {
+			const char *cause = radius_terminate_cause_string(uval);
+
+			if (cause != NULL)
+				strlcpy(stat.cause, cause, sizeof(stat.cause));
+		}
 
 		log_info("q=%u Stop seq=%u user=%s duration=%lldsec "
 		    "session=%s tunnel=%s from=%s auth=%s ip=%s "
