@@ -1,4 +1,4 @@
-/*	$OpenBSD: ospfe.c,v 1.126 2026/11/30 09:48:21 claudio Exp $ */
+/*	$OpenBSD: ospfe.c,v 1.127 2026/11/30 09:54:45 claudio Exp $ */
 
 /*
  * Copyright (c) 2005 Claudio Jeker <claudio@openbsd.org>
@@ -539,12 +539,12 @@ ospfe_dispatch_rde(struct imsg *imsg, void *arg)
 			 * virtual links
 			 */
 			LIST_FOREACH(area, &oeconf->area_list, entry) {
-			    if (area->stub)
-				    continue;
-			    LIST_FOREACH(iface, &area->iface_list,
-				entry) {
-				    noack += lsa_flood(iface, nbr, ref);
-			    }
+				if (area->stub)
+					continue;
+				LIST_FOREACH(iface, &area->iface_list,
+				    entry) {
+					noack += lsa_flood(iface, nbr, ref);
+				}
 			}
 		} else if (ref->hdr.type == LSA_TYPE_LINK_OPAQ) {
 			/*
@@ -804,7 +804,7 @@ orig_rtr_lsa(struct area *area)
 				    oe_nofib)
 					rtr_link.metric = MAX_METRIC;
 				else if (iface->dependon[0] != '\0' &&
-					 iface->depend_ok == 0)
+				    iface->depend_ok == 0)
 					rtr_link.metric = MAX_METRIC;
 				else
 					rtr_link.metric = htons(iface->metric);

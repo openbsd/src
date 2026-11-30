@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.c,v 1.125 2026/11/30 09:48:21 claudio Exp $ */
+/*	$OpenBSD: rde.c,v 1.126 2026/11/30 09:54:45 claudio Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Claudio Jeker <claudio@openbsd.org>
@@ -548,8 +548,7 @@ rde_dispatch_imsg(struct imsg *imsg, void *arg)
 		imsg_compose(imsg_ospfe, IMSG_CTL_END, 0, pid, -1, NULL, 0);
 		break;
 	case IMSG_CTL_LOG_VERBOSE:
-		if (imsg_get_data(imsg, &verbose, sizeof(verbose)) ==
-		    -1)
+		if (imsg_get_data(imsg, &verbose, sizeof(verbose)) == -1)
 			log_warn("wrong imsg len");
 		else
 			log_setverbose(verbose);
@@ -604,7 +603,7 @@ rde_dispatch_parent(struct imsg *imsg, void *arg)
 		LIST_INSERT_HEAD(&nconf->area_list, narea, entry);
 		break;
 	case IMSG_RECONF_REDIST:
-		if ((nred= malloc(sizeof(struct redistribute))) == NULL)
+		if ((nred = malloc(sizeof(struct redistribute))) == NULL)
 			fatal(NULL);
 		if (imsg_get_data(imsg, nred, sizeof(*nred)) == -1)
 			fatalx("bad RECONF_REDIST imsg received");
