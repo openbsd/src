@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_file.c,v 1.12 2026/11/30 00:02:57 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_file.c,v 1.13 2026/11/30 11:53:33 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -454,8 +454,9 @@ auth_md5chap(struct module_file *self, u_int q_id, RADIUS_PACKET *radpkt,
 	challlen = sizeof(chall);
 	if (radius_get_raw_attr(radpkt, RADIUS_TYPE_CHAP_CHALLENGE, chall,
 	    &challlen) != 0) {
-		log_warnx("%s: radius_get_string_attr", __func__);
-		return;
+		/* RFC 2865 section 5.3: use the Request Authenticator. */
+		radius_get_authenticator(radpkt, chall);
+		challlen = 16;
 	}
 	MD5Init(&md5);
 	MD5Update(&md5, idpass, 1);
