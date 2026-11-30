@@ -1,4 +1,4 @@
-/*	$OpenBSD: stivar.h,v 1.32 2026/11/24 15:29:20 miod Exp $	*/
+/*	$OpenBSD: stivar.h,v 1.33 2026/11/30 06:06:45 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -30,26 +30,33 @@
 #define _IC_STIVAR_H_
 
 struct sti_softc;
-struct sti_screen;
 
 /*
  * STI ROM information - one per device
  */
 struct sti_rom {
-	struct sti_softc	*rom_softc;	/* backpointer to device */
 	int			 rom_devtype;
 
 	bus_space_tag_t		 memt;
 	bus_space_handle_t	 regh[STI_REGION_MAX];
-	bus_addr_t		*bases;
+	uint32_t		 regions[STI_REGION_MAX];
+	size_t			 sizes[STI_REGION_MAX];
 
 	struct sti_dd		 rom_dd;	/* in word format */
 	const uint8_t		*rom_code;
 
 	const uint8_t		*rom_copy;	/* rom image if needed */
 
+	void			*rom_cookie;
+	void			(*rom_enable)(void *);
+	void			(*rom_disable)(void *);
+
+	void			*rom_conf_cookie;
+	uint32_t		(*rom_conf_read)(void *, uint32_t);
+	void			(*rom_conf_write)(void *, uint32_t, uint32_t);
+
 	/*
-	 * ROM-provided function pointers
+	 * ROM-provided function pointers (if rom_code valid)
 	 */
 	sti_init_t		 init;
 	sti_unpmv_t		 unpmv;
@@ -58,54 +65,6 @@ struct sti_rom {
 	sti_scment_t		 scment;
 
 	u_int			 init_flags;
-};
-
-/*
- * STI screen information - one per head
- */
-struct sti_screen {
-	struct sti_rom		*scr_rom;
-
-#ifdef notyet
-	u_int			 scr_flags;
-#endif
-
-	int			 scr_bpp;
-
-	struct sti_font		 scr_curfont;
-	struct sti_cfg		 scr_cfg;
-	struct sti_ecfg		 scr_ecfg;
-	u_int8_t		 name[STI_DEVNAME_LEN];
-
-	const void		*scr_romfont;	/* ROM font copy in memory... */
-	u_int			 scr_fontmaxcol;/* ...or in off-screen area */
-	u_int			 scr_fontbase;
-
-	u_int8_t		 scr_rcmap[STI_NCMAP],
-				 scr_gcmap[STI_NCMAP],
-				 scr_bcmap[STI_NCMAP];
-
-	u_int16_t		 fbheight, fbwidth;
-	u_int16_t		 oheight, owidth;	/* offscreen size */
-	bus_addr_t		 fbaddr;
-	bus_size_t		 fblen;
-
-	/* wsdisplay information */
-	int			 scr_nscreens;
-	u_int			 scr_wsmode;
-	struct	wsscreen_descr	 scr_wsd;
-	struct	wsscreen_descr	*scr_scrlist[1];
-	struct	wsscreen_list	 scr_screenlist;
-
-	/*
-	 * Board-specific function data and pointers
-	 */
-	void			(*setupfb)(struct sti_screen *);
-	int			(*putcmap)(struct sti_screen *, u_int, u_int);
-
-	uint32_t		reg10_value;
-	uint32_t		reg12_value;
-	bus_addr_t		cmap_finish_register;
 };
 
 /*
@@ -118,25 +77,28 @@ struct sti_softc {
 #endif
 
 	u_int			 sc_flags;
-#define	STI_CONSOLE	0x0001	/* first head is console... */
-#define	STI_ATTACHED	0x0002	/* ... and wsdisplay_cnattach() has been done */
+#define	STI_CONSOLE		0x0001	/* first head is console */
 
 	bus_addr_t		 bases[STI_REGION_MAX];
 	struct sti_rom		*sc_rom;
-	struct sti_screen	*sc_scr;
 
 	/* optional, required for PCI */
-	void			(*sc_enable_rom)(struct sti_softc *);
-	void			(*sc_disable_rom)(struct sti_softc *);
-	uint32_t		(*sc_conf_read)(struct sti_softc *, uint32_t);
-	void			(*sc_conf_write)(struct sti_softc *,
-				    uint32_t, uint32_t);
+	void			*sc_rom_cookie;
+	void			(*sc_enable_rom)(void *);
+	void			(*sc_disable_rom)(void *);
+	void			*sc_conf_cookie;
+	uint32_t		(*sc_conf_read)(void *, uint32_t);
+	void			(*sc_conf_write)(void *, uint32_t, uint32_t);
 };
 
-int	sti_attach_common(struct sti_softc *, bus_space_tag_t,
+struct sti_attach_args {
+	struct sti_rom		*rom;
+	bus_space_handle_t	 romh;
+	int			 console;
+};
+
+void	sti_attach_common(struct sti_softc *, bus_space_tag_t,
 	    bus_space_handle_t, const uint8_t *, u_int);
-void	sti_describe(struct sti_softc *);
-void	sti_end_attach(void *);
 u_int	sti_rom_size(bus_space_tag_t, bus_space_handle_t);
 
 #endif /* _IC_STIVAR_H_ */

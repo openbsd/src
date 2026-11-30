@@ -1,4 +1,4 @@
-/*	$OpenBSD: sti_sgc.c,v 1.44 2026/11/27 20:09:08 miod Exp $	*/
+/*	$OpenBSD: sti_sgc.c,v 1.45 2026/11/30 06:06:45 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -217,6 +217,5 @@ sti_sgc_attach(struct device *parent, struct device *self, void *aux)
 
 	if (ca->ca_hpa == (hppa_hpa_t)PAGE0->mem_cons.pz_hpa)
 		sc->sc_flags |= STI_CONSOLE;
-	if (sti_attach_common(sc, ca->ca_iot, romh, NULL, STI_CODEBASE_PA) == 0)
-		sti_end_attach(sc);
+	sti_attach_common(sc, ca->ca_iot, romh, NULL, STI_CODEBASE_PA);
 }

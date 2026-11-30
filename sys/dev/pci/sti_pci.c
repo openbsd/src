@@ -1,4 +1,4 @@
-/*	$OpenBSD: sti_pci.c,v 1.19 2026/11/27 20:09:08 miod Exp $	*/
+/*	$OpenBSD: sti_pci.c,v 1.20 2026/11/30 06:06:45 miod Exp $	*/
 
 /*
  * Copyright (c) 2006, 2007, 2023 Miodrag Vallat.
@@ -67,10 +67,10 @@ const struct pci_matchid sti_pci_devices[] = {
 
 int	sti_readbar(struct sti_softc *, struct pci_attach_args *, u_int, int);
 int	sti_check_rom(struct sti_pci_softc *, struct pci_attach_args *);
-void	sti_pci_enable_rom(struct sti_softc *);
-void	sti_pci_disable_rom(struct sti_softc *);
-uint32_t sti_pci_conf_read(struct sti_softc *, uint32_t);
-void	sti_pci_conf_write(struct sti_softc *, uint32_t, uint32_t);
+void	sti_pci_enable_rom(void *);
+void	sti_pci_disable_rom(void *);
+uint32_t sti_pci_conf_read(void *, uint32_t);
+void	sti_pci_conf_write(void *, uint32_t, uint32_t);
 
 int	sti_pci_is_console(struct pci_attach_args *, bus_addr_t *);
 
@@ -88,12 +88,13 @@ sti_pci_attach(struct device *parent, struct device *self, void *aux)
 {
 	struct sti_pci_softc *spc = (void *)self;
 	struct pci_attach_args *paa = aux;
-	int rc;
 
 	spc->sc_pc = paa->pa_pc;
 	spc->sc_tag = paa->pa_tag;
+	spc->sc_base.sc_rom_cookie = spc;
 	spc->sc_base.sc_enable_rom = sti_pci_enable_rom;
 	spc->sc_base.sc_disable_rom = sti_pci_disable_rom;
+	spc->sc_base.sc_conf_cookie = spc;
 	spc->sc_base.sc_conf_read = sti_pci_conf_read;
 	spc->sc_base.sc_conf_write = sti_pci_conf_write;
 
@@ -106,7 +107,7 @@ sti_pci_attach(struct device *parent, struct device *self, void *aux)
 
 	if (sti_pci_is_console(paa, spc->sc_base.bases) != 0)
 		spc->sc_base.sc_flags |= STI_CONSOLE;
-	rc = sti_attach_common(&spc->sc_base, paa->pa_memt, spc->sc_romh,
+	sti_attach_common(&spc->sc_base, paa->pa_memt, spc->sc_romh,
 	    spc->sc_romcopy + spc->sc_dssize,
 	    STI_CODEBASE_MAIN);
 
@@ -114,18 +115,15 @@ sti_pci_attach(struct device *parent, struct device *self, void *aux)
 	if (spc->sc_romcopy == NULL) {
 		bus_space_unmap(paa->pa_memt, spc->sc_romh, spc->sc_romsize);
 	}
-
-	if (rc == 0)
-		sti_end_attach(spc);
 }
 
 /*
  * Enable PCI ROM.
  */
 void
-sti_pci_enable_rom(struct sti_softc *sc)
+sti_pci_enable_rom(void *v)
 {
-	struct sti_pci_softc *spc = (struct sti_pci_softc *)sc;
+	struct sti_pci_softc *spc = (struct sti_pci_softc *)v;
 	pcireg_t address;
 
 	if (spc->sc_rom_enabled == 0) {
@@ -140,9 +138,9 @@ sti_pci_enable_rom(struct sti_softc *sc)
  * Disable PCI ROM.
  */
 void
-sti_pci_disable_rom(struct sti_softc *sc)
+sti_pci_disable_rom(void *v)
 {
-	struct sti_pci_softc *spc = (struct sti_pci_softc *)sc;
+	struct sti_pci_softc *spc = (struct sti_pci_softc *)v;
 	pcireg_t address;
 
 	if (spc->sc_rom_enabled != 0) {
@@ -154,17 +152,17 @@ sti_pci_disable_rom(struct sti_softc *sc)
 }
 
 uint32_t
-sti_pci_conf_read(struct sti_softc *sc, uint32_t reg)
+sti_pci_conf_read(void *v, uint32_t reg)
 {
-	struct sti_pci_softc *spc = (struct sti_pci_softc *)sc;
+	struct sti_pci_softc *spc = (struct sti_pci_softc *)v;
 
 	return pci_conf_read(spc->sc_pc, spc->sc_tag, reg & ~3);
 }
 
 void
-sti_pci_conf_write(struct sti_softc *sc, uint32_t reg, uint32_t val)
+sti_pci_conf_write(void *v, uint32_t reg, uint32_t val)
 {
-	struct sti_pci_softc *spc = (struct sti_pci_softc *)sc;
+	struct sti_pci_softc *spc = (struct sti_pci_softc *)v;
 
 	pci_conf_write(spc->sc_pc, spc->sc_tag, reg & ~3, val);
 }

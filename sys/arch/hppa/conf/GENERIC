@@ -1,4 +1,4 @@
-#	$OpenBSD: GENERIC,v 1.185 2026/10/19 04:40:41 gnezdo Exp $
+#	$OpenBSD: GENERIC,v 1.186 2026/11/30 06:06:45 miod Exp $
 #
 # For further information on compiling OpenBSD kernels, see the config(8)
 # man page.
@@ -186,6 +186,7 @@ sti*	at mainbus0		# [H]CRX-{8,24,48}[Z] graphics
 sti*	at phantomas0		# builtin graphics on BC*
 sti*	at uturn?
 sti*	at pci?			# EG-PCI, FX*
+stifb*	at sti?
 
 # internal i/o space
 gsc0	at asp?			# Snakes, old 715, old 725, 735/755
@@ -314,7 +315,7 @@ ukphy*		at mii?		# generic unknown PHYs
 
 # MI devices
 #wsdisplay*	at vgafb?
-wsdisplay*	at sti?
+wsdisplay*	at stifb?
 wskbd*		at pckbd? mux 1
 wskbd*		at hilkbd? mux 1
 wsmouse*	at pms? mux 0

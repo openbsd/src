@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.113 2019/09/04 14:29:41 cheloha Exp $
+#	$OpenBSD: RAMDISK,v 1.114 2026/11/30 06:06:45 miod Exp $
 
 machine		hppa
 maxusers	4
@@ -112,6 +112,7 @@ sti*		at mainbus0		# [H]CRX-{8,24,48}[Z] graphics
 sti*		at phantomas0		# builtin graphics on BC*
 sti*		at uturn?
 sti*		at pci?			# EG-PCI, FX*
+stifb*		at sti?
 
 gsc0		at asp?			# Snakes, old 715, old 725, 735/755
 gsc0		at lasi0		# 712,715/100,725/64,725/100,[ABCJ]*
@@ -193,7 +194,7 @@ rgephy*		at mii?			# Realtek 8169S/8110S PHY
 ipgphy*		at mii?			# IC Plus IP1000A PHYs
 ukphy*		at mii?			# generic unknown PHYs
 
-wsdisplay*	at sti?
+wsdisplay*	at stifb?
 wskbd*		at pckbd? mux 1
 wskbd*		at hilkbd? mux 1
 

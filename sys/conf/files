@@ -1,4 +1,4 @@
-#	$OpenBSD: files,v 1.755 2026/11/16 04:23:00 deraadt Exp $
+#	$OpenBSD: files,v 1.756 2026/11/30 06:06:45 miod Exp $
 #	$NetBSD: files,v 1.87 1996/05/19 17:17:50 jonathan Exp $
 
 #	@(#)files.newconf	7.5 (Berkeley) 5/10/93
@@ -75,7 +75,6 @@ define	ax88190		# AX88190-family Ethernet controllers
 
 # a wscons output device; used later, but needs to be near the top for
 # common file (e.g. vga) definitions.
-define	wsdisplaydev		{[mux = 1]}
 define	wsemuldisplaydev	{[console = -1], [primary = -1], [mux = 1]}
 define	wskbddev		{[console = -1], [mux = 1]}
 define	wsmousedev		{[mux = 0]}
@@ -349,9 +348,12 @@ file	dev/ic/lpt.c			lpt & (lpt_isa | lpt_localbus |
 					       lpt_ebus) needs-flag
 
 # STI (hp graphics)
-device	sti: wsemuldisplaydev
+device	sti {}
 file	dev/ic/sti.c			sti & (sti_gedoens |
 					       sti_pci) needs-flag
+device	stifb: wsemuldisplaydev
+attach	stifb at sti
+file	dev/ic/stifb.c			stifb
 
 # Initio ULTRA WIDE/ULTRA2 WIDE SCSI Controllers
 device	iha: scsi
