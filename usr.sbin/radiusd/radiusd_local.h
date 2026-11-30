@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_local.h,v 1.18 2024/08/16 09:45:52 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_local.h,v 1.19 2026/11/30 11:32:19 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2013 Internet Initiative Japan Inc.
@@ -90,7 +90,6 @@ struct radiusd_module {
 
 struct radiusd_module_ref {
 	struct radiusd_module		*module;
-	unsigned int			 type;
 	TAILQ_ENTRY(radiusd_module_ref)	 next;
 };
 
@@ -141,6 +140,7 @@ struct radius_query {
 	char				 username[256]; /* original username */
 	TAILQ_ENTRY(radius_query)	 next;
 	struct radiusd_module_ref	*deco;
+	unsigned int			 deco_type;
 	struct radius_query		*prev;
 };
 

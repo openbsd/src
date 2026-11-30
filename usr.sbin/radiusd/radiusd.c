@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd.c,v 1.65 2026/10/22 04:39:59 bket Exp $	*/
+/*	$OpenBSD: radiusd.c,v 1.66 2026/11/30 11:32:19 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2013, 2023 Internet Initiative Japan Inc.
@@ -1506,7 +1506,9 @@ radiusd_module_imsg(struct radiusd_module *module, struct imsg *imsg)
 			module->radpktoff = 0;
 			switch (imsg->hdr.type) {
 			case IMSG_RADIUSD_MODULE_REQDECO_DONE:
-				if (q->deco == NULL || q->deco->type !=
+				if (q->deco == NULL ||
+				    q->deco->module != module ||
+				    q->deco_type !=
 				    IMSG_RADIUSD_MODULE_REQDECO) {
 					log_warnx("q=%u received %s but not "
 					    "requested", q->id, typestr);
@@ -1540,7 +1542,9 @@ radiusd_module_imsg(struct radiusd_module *module, struct imsg *imsg)
 				radiusd_access_request_next(q, radpkt);
 				break;
 			case IMSG_RADIUSD_MODULE_RESDECO_DONE:
-				if (q->deco == NULL || q->deco->type !=
+				if (q->deco == NULL ||
+				    q->deco->module != module ||
+				    q->deco_type !=
 				    IMSG_RADIUSD_MODULE_RESDECO) {
 					log_warnx("q=%u received %s but not "
 					    "requested", q->id, typestr);
@@ -1810,7 +1814,7 @@ radiusd_module_request_decoration(struct radiusd_module *module,
 		return;
 	}
 	RADIUSD_ASSERT(q->deco != NULL);
-	q->deco->type = IMSG_RADIUSD_MODULE_REQDECO;
+	q->deco_type = IMSG_RADIUSD_MODULE_REQDECO;
 	radiusd_module_reset_ev_handler(module);
 }
 
@@ -1839,7 +1843,7 @@ radiusd_module_response_decoration(struct radiusd_module *module,
 		return;
 	}
 	RADIUSD_ASSERT(q->deco != NULL);
-	q->deco->type = IMSG_RADIUSD_MODULE_RESDECO;
+	q->deco_type = IMSG_RADIUSD_MODULE_RESDECO;
 	radiusd_module_reset_ev_handler(module);
 }
 
