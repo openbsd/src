@@ -64,6 +64,9 @@ class IgotPltSection;
 class InputSection;
 class IpltSection;
 class MipsGotSection;
+#if defined(__OpenBSD__)
+class MipsStubsSection;
+#endif
 class MipsRldMapSection;
 class PPC32Got2Section;
 class PPC64LongBranchTargetSection;
@@ -592,6 +595,9 @@ struct InStruct {
   std::unique_ptr<SyntheticSection> mipsOptions;
   std::unique_ptr<SyntheticSection> mipsReginfo;
   std::unique_ptr<MipsRldMapSection> mipsRldMap;
+#if defined(__OpenBSD__)
+  std::unique_ptr<MipsStubsSection> mipsStubs;
+#endif
   std::unique_ptr<SyntheticSection> partEnd;
   std::unique_ptr<SyntheticSection> partIndex;
   std::unique_ptr<PltSection> plt;
