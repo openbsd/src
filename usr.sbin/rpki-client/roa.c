@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.99 2026/11/30 11:50:52 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.100 2026/11/30 11:57:02 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -71,21 +71,17 @@ roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 		return 1;
 
 	length = a->afi == AFI_IPV4 ? 4 : 16;
-
-	if ((cmp = memcmp(a->min, b->min, length)) != 0) {
+	if ((cmp = memcmp(a->addr.addr, b->addr.addr, length)) != 0) {
 		if (cmp < 0)
 			return -1;
 		else
 			return 1;
 	}
 
-	/* Inverted comparison: larger prefixes come first. */
-	if ((cmp = memcmp(a->max, b->max, length)) != 0) {
-		if (cmp > 0)
-			return -1;
-		else
-			return 1;
-	}
+	if (a->addr.prefixlen < b->addr.prefixlen)
+		return -1;
+	if (a->addr.prefixlen > b->addr.prefixlen)
+		return 1;
 
 	if (a->maxlength < b->maxlength)
 		return -1;
