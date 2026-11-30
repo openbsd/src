@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.98 2026/11/13 06:35:47 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.99 2026/11/30 11:50:52 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -68,7 +68,7 @@ roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 	if (a->afi < b->afi)
 		return -1;
 	if (a->afi > b->afi)
-		return -1;
+		return 1;
 
 	length = a->afi == AFI_IPV4 ? 4 : 16;
 
