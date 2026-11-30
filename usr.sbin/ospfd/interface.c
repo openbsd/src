@@ -1,4 +1,4 @@
-/*	$OpenBSD: interface.c,v 1.89 2026/10/22 04:38:16 bket Exp $ */
+/*	$OpenBSD: interface.c,v 1.90 2026/11/30 09:55:23 claudio Exp $ */
 
 /*
  * Copyright (c) 2005 Claudio Jeker <claudio@openbsd.org>
@@ -701,7 +701,7 @@ struct if_group_count {
 	int				count;
 };
 
-LIST_HEAD(,if_group_count) ifglist = LIST_HEAD_INITIALIZER(ifglist);
+LIST_HEAD(, if_group_count) ifglist = LIST_HEAD_INITIALIZER(ifglist);
 
 int
 if_join_group(struct iface *iface, struct in_addr *addr)

@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_lsdb.c,v 1.52 2023/03/08 04:43:14 guenther Exp $ */
+/*	$OpenBSD: rde_lsdb.c,v 1.53 2026/11/30 09:55:23 claudio Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Claudio Jeker <claudio@openbsd.org>
@@ -585,8 +585,9 @@ lsa_snap(struct rde_nbr *nbr)
 			}
 			lsa_age(v);
 			if (ntohs(v->lsa->hdr.age) >= MAX_AGE)
-				rde_imsg_compose_ospfe(IMSG_LS_SNAP, nbr->peerid,
-				    0, &v->lsa->hdr, ntohs(v->lsa->hdr.len));
+				rde_imsg_compose_ospfe(IMSG_LS_SNAP,
+				    nbr->peerid, 0, &v->lsa->hdr,
+				    ntohs(v->lsa->hdr.len));
 			else
 				rde_imsg_compose_ospfe(IMSG_DB_SNAPSHOT,
 				    nbr->peerid, 0, &v->lsa->hdr,
