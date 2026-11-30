@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_eap2mschap.c,v 1.5 2026/11/30 08:49:03 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_eap2mschap.c,v 1.6 2026/11/30 10:20:03 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 Internet Initiative Japan Inc.
@@ -424,7 +424,10 @@ eap_recv(struct eap2mschap *self, u_int q_id, RADIUS_PACKET *pkt)
 		log_info("q=%u EAP state=%s NAK received", q_id,
 		    hex_string(state, statesiz, buf2, sizeof(buf2)));
 		eap_send_reject(req, pkt, q_id);
-		goto fail;
+		radius_delete_packet(pkt);
+		RB_REMOVE(access_reqt, &self->eapt, req);
+		access_request_free(req);
+		return (NULL);
 	case EAP_TYPE_MSCHAPV2:
 		if (msgsiz < offsetof(struct eap, value[1])) {
 			log_warnx("q=%u EAP state=%s Received message has "
@@ -447,6 +450,7 @@ eap_recv(struct eap2mschap *self, u_int q_id, RADIUS_PACKET *pkt)
 	return (req);
  fail:
 	radius_delete_packet(pkt);
+	module_accsreq_aborted(self->base, q_id);
 	return (NULL);
 }
 
@@ -612,6 +616,7 @@ eap_recv_mschap(struct eap2mschap *self, struct access_req *req,
 	    eap_chap_status_string(req->eap_chap_status));
  fail:
 	radius_delete_packet(pkt);
+	module_accsreq_aborted(self->base, req->q_id);
 	return (NULL);
 }
 
