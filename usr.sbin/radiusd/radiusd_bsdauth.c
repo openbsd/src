@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_bsdauth.c,v 1.24 2026/11/30 14:06:38 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_bsdauth.c,v 1.25 2026/11/30 14:07:27 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -351,8 +351,11 @@ module_bsdauth_userpass(void *ctx, u_int q_id, const char *user,
 	iov[2].iov_base = (char *)pass;
 	iov[2].iov_len = usercheck.passlen;
 
-	imsg_composev(&module->ibuf, IMSG_BSDAUTH_USERCHECK, 0, 0, -1, iov, 3);
-	imsgbuf_flush(&module->ibuf);
+	if (imsg_composev(&module->ibuf, IMSG_BSDAUTH_USERCHECK, 0, 0, -1,
+	    iov, 3) == -1)
+		fatal("imsg_composev() failed in module_bsdauth_userpass()");
+	if (imsgbuf_flush(&module->ibuf) == -1)
+		fatal("imsgbuf_flush() failed in module_bsdauth_userpass()");
 	if (imsgbuf_read(&module->ibuf) != 1)
 		fatal("imsgbuf_read() failed in module_bsdauth_userpass()");
 	if (imsgbuf_get(&module->ibuf, &imsg) <= 0)
@@ -375,9 +378,13 @@ module_bsdauth_userpass(void *ctx, u_int q_id, const char *user,
 			iov[1].iov_len = groupcheck.userlen;
 			iov[2].iov_base = (char *)group;
 			iov[2].iov_len = groupcheck.grouplen;
-			imsg_composev(&module->ibuf, IMSG_BSDAUTH_GROUPCHECK,
-			    0, 0, -1, iov, 3);
-			imsgbuf_flush(&module->ibuf);
+			if (imsg_composev(&module->ibuf,
+			    IMSG_BSDAUTH_GROUPCHECK, 0, 0, -1, iov, 3) == -1)
+				fatal("imsg_composev() failed in "
+				    "module_bsdauth_userpass()");
+			if (imsgbuf_flush(&module->ibuf) == -1)
+				fatal("imsgbuf_flush() failed in "
+				    "module_bsdauth_userpass()");
 			if (imsgbuf_read(&module->ibuf) != 1)
 				fatal("imsgbuf_read() failed in "
 				    "module_bsdauth_userpass()");
