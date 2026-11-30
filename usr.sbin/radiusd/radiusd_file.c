@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_file.c,v 1.15 2026/11/30 12:03:59 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_file.c,v 1.16 2026/11/30 12:15:45 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -365,8 +365,9 @@ module_file_access_request(void *ctx, u_int query_id, const u_char *pkt,
 		log_warn("%s: radius_convert_packet()", __func__);
 		goto on_fail;
 	}
-	radius_get_string_attr(radpkt, RADIUS_TYPE_USER_NAME, username,
-	    sizeof(username));
+	if (radius_get_string_attr(radpkt, RADIUS_TYPE_USER_NAME, username,
+	    sizeof(username)) != 0)
+		username[0] = '\0';
 
 	if (imsg_compose(&self->ibuf, IMSG_RADIUSD_FILE_USERINFO, 0, -1, -1,
 	    username, strlen(username) + 1) == -1) {
@@ -458,7 +459,7 @@ auth_md5chap(struct module_file *self, u_int q_id, RADIUS_PACKET *radpkt,
 
 	attrlen = sizeof(idpass);
 	if (radius_get_raw_attr(radpkt, RADIUS_TYPE_CHAP_PASSWORD, idpass,
-	    &attrlen) != 0) {
+	    &attrlen) != 0 || attrlen != sizeof(idpass)) {
 		log_warnx("q=%u CHAP-Password is missing or has wrong length",
 		    q_id);
 		module_accsreq_aborted(self->base, q_id);
