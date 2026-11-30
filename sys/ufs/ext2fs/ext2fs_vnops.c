@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_vnops.c,v 1.97 2026/11/30 05:07:56 gnezdo Exp $	*/
+/*	$OpenBSD: ext2fs_vnops.c,v 1.98 2026/11/30 05:08:06 gnezdo Exp $	*/
 /*	$NetBSD: ext2fs_vnops.c,v 1.1 1997/06/11 09:34:09 bouyer Exp $	*/
 
 /*
@@ -166,7 +166,7 @@ ext2fs_getattr(void *v)
 	struct inode *ip = VTOI(vp);
 	struct vattr *vap = ap->a_vap;
 
-	EXT2FS_ITIMES(ip);
+	ufs_itimes(vp);
 	/*
 	 * Copy from inode table
 	 */
