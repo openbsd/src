@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_ipcp.c,v 1.30 2026/11/30 11:30:04 yasuoka Exp $	*/
+/*	$OpenBSD: radiusd_ipcp.c,v 1.31 2026/11/30 11:58:05 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2024 Internet Initiative Japan Inc.
@@ -769,7 +769,7 @@ ipcp_resdeco(void *ctx, u_int q_id, const u_char *req, size_t reqlen,
 	    radius_get_string_attr(radreq, RADIUS_TYPE_USER_NAME, username,
 	    sizeof(username)) != 0) {
 		log_warnx("q=%u unexpected request: no user-name", q_id);
-		goto fatal;
+		goto reject;
 	}
 
 	if ((addr = TAILQ_FIRST(&self->addrs)) != NULL) {
@@ -1030,7 +1030,8 @@ void
 ipcp_reject(struct module_ipcp *self, RADIUS_PACKET *reqp, unsigned int q_id,
     RADIUS_PACKET *orig_resp, int mserr)
 {
-	bool			 is_eap, is_mschap, is_mschap2;
+	bool			 is_eap = false, is_mschap = false;
+	bool			 is_mschap2 = false;
 	uint8_t			 attr[256];
 	size_t			 attrlen;
 	RADIUS_PACKET		*resp;
@@ -1048,12 +1049,16 @@ ipcp_reject(struct module_ipcp *self, RADIUS_PACKET *reqp, unsigned int q_id,
 	}
 
 	is_eap = radius_has_attr(reqp, RADIUS_TYPE_EAP_MESSAGE);
+	attrlen = sizeof(attr);
 	if (radius_get_vs_raw_attr(reqp, RADIUS_VENDOR_MICROSOFT,
 	    RADIUS_VTYPE_MS_CHAP_RESPONSE, attr, &attrlen) == 0)
 		is_mschap = true;
-	else if (radius_get_vs_raw_attr(reqp, RADIUS_VENDOR_MICROSOFT,
-	    RADIUS_VTYPE_MS_CHAP2_RESPONSE, attr, &attrlen) == 0)
-		is_mschap2 = true;
+	else {
+		attrlen = sizeof(attr);
+		if (radius_get_vs_raw_attr(reqp, RADIUS_VENDOR_MICROSOFT,
+		    RADIUS_VTYPE_MS_CHAP2_RESPONSE, attr, &attrlen) == 0)
+			is_mschap2 = true;
+	}
 
 	if (is_eap) {
 		memset(&eap, 0, sizeof(eap));	/* just in case */
