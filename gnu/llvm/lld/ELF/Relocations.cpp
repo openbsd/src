@@ -1442,10 +1442,6 @@ void RelocScan::scanEhSection(EhInputSection &s) {
     if (sym->isUndefined() &&
         maybeReportUndefined(cast<Undefined>(*sym), offset))
       continue;
-#if defined(__OpenBSD__)
-    if (ctx.in.mipsStubs)
-      ctx.in.mipsStubs->exclude(*sym);
-#endif
     process(r.expr, r.type, offset, *sym, r.addend);
   }
 }
