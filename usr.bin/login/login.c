@@ -1,4 +1,4 @@
-/*	$OpenBSD: login.c,v 1.77 2026/11/24 05:48:13 robert Exp $	*/
+/*	$OpenBSD: login.c,v 1.78 2026/11/30 08:52:19 yasuoka Exp $	*/
 /*	$NetBSD: login.c,v 1.13 1996/05/15 23:50:16 jtc Exp $	*/
 
 /*-
@@ -388,6 +388,7 @@ main(int argc, char *argv[])
 		auth_clroption(as, "lastchance");
 
 		lastchance = 0;
+		rootlogin = 0;
 
 		if (ask) {
 			fflag = 0;
@@ -406,12 +407,8 @@ main(int argc, char *argv[])
 			warn(NULL);
 			quickexit(1);
 		}
-		rootlogin = 0;
-		if ((instance = strchr(username, '/')) != NULL) {
-			if (strncmp(instance + 1, "root", 4) == 0)
-				rootlogin = 1;
+		if ((instance = strchr(username, '/')) != NULL)
 			*instance = '\0';
-		}
 
 		if (strlen(username) > UT_NAMESIZE)
 			username[UT_NAMESIZE] = '\0';
