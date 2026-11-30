@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_timer.c,v 1.88 2025/09/17 17:29:14 bluhm Exp $	*/
+/*	$OpenBSD: tcp_timer.c,v 1.89 2026/11/30 20:04:34 bluhm Exp $	*/
 /*	$NetBSD: tcp_timer.c,v 1.14 1996/02/13 23:44:09 christos Exp $	*/
 
 /*
@@ -532,6 +532,7 @@ tcp_timer_2msl(void *arg)
 	maxidle = TCPTV_KEEPCNT * keepintvl;
 	now = tcp_now();
 	if (tp->t_state != TCPS_TIME_WAIT &&
+	    (so->so_state & SS_NOFDREF) == 0 &&
 	    ((maxidle == 0) || ((now - tp->t_rcvtime) <= maxidle)))
 		TCP_TIMER_ARM(tp, TCPT_2MSL, keepintvl);
 	else
