@@ -1,4 +1,4 @@
-/*	$OpenBSD: ospfd.h,v 1.112 2026/11/30 09:43:32 claudio Exp $ */
+/*	$OpenBSD: ospfd.h,v 1.113 2026/11/30 09:48:21 claudio Exp $ */
 
 /*
  * Copyright (c) 2004 Esben Norby <norby@openbsd.org>
@@ -606,6 +606,7 @@ u_int16_t	 rtlabel_tag2id(u_int32_t);
 void		 rtlabel_tag(u_int16_t, u_int32_t);
 
 /* ospfd.c */
+void	ospfd_dispatch_error(struct imsgbuf *, void *, short, int);
 void	main_imsg_compose_ospfe(int, pid_t, void *, u_int16_t);
 void	main_imsg_compose_ospfe_fd(int, pid_t, int);
 void	main_imsg_compose_rde(int, pid_t, void *, u_int16_t);

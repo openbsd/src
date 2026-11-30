@@ -1,4 +1,4 @@
-/*	$OpenBSD: imsgev.c,v 1.1 2026/11/30 09:43:32 claudio Exp $ */
+/*	$OpenBSD: imsgev.c,v 1.2 2026/11/30 09:48:21 claudio Exp $ */
 
 /*
  * Copyright (c) 2026 Claudio Jeker <claudio@openbsd.org>
@@ -16,6 +16,7 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include <errno.h>
 #include <stdlib.h>
 #include <unistd.h>
 
@@ -25,28 +26,76 @@
 
 struct imsgev {
 	struct imsgbuf		 ibuf;
-	void			(*handler)(int, short, void *);
-	struct event		 ev;
-	short			 events;
+	struct event		 rev;
+	struct event		 wev;
+	void			(*imsg_handler)(struct imsg *, void *);
+	void			(*error_handler)(struct imsgbuf *,
+				    void *, short, int);
+	void			 *arg;
 };
 
-void
-imsg_event_add(struct imsgbuf *imsgbuf, void *udata)
+static void
+imsgev_add(struct imsgbuf *imsgbuf, void *udata)
 {
 	struct imsgev *iev = udata;
 
-	iev->events = EV_READ;
-	if (imsgbuf_queuelen(&iev->ibuf) > 0)
-		iev->events |= EV_WRITE;
+	event_add(&iev->wev, NULL);
+}
 
-	event_del(&iev->ev);
-	event_set(&iev->ev, iev->ibuf.fd, iev->events, iev->handler,
-	    &iev->ibuf);
-	event_add(&iev->ev, NULL);
+static void
+imsgev_write(int fd, short event, void *arg)
+{
+	struct imsgev *iev = arg;
+	struct imsgbuf *imsgbuf = &iev->ibuf;
+
+	if (event & EV_WRITE) {
+		if (imsgbuf_write(imsgbuf) == -1) {
+			iev->error_handler(imsgbuf, iev->arg, EV_WRITE, errno);
+			return;
+		}
+	}
+
+	if (imsgbuf_queuelen(imsgbuf) == 0)
+		event_del(&iev->wev);
+}
+
+static void
+imsgev_read(int fd, short event, void *arg)
+{
+	struct imsgev *iev = arg;
+	struct imsgbuf *imsgbuf = &iev->ibuf;
+	struct imsg imsg;
+	int n;
+
+	if (event & EV_READ) {
+		if ((n = imsgbuf_read(imsgbuf)) == -1) {
+			iev->error_handler(imsgbuf, iev->arg, EV_READ, errno);
+			return;
+		}
+		if (n == 0) {
+			iev->error_handler(imsgbuf, iev->arg, EV_READ, 0);
+			return;
+		}
+	}
+
+	for (;;) {
+		if ((n = imsgbuf_get(imsgbuf, &imsg)) == -1) {
+			iev->error_handler(imsgbuf, iev->arg, EV_READ, errno);
+			return;
+		}
+		if (n == 0)
+			break;
+
+		iev->imsg_handler(&imsg, iev->arg);
+
+		imsg_free(&imsg);
+	}
 }
 
 struct imsgbuf *
-imsgev_new(int fd, void (*handler)(int, short, void *))
+imsgev_new(int fd, void (*imsg_handler)(struct imsg *, void *),
+    void (*error_handler)(struct imsgbuf *imsgbuf, void *, short, int),
+    void *arg)
 {
 	struct imsgev *iev;
 
@@ -59,13 +108,15 @@ imsgev_new(int fd, void (*handler)(int, short, void *))
 	}
 
 	imsgbuf_set_userdata(&iev->ibuf, iev);
-	imsgbuf_set_close_callback(&iev->ibuf, imsg_event_add);
-	iev->handler = handler;
+	imsgbuf_set_close_callback(&iev->ibuf, imsgev_add);
+	iev->imsg_handler = imsg_handler;
+	iev->error_handler = error_handler;
+	iev->arg = arg;
 
-	iev->events = EV_READ;
-	event_set(&iev->ev, fd, iev->events, iev->handler, &iev->ibuf);
-	event_add(&iev->ev, NULL);
+	event_set(&iev->rev, fd, EV_READ | EV_PERSIST, imsgev_read, iev);
+	event_set(&iev->wev, fd, EV_WRITE | EV_PERSIST, imsgev_write, iev);
 
+	event_add(&iev->rev, NULL);
 	return &iev->ibuf;
 }
 
@@ -79,6 +130,7 @@ imsgev_free(struct imsgbuf *imsgbuf)
 	close(imsgbuf->fd);
 	imsgbuf_clear(imsgbuf);
 
-	event_del(&iev->ev);
+	event_del(&iev->rev);
+	event_del(&iev->wev);
 	free(iev);
 }

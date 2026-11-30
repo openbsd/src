@@ -1,4 +1,4 @@
-/*	$OpenBSD: imsgev.h,v 1.1 2026/11/30 09:43:32 claudio Exp $ */
+/*	$OpenBSD: imsgev.h,v 1.2 2026/11/30 09:48:21 claudio Exp $ */
 
 /*
  * Copyright (c) 2026 Claudio Jeker <claudio@openbsd.org>
@@ -18,6 +18,6 @@
 
 #include <imsg.h>
 
-void		 imsg_event_add(struct imsgbuf *, void *);
-struct imsgbuf	*imsgev_new(int, void (*)(int, short, void *));
+struct imsgbuf	*imsgev_new(int, void (*)(struct imsg *, void *),
+		    void (*)(struct imsgbuf *, void *, short, int), void *);
 void		 imsgev_free(struct imsgbuf *);
