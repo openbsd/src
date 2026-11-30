@@ -1,4 +1,4 @@
-/*	$OpenBSD: radiusd_module.c,v 1.27 2026/08/04 13:24:44 claudio Exp $	*/
+/*	$OpenBSD: radiusd_module.c,v 1.28 2026/11/30 11:58:59 yasuoka Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -80,6 +80,8 @@ struct module_base {
 
 static int	 module_common_radpkt(struct module_base *, uint32_t, u_int,
 		    const u_char *, size_t);
+static __dead void
+		 module_compose_failed(const char *);
 static int	 module_recv_imsg(struct module_base *);
 static int	 module_imsg_handler(struct module_base *, struct imsg *);
 #ifdef USE_LIBEVENT
@@ -251,6 +253,8 @@ module_userpass_ok(struct module_base *base, u_int q_id, const char *msg)
 	iov[1].iov_len = strlen(msg) + 1;
 	ret = imsg_composev(&base->ibuf, IMSG_RADIUSD_MODULE_USERPASS_OK,
 	    0, 0, -1, iov, 2);
+	if (ret == -1)
+		module_compose_failed(__func__);
 	module_reset_event(base);
 
 	return (ret);
@@ -268,6 +272,8 @@ module_userpass_fail(struct module_base *base, u_int q_id, const char *msg)
 	iov[1].iov_len = strlen(msg) + 1;
 	ret = imsg_composev(&base->ibuf, IMSG_RADIUSD_MODULE_USERPASS_FAIL,
 	    0, 0, -1, iov, 2);
+	if (ret == -1)
+		module_compose_failed(__func__);
 	module_reset_event(base);
 
 	return (ret);
@@ -296,6 +302,8 @@ module_accsreq_aborted(struct module_base *base, u_int q_id)
 
 	ret = imsg_compose(&base->ibuf, IMSG_RADIUSD_MODULE_ACCSREQ_ABORTED,
 	    0, 0, -1, &q_id, sizeof(u_int));
+	if (ret == -1)
+		module_compose_failed(__func__);
 	module_reset_event(base);
 
 	return (ret);
@@ -345,12 +353,19 @@ module_common_radpkt(struct module_base *base, uint32_t imsg_type, u_int q_id,
 		ret = imsg_composev(&base->ibuf, imsg_type, 0, 0, -1, iov,
 		    (siz > 0)? 2 : 1);
 		if (ret == -1)
-			break;
+			module_compose_failed(__func__);
 		off += siz;
 	}
 	module_reset_event(base);
 
 	return (ret);
+}
+
+static __dead void
+module_compose_failed(const char *func)
+{
+	syslog(LOG_ERR, "%s: imsg_compose: %m", func);
+	exit(EXIT_FAILURE);
 }
 
 static int
