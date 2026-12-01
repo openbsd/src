@@ -1,4 +1,4 @@
-.\"	$OpenBSD: ripd.conf.5,v 1.24 2026/09/13 14:13:41 remi Exp $
+.\"	$OpenBSD: ripd.conf.5,v 1.25 2026/12/01 00:46:43 jsg Exp $
 .\"
 .\" Copyright (c) 2006 Michele Marchetto <mydecay@openbeer.it>
 .\" Copyright (c) 2005, 2006 Esben Norby <norby@openbsd.org>
@@ -18,7 +18,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: September 13 2026 $
+.Dd $Mdocdate: December 1 2026 $
 .Dt RIPD.CONF 5
 .Os
 .Sh NAME
@@ -221,7 +221,7 @@ when the interface state is going down.
 The demotion counter will be decreased when the interface
 state is active again.
 .It Ic passive
-Prevent transmission and reception of RIP packets on this interface 
+Prevent transmission and reception of RIP packets on this interface
 and advertise all prefixes configured on this interface.
 .El
 .Sh FILES
