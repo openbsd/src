@@ -1,4 +1,4 @@
-/* $OpenBSD: scp.c,v 1.282 2026/11/29 10:09:28 djm Exp $ */
+/* $OpenBSD: scp.c,v 1.283 2026/12/01 10:22:39 djm Exp $ */
 /*
  * scp - secure remote copy.  This is basically patched BSD rcp which
  * uses ssh to do the data transfer (instead of using rcmd).
@@ -1011,6 +1011,7 @@ toremote(int argc, char **argv, enum scp_mode_e mode, char *sftp_direct)
 		free(suser);
 		free(host);
 		free(src);
+		sport = -1;	/* not set by parse_scp_uri() for non-URIs */
 		r = parse_scp_uri(argv[i], &suser, &host, &sport, &src);
 		if (r == -1) {
 			fmprintf(stderr, "%s: invalid uri\n", argv[i]);
@@ -1191,6 +1192,7 @@ tolocal(int argc, char **argv, enum scp_mode_e mode, char *sftp_direct)
 		free(suser);
 		free(host);
 		free(src);
+		sport = -1;	/* not set by parse_scp_uri() for non-URIs */
 		r = parse_scp_uri(argv[i], &suser, &host, &sport, &src);
 		if (r == -1) {
 			fmprintf(stderr, "%s: invalid uri\n", argv[i]);
