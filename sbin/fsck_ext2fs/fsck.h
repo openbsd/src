@@ -1,4 +1,4 @@
-/*	$OpenBSD: fsck.h,v 1.13 2021/01/27 05:03:23 deraadt Exp $	*/
+/*	$OpenBSD: fsck.h,v 1.14 2026/12/01 08:13:08 martijn Exp $	*/
 /*	$NetBSD: fsck.h,v 1.1 1997/06/11 11:21:47 bouyer Exp $	*/
 
 /*
@@ -93,6 +93,7 @@ struct inodesc {
 	ino_t id_number;	/* inode number described */
 	ino_t id_parent;	/* for DATA nodes, their parent */
 	daddr32_t id_blkno;	/* current block number being examined */
+	int id_dup;		/* duplicate references are allowed */
 	int id_numfrags;	/* number of frags contained in block */
 	quad_t id_filesize;	/* for DATA nodes, the size of the directory */
 	int id_loc;		/* for DATA nodes, current location in dir */

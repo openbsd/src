@@ -1,4 +1,4 @@
-/*	$OpenBSD: inode.c,v 1.33 2025/05/02 13:36:55 martijn Exp $	*/
+/*	$OpenBSD: inode.c,v 1.34 2026/12/01 08:13:08 martijn Exp $	*/
 /*	$NetBSD: inode.c,v 1.8 2000/01/28 16:01:46 bouyer Exp $	*/
 
 /*
@@ -193,6 +193,20 @@ ckinode(struct ext2fs_dinode *dp, struct inodesc *idesc)
 		sizepb *= NINDIR(&sblock);
 		remsize -= sizepb;
 	}
+	idesc->id_numfrags = 1;
+	if (sblock.e2fs.e2fs_features_compat & EXT2F_COMPAT_EXT_ATTR &&
+	    dino.e2di_facl != 0) {
+		idesc->id_blkno = letoh32(dino.e2di_facl);
+		idesc->id_dup = 1;
+		if (idesc->id_type == ADDR)
+			ret = (*idesc->id_func)(idesc);
+		else
+			ret = dirscan(idesc);
+		idesc->id_dup = 0;
+		if (ret & STOP)
+			return (ret);
+	}
+	
 	return (KEEPON);
 }
 

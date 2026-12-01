@@ -1,4 +1,4 @@
-/*	$OpenBSD: pass1.c,v 1.19 2024/05/09 08:35:40 florian Exp $	*/
+/*	$OpenBSD: pass1.c,v 1.20 2026/12/01 08:13:08 martijn Exp $	*/
 /*	$NetBSD: pass1.c,v 1.9 2000/01/31 11:40:12 bouyer Exp $	*/
 
 /*
@@ -319,7 +319,7 @@ pass1check(struct inodesc *idesc)
 		} else if (!testbmap(blkno)) {
 			n_blks++;
 			setbmap(blkno);
-		} else {
+		} else if (!idesc->id_dup) {
 			blkerror(idesc->id_number, "DUP", blkno);
 			if (dupblk++ >= MAXDUP) {
 				pwarn("EXCESSIVE DUP BLKS I=%lluu",
