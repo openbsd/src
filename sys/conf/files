@@ -1,4 +1,4 @@
-#	$OpenBSD: files,v 1.756 2026/11/30 06:06:45 miod Exp $
+#	$OpenBSD: files,v 1.757 2026/12/01 12:16:22 stsp Exp $
 #	$NetBSD: files,v 1.87 1996/05/19 17:17:50 jonathan Exp $
 
 #	@(#)files.newconf	7.5 (Berkeley) 5/10/93
@@ -967,6 +967,17 @@ file crypto/poly1305.c			ipsec | crypto
 file crypto/siphash.c
 file crypto/blake2s.c			wg
 file crypto/curve25519.c		wg
+file crypto/i31_add.c			wlan
+file crypto/i31_bit_length.c		wlan
+file crypto/i31_decode.c		wlan
+file crypto/i31_decode_cmp.c		wlan
+file crypto/i31_encode.c		wlan
+file crypto/i31_iszero.c		wlan
+file crypto/i31_muladd_small.c		wlan
+file crypto/i31_reduce.c		wlan
+file crypto/i31_sub.c			wlan
+file crypto/i31_zero.c			wlan
+file crypto/ec_p256_m31.c		wlan
 file netmpls/mpls_input.c		mpls
 file netmpls/mpls_output.c		mpls
 file netmpls/mpls_proto.c		mpls
