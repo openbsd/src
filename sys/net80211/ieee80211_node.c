@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_node.c,v 1.217 2026/09/19 19:36:42 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_node.c,v 1.218 2026/12/01 11:58:10 stsp Exp $	*/
 /*	$NetBSD: ieee80211_node.c,v 1.14 2004/05/09 09:18:47 dyoung Exp $	*/
 
 /*-
@@ -343,7 +343,7 @@ ieee80211_ess_setwpaparms(struct ieee80211com *ic, struct ieee80211_ess *ess,
 	ess->flags |= IEEE80211_F_RSNON;
 
 	if (ess->rsnakms &
-	    (IEEE80211_AKM_8021X|IEEE80211_WPA_AKM_SHA256_8021X))
+	    (IEEE80211_AKM_8021X|IEEE80211_AKM_SHA256_8021X))
 		ess->flags |= IEEE80211_JOIN_8021X;
 
 	return ENETRESET;
