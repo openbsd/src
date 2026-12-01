@@ -1,4 +1,4 @@
-/*	$OpenBSD: inode.c,v 1.34 2026/12/01 08:13:08 martijn Exp $	*/
+/*	$OpenBSD: inode.c,v 1.35 2026/12/01 08:16:12 martijn Exp $	*/
 /*	$NetBSD: inode.c,v 1.8 2000/01/28 16:01:46 bouyer Exp $	*/
 
 /*
@@ -356,7 +356,7 @@ ginode(ino_t inumber)
 		pbp = getdatablk(iblk, sblock.e2fs_bsize);
 		startinum = ((inumber -1) / sblock.e2fs_ipb) * sblock.e2fs_ipb + 1;
 	}
-	return (&pbp->b_un.b_dinode[(inumber-1) % sblock.e2fs_ipb]);
+	return (struct ext2fs_dinode *)(pbp->b_un.b_buf + (((inumber - 1) % sblock.e2fs_ipb) * EXT2_DINODE_SIZE(&sblock)));
 }
 
 /*
