@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.178 2026/12/01 17:48:22 armani Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.179 2026/12/01 17:50:10 armani Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -1793,9 +1793,9 @@ server_custom_headers(struct server_config *srv_conf, struct kvtree *headers,
 /*
  * Response writer. A response starts with a status code, the headers
  * and the body length, -1 if it is unknown. The writer adds the status
- * line, the Connection header and the framing: Content-Length or a
- * close-delimited body. No body is sent for HEAD and for the status
- * codes that do not allow one.
+ * line, the Connection header and the framing: Content-Length, chunked
+ * encoding or a close-delimited body. No body is sent for HEAD and for
+ * the status codes that do not allow one.
  */
 int
 server_resp_start(struct client *clt, unsigned int code,
@@ -1824,8 +1824,13 @@ server_resp_start(struct client *clt, unsigned int code,
 	    clt->clt_persist ? "keep-alive" : "close") == NULL)
 		return (-1);
 
-	/* No body for 1xx and 204, else the length, none for 304 */
-	if ((code >= 100 && code < 200) || code == 204)
+	/*
+	 * No body for 1xx and 204, else the length, none for 304,
+	 * chunked for HTTP/1.1 or close.
+	 */
+	if (flags & SERVER_RESP_F_NO_FRAMING)
+		;
+	else if ((code >= 100 && code < 200) || code == 204)
 		flags |= SERVER_RESP_S_NO_BODY;
 	else if (len >= 0) {
 		(void)snprintf(buf, sizeof(buf), "%lld", (long long)len);
@@ -1833,6 +1838,11 @@ server_resp_start(struct client *clt, unsigned int code,
 			return (-1);
 	} else if (code == 304)
 		flags |= SERVER_RESP_S_NO_BODY;
+	else if (strcmp(version, "HTTP/1.1") == 0) {
+		if (kv_add(headers, "Transfer-Encoding", "chunked") == NULL)
+			return (-1);
+		flags |= SERVER_RESP_S_CHUNKED;
+	}
 	if (desc != NULL && desc->http_method == HTTP_METHOD_HEAD)
 		flags |= SERVER_RESP_S_NO_BODY;
 
@@ -1865,6 +1875,13 @@ server_resp_body(struct client *clt, const void *data, size_t len)
 		return (-1);
 	if ((clt->clt_resp_flags & SERVER_RESP_S_NO_BODY) || len == 0)
 		return (0);
+	if (clt->clt_resp_flags & SERVER_RESP_S_CHUNKED) {
+		if (server_bufferevent_printf(clt, "%zx\r\n", len) == -1 ||
+		    bufferevent_write(clt->clt_bev, data, len) == -1 ||
+		    server_bufferevent_print(clt, "\r\n") == -1)
+			return (-1);
+		return (0);
+	}
 	return (bufferevent_write(clt->clt_bev, data, len));
 }
 
@@ -1880,6 +1897,13 @@ server_resp_body_buffer(struct client *clt, struct evbuffer *buf)
 		evbuffer_drain(buf, len);
 		return (0);
 	}
+	if (clt->clt_resp_flags & SERVER_RESP_S_CHUNKED) {
+		if (server_bufferevent_printf(clt, "%zx\r\n", len) == -1 ||
+		    bufferevent_write_buffer(clt->clt_bev, buf) == -1 ||
+		    server_bufferevent_print(clt, "\r\n") == -1)
+			return (-1);
+		return (0);
+	}
 	return (bufferevent_write_buffer(clt->clt_bev, buf));
 }
 
@@ -1887,8 +1911,15 @@ server_resp_body_buffer(struct client *clt, struct evbuffer *buf)
 int
 server_resp_end(struct client *clt)
 {
+	int	 ret = 0;
+
+	if ((clt->clt_resp_flags & SERVER_RESP_S_STARTED) == 0)
+		return (0);
+	if ((clt->clt_resp_flags & SERVER_RESP_S_CHUNKED) &&
+	    (clt->clt_resp_flags & SERVER_RESP_S_NO_BODY) == 0)
+		ret = server_bufferevent_print(clt, "0\r\n\r\n");
 	clt->clt_resp_flags = 0;
-	return (0);
+	return (ret);
 }
 
 /* Returns 0 while the client is too slow to take more data */
@@ -1983,24 +2014,6 @@ server_response_http(struct client *clt, unsigned int code,
 	}
 
 	return (1);
-}
-
-int
-server_writeresponse_http(struct client *clt)
-{
-	struct http_descriptor	*desc = clt->clt_descresp;
-
-	DPRINTF("version: %s rescode: %s resmsg: %s", desc->http_version,
-	    desc->http_rescode, desc->http_resmesg);
-
-	if (server_bufferevent_print(clt, desc->http_version) == -1 ||
-	    server_bufferevent_print(clt, " ") == -1 ||
-	    server_bufferevent_print(clt, desc->http_rescode) == -1 ||
-	    server_bufferevent_print(clt, " ") == -1 ||
-	    server_bufferevent_print(clt, desc->http_resmesg) == -1)
-		return (-1);
-
-	return (0);
 }
 
 int

@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.198 2026/12/01 17:48:22 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.199 2026/12/01 17:50:10 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -258,8 +258,6 @@ struct fcgi_data {
 	int			 toread;
 	int			 padding_len;
 	int			 type;
-	int			 chunked;
-	int			 end;
 	int			 status;
 	int			 headersdone;
 	int			 headerssent;
@@ -294,7 +292,6 @@ struct client {
 	in_port_t		 clt_port;
 	struct sockaddr_storage	 clt_ss;
 	struct bufferevent	*clt_bev;
-	struct evbuffer		*clt_output;
 	struct event		 clt_ev;
 	struct http_descriptor	*clt_descreq;
 	struct http_descriptor	*clt_descresp;
@@ -336,9 +333,11 @@ SPLAY_HEAD(client_tree, client);
 /* response writer flags */
 #define SERVER_RESP_F_CLOSE		0x01	/* close after the response */
 #define SERVER_RESP_F_HTTP10		0x02	/* HTTP/1.0 status line */
+#define SERVER_RESP_F_NO_FRAMING	0x04	/* framing set by the caller */
 /* response writer state */
 #define SERVER_RESP_S_STARTED		0x10	/* status line and headers sent */
 #define SERVER_RESP_S_NO_BODY		0x20	/* the body is dropped */
+#define SERVER_RESP_S_CHUNKED		0x40	/* chunked encoding */
 
 #define SRVFLAG_INDEX			0x0000000000000001ULL
 #define SRVFLAG_NO_INDEX		0x0000000000000002ULL
@@ -684,11 +683,7 @@ int			 server_bufferevent_print(struct client *,
     const char *);
 int			 server_bufferevent_write_buffer(struct client *,
     struct evbuffer *);
-int			 server_bufferevent_write_chunk(struct client *,
-    struct evbuffer *, size_t);
 int			 server_bufferevent_add(struct event *, int);
-int			 server_bufferevent_write(struct client *, void *,
-    size_t);
 struct server		*server_byaddr(struct sockaddr *, in_port_t);
 struct server_config	*serverconfig_byid(uint32_t);
 int			 server_foreach(int (*)(struct server *,
@@ -722,7 +717,6 @@ int			 server_writeheader_http(struct client *clt,
     struct kv *, void *);
 int			 server_headers(struct client *, void *,
     int (*)(struct client *, struct kv *, void *), void *);
-int			 server_writeresponse_http(struct client *);
 int			 server_response_http(struct client *, unsigned int,
     struct media_type *, off_t, time_t);
 void			 server_reset_http(struct client *);

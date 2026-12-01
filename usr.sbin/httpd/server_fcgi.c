@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.105 2026/11/22 19:17:44 rsadowski Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.106 2026/12/01 17:50:10 armani Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -399,14 +399,9 @@ server_fcgi(struct httpd *env, struct client *clt)
 		fcgi_add_stdin(clt, NULL, 0);
 	}
 
-	if (strcmp(desc->http_version, "HTTP/1.1") == 0) {
-		clt->clt_fcgi.chunked = 1;
-	} else {
-		/* HTTP/1.0 does not support chunked encoding */
-		clt->clt_fcgi.chunked = 0;
+	/* HTTP/1.0 does not support chunked encoding */
+	if (strcmp(desc->http_version, "HTTP/1.1") != 0)
 		clt->clt_persist = 0;
-	}
-	clt->clt_fcgi.end = 0;
 	clt->clt_done = 0;
 
 	free(script);
@@ -506,17 +501,15 @@ void
 server_fcgi_error(struct bufferevent *bev, short error, void *arg)
 {
 	struct client		*clt = arg;
-	struct http_descriptor	*desc = clt->clt_descreq;
 
 	if ((error & EVBUFFER_EOF) && !clt->clt_fcgi.headersdone) {
 		server_abort_http(clt, 500, "malformed or no headers");
 		return;
 	}
 
-	/* send the end marker if not already */
-	if (desc->http_method != HTTP_METHOD_HEAD && clt->clt_fcgi.chunked &&
-	    !clt->clt_fcgi.end++)
-		server_bufferevent_print(clt, "0\r\n\r\n");
+	/* Finish the response, unless the read is retried */
+	if ((error & EVBUFFER_ERROR) == 0 || errno != EFBIG)
+		(void)server_resp_end(clt);
 
 	server_file_error(bev, error, arg);
 }
@@ -616,12 +609,7 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 						return;
 					}
 				}
-				/* Don't send content for HEAD requests */
-				if (clt->clt_fcgi.headerssent &&
-				    clt->clt_descreq->http_method ==
-				    HTTP_METHOD_HEAD)
-					/* nothing */ ;
-				else if (server_fcgi_writechunk(clt) == -1) {
+				if (server_fcgi_writechunk(clt) == -1) {
 					server_abort_http(clt, 500,
 					    "encoding error");
 					return;
@@ -669,21 +657,16 @@ server_fcgi_header(struct client *clt, unsigned int code)
 	struct server_config	*srv_conf = clt->clt_srv_conf;
 	struct http_descriptor	*desc = clt->clt_descreq;
 	struct http_descriptor	*resp = clt->clt_descresp;
-	const char		*error;
 	char			 tmbuf[32];
 	struct kv		*cl, key;
+	int			 flags = 0;
 
 	clt->clt_fcgi.headerssent = 1;
 
-	if (desc == NULL || (error = server_httperror_byid(code)) == NULL)
+	if (desc == NULL || server_httperror_byid(code) == NULL)
 		return (-1);
 
 	if (server_log_http(clt, code, 0) == -1)
-		return (-1);
-
-	/* Add error codes */
-	if (kv_setkey(&resp->http_pathquery, "%u", code) == -1 ||
-	    kv_set(&resp->http_pathquery, "%s", error) == -1)
 		return (-1);
 
 	/* Add server banner header to response unless suppressed */
@@ -693,47 +676,25 @@ server_fcgi_header(struct client *clt, unsigned int code)
 			return (-1);
 	}
 
+	/*
+	 * The framing of an empty body and a Content-Length from the
+	 * FastCGI server are kept as they are.
+	 * XXX What if the FastCGI added some kind of Transfer-Encoding,
+	 * like gzip, deflate or even "chunked"?
+	 */
+	key.kv_key = "Content-Length";
 	if (clt->clt_fcgi.type == FCGI_END_REQUEST ||
 	    EVBUFFER_LENGTH(clt->clt_srvevb) == 0) {
 		/* Can't chunk encode an empty body. */
-		clt->clt_fcgi.chunked = 0;
+		flags |= SERVER_RESP_F_NO_FRAMING;
 
 		/* But then we need a Content-Length unless method is HEAD... */
-		if (desc->http_method != HTTP_METHOD_HEAD) {
-			key.kv_key = "Content-Length";
-			if (kv_find(&resp->http_headers, &key) == NULL) {
-				if (kv_add(&resp->http_headers,
-				    "Content-Length", "0") == NULL)
-					return (-1);
-			}
-		}
-	}
-
-	/* Send chunked encoding header */
-	if (clt->clt_fcgi.chunked) {
-		/* but only if no Content-Length header is supplied */
-		key.kv_key = "Content-Length";
-		if (kv_find(&resp->http_headers, &key) != NULL) {
-			clt->clt_fcgi.chunked = 0;
-		} else {
-			/*
-			 * XXX What if the FastCGI added some kind of
-			 * Transfer-Encoding, like gzip, deflate or even
-			 * "chunked"?
-			 */
-			if (kv_add(&resp->http_headers,
-			    "Transfer-Encoding", "chunked") == NULL)
-				return (-1);
-		}
-	}
-
-	/* Is it a persistent connection? */
-	if (clt->clt_persist) {
-		if (kv_add(&resp->http_headers,
-		    "Connection", "keep-alive") == NULL)
+		if (desc->http_method != HTTP_METHOD_HEAD &&
+		    kv_find(&resp->http_headers, &key) == NULL &&
+		    kv_add(&resp->http_headers, "Content-Length", "0") == NULL)
 			return (-1);
-	} else if (kv_add(&resp->http_headers, "Connection", "close") == NULL)
-		return (-1);
+	} else if (kv_find(&resp->http_headers, &key) != NULL)
+		flags |= SERVER_RESP_F_NO_FRAMING;
 
 	/* HSTS header */
 	if (srv_conf->flags & SRVFLAG_SERVER_HSTS &&
@@ -759,13 +720,7 @@ server_fcgi_header(struct client *clt, unsigned int code)
 	     kv_add(&resp->http_headers, "Date", tmbuf) == NULL))
 		return (-1);
 
-	if (server_writeresponse_http(clt) == -1 ||
-	    server_bufferevent_print(clt, "\r\n") == -1 ||
-	    server_headers(clt, resp, server_writeheader_http, NULL) == -1 ||
-	    server_bufferevent_print(clt, "\r\n") == -1)
-		return (-1);
-
-	return (0);
+	return (server_resp_start(clt, code, &resp->http_headers, -1, flags));
 }
 
 int
@@ -821,25 +776,20 @@ int
 server_fcgi_writechunk(struct client *clt)
 {
 	struct evbuffer	*evb = clt->clt_srvevb;
-	size_t		 len;
 
-	if (clt->clt_fcgi.type == FCGI_END_REQUEST) {
-		len = 0;
-	} else
-		len = EVBUFFER_LENGTH(evb);
+	/* No body before the header or after the end of the response */
+	if (!clt->clt_fcgi.headerssent ||
+	    (clt->clt_resp_flags & SERVER_RESP_S_STARTED) == 0) {
+		evbuffer_drain(evb, EVBUFFER_LENGTH(evb));
+		return (0);
+	}
 
-	if (clt->clt_fcgi.chunked) {
-		/* If len is 0, make sure to write the end marker only once */
-		if (len == 0 && clt->clt_fcgi.end++)
-			return (0);
-		if (server_bufferevent_printf(clt, "%zx\r\n", len) == -1 ||
-		    server_bufferevent_write_chunk(clt, evb, len) == -1 ||
-		    server_bufferevent_print(clt, "\r\n") == -1)
-			return (-1);
-	} else if (len)
-		return (server_bufferevent_write_buffer(clt, evb));
+	/* An empty record ends the body */
+	if (clt->clt_fcgi.type == FCGI_END_REQUEST ||
+	    EVBUFFER_LENGTH(evb) == 0)
+		return (server_resp_end(clt));
 
-	return (0);
+	return (server_resp_body_buffer(clt, evb));
 }
 
 int

@@ -1,4 +1,4 @@
-/*	$OpenBSD: server.c,v 1.148 2026/12/01 17:48:22 armani Exp $	*/
+/*	$OpenBSD: server.c,v 1.149 2026/12/01 17:50:10 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -1170,13 +1170,6 @@ server_accept(int fd, short event, void *arg)
 	server_clients++;
 	SPLAY_INSERT(client_tree, &srv->srv_clients, clt);
 
-	/* Pre-allocate output buffer */
-	clt->clt_output = evbuffer_new();
-	if (clt->clt_output == NULL) {
-		server_close(clt, "failed to allocate output buffer");
-		return;
-	}
-
 	if (srv->srv_conf.flags & SRVFLAG_TLS) {
 		if (tls_accept_socket(srv->srv_tls_ctx, &clt->clt_tls_ctx,
 		    clt->clt_s) != 0) {
@@ -1368,8 +1361,6 @@ server_close(struct client *clt, const char *msg)
 
 	if (clt->clt_bev != NULL)
 		bufferevent_free(clt->clt_bev);
-	if (clt->clt_output != NULL)
-		evbuffer_free(clt->clt_output);
 	if (clt->clt_srvevb != NULL)
 		evbuffer_free(clt->clt_srvevb);
 
@@ -1509,7 +1500,7 @@ int
 server_bufferevent_print(struct client *clt, const char *str)
 {
 	if (clt->clt_bev == NULL)
-		return (evbuffer_add(clt->clt_output, str, strlen(str)));
+		return (-1);
 	return (bufferevent_write(clt->clt_bev, str, strlen(str)));
 }
 
@@ -1517,27 +1508,8 @@ int
 server_bufferevent_write_buffer(struct client *clt, struct evbuffer *buf)
 {
 	if (clt->clt_bev == NULL)
-		return (evbuffer_add_buffer(clt->clt_output, buf));
+		return (-1);
 	return (bufferevent_write_buffer(clt->clt_bev, buf));
-}
-
-int
-server_bufferevent_write_chunk(struct client *clt,
-    struct evbuffer *buf, size_t size)
-{
-	int ret;
-	ret = server_bufferevent_write(clt, EVBUFFER_DATA(buf), size);
-	if (ret != -1)
-		evbuffer_drain(buf, size);
-	return (ret);
-}
-
-int
-server_bufferevent_write(struct client *clt, void *data, size_t size)
-{
-	if (clt->clt_bev == NULL)
-		return (evbuffer_add(clt->clt_output, data, size));
-	return (bufferevent_write(clt->clt_bev, data, size));
 }
 
 int
