@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.177 2026/11/26 08:32:40 armani Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.178 2026/12/01 17:48:22 armani Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -62,7 +62,6 @@ ssize_t		 server_create_builtin(struct server_config *, char **,
     unsigned int, const char *);
 char		*server_create_errdoc(struct server_config *, unsigned int,
     const char *);
-static char	*get_custom_headers(struct kvtree *);
 static struct server_config	*server_by_host_header(struct client *,
     char *);
 static int	 server_http_header_rules(struct client *,
@@ -956,19 +955,15 @@ server_abort_http(struct client *clt, unsigned int code, const char *msg)
 {
 	struct server_config	*srv_conf = clt->clt_srv_conf;
 	struct bufferevent	*bev = clt->clt_bev;
-	struct http_descriptor	*desc = clt->clt_descreq;
 	const char		*httperr = NULL;
 	char			*httpmsg, *body = NULL;
 	char			 tmbuf[32], hbuf[128], *hstsheader = NULL;
-	char			*headers = NULL;
 	char			 buf[IBUF_READ_SIZE];
 	char			*escapedmsg = NULL;
 	char			*basicrealm = NULL;
-	char			 hbodylen[32];
 	ssize_t			 bodylen;
-	ssize_t			 httpmsglen;
 	struct kvtree		 http_headers;
-	int			 has_body, ret;
+	int			 ret, flags;
 
 	RB_INIT(&http_headers);
 
@@ -1067,23 +1062,11 @@ server_abort_http(struct client *clt, unsigned int code, const char *msg)
 		if (ret)
 			goto done;
 	}
-	has_body = !((code >= 100 && code < 200) || code == 204);
-	if (has_body) {
-		ret = snprintf(hbodylen, sizeof(hbodylen), "%zd", bodylen);
-		if (ret < 0 || (size_t)ret >= sizeof(hbodylen))
-			goto done;
-
-		if (kv_add(&http_headers, "Content-Length", hbodylen) == NULL)
-			goto done;
-	}
 
 	/* If banner is suppressed, don't write a Server header */
 	if ((srv_conf->flags & SRVFLAG_NO_BANNER) == 0)
 		if (kv_add(&http_headers, "Server", HTTPD_SERVERNAME) == NULL)
 			goto done;
-
-	if (kv_add(&http_headers, "Connection", "close") == NULL)
-		goto done;
 
 	if (kv_add(&http_headers, "Content-Type", "text/html") == NULL)
 		goto done;
@@ -1096,38 +1079,26 @@ server_abort_http(struct client *clt, unsigned int code, const char *msg)
 	if (server_custom_headers(srv_conf, &http_headers, code) == -1)
 		goto done;
 
-	if ((headers = get_custom_headers(&http_headers)) == NULL)
-		goto done;
-
-	/* Add basic HTTP headers */
-	if ((httpmsglen = asprintf(&httpmsg,
-	    "HTTP/1.0 %03d %s\r\n%s\r\n%s",
-	    code, httperr, headers,
-	    desc->http_method == HTTP_METHOD_HEAD || !has_body ? "" : body)) ==
-	    -1)
-		goto done;
-
 	free(clt->clt_close_msg);
 	if (asprintf(&clt->clt_close_msg, "%s (%03d %s)",
 	    msg == NULL ? "\"\"" : msg, code, httperr) == -1)
 		clt->clt_close_msg = NULL;
 
-	if (server_bufferevent_write_close(clt, httpmsg,
-	    (size_t)httpmsglen) == -1) {
+	/* Error pages use an HTTP/1.0 status line and close the connection */
+	flags = SERVER_RESP_F_CLOSE|SERVER_RESP_F_HTTP10;
+	if (server_resp_start(clt, code, &http_headers, bodylen, flags) == -1 ||
+	    server_resp_body(clt, body, bodylen) == -1 ||
+	    server_resp_end(clt) == -1) {
 		/* fall back to synchronous close */
-		free(httpmsg);
 		goto done;
 	}
 	kv_purge(&http_headers);
-	free(httpmsg);
 	free(body);
-	free(headers);
 	return;
 
  done:
 	kv_purge(&http_headers);
 	free(body);
-	free(headers);
 	if (msg == NULL)
 		msg = "\"\"";
 	if (asprintf(&httpmsg, "%s (%03d %s)", msg, code, httperr) == -1) {
@@ -1820,40 +1791,6 @@ server_custom_headers(struct server_config *srv_conf, struct kvtree *headers,
 }
 
 /*
- * Convert a kvtree with headers (name, value) into a raw HTTP header block.
- */
-char *
-get_custom_headers(struct kvtree *headers)
-{
-	struct kv	*hdr, *child;
-	char		*nheaders = NULL, *tmp;
-
-	RB_FOREACH(hdr, kvtree, headers) {
-		if (asprintf(&tmp, "%s%s: %s\r\n",
-		    nheaders == NULL ? "" : nheaders,
-		    hdr->kv_key,
-		    hdr->kv_value == NULL ? "" : hdr->kv_value) == -1)
-			goto fail;
-		free(nheaders);
-		nheaders = tmp;
-
-		TAILQ_FOREACH(child, &hdr->kv_children, kv_entry) {
-			if (asprintf(&tmp, "%s%s: %s\r\n", nheaders,
-			    child->kv_key,
-			    child->kv_value == NULL ? "" : child->kv_value) ==
-			    -1)
-				goto fail;
-			free(nheaders);
-			nheaders = tmp;
-		}
-	}
-	return (nheaders);
- fail:
-	free(nheaders);
-	return (NULL);
-}
-
-/*
  * Response writer. A response starts with a status code, the headers
  * and the body length, -1 if it is unknown. The writer adds the status
  * line, the Connection header and the framing: Content-Length or a
@@ -1875,11 +1812,14 @@ server_resp_start(struct client *clt, unsigned int code,
 
 	if ((error = server_httperror_byid(code)) == NULL)
 		error = "Unknown Error";
-	if (resp == NULL || resp->http_version == NULL)
+	if ((flags & SERVER_RESP_F_HTTP10) || resp == NULL ||
+	    resp->http_version == NULL)
 		version = "HTTP/1.0";
 	else
 		version = resp->http_version;
 
+	if (flags & SERVER_RESP_F_CLOSE)
+		clt->clt_persist = 0;
 	if (kv_add(headers, "Connection",
 	    clt->clt_persist ? "keep-alive" : "close") == NULL)
 		return (-1);
@@ -1910,6 +1850,8 @@ server_resp_start(struct client *clt, unsigned int code,
 	if (server_bufferevent_print(clt, "\r\n") == -1)
 		return (-1);
 
+	if (flags & SERVER_RESP_F_CLOSE)
+		clt->clt_close_after_write = 1;
 	clt->clt_resp_flags = flags | SERVER_RESP_S_STARTED;
 
 	return (0);

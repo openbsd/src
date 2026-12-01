@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.197 2026/11/26 08:32:40 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.198 2026/12/01 17:48:22 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -333,6 +333,9 @@ struct client {
 };
 SPLAY_HEAD(client_tree, client);
 
+/* response writer flags */
+#define SERVER_RESP_F_CLOSE		0x01	/* close after the response */
+#define SERVER_RESP_F_HTTP10		0x02	/* HTTP/1.0 status line */
 /* response writer state */
 #define SERVER_RESP_S_STARTED		0x10	/* status line and headers sent */
 #define SERVER_RESP_S_NO_BODY		0x20	/* the body is dropped */
@@ -686,8 +689,6 @@ int			 server_bufferevent_write_chunk(struct client *,
 int			 server_bufferevent_add(struct event *, int);
 int			 server_bufferevent_write(struct client *, void *,
     size_t);
-int			 server_bufferevent_write_close(struct client *,
-    void *, size_t);
 struct server		*server_byaddr(struct sockaddr *, in_port_t);
 struct server_config	*serverconfig_byid(uint32_t);
 int			 server_foreach(int (*)(struct server *,

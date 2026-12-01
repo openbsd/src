@@ -1,4 +1,4 @@
-/*	$OpenBSD: server.c,v 1.147 2026/11/22 19:17:44 rsadowski Exp $	*/
+/*	$OpenBSD: server.c,v 1.148 2026/12/01 17:48:22 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -1537,20 +1537,6 @@ server_bufferevent_write(struct client *clt, void *data, size_t size)
 {
 	if (clt->clt_bev == NULL)
 		return (evbuffer_add(clt->clt_output, data, size));
-	return (bufferevent_write(clt->clt_bev, data, size));
-}
-
-int
-server_bufferevent_write_close(struct client *clt, void *data, size_t size)
-{
-	if (clt->clt_bev == NULL)
-		return (-1);
-	if (clt->clt_close_after_write)
-		return (-1);
-
-	clt->clt_persist = 0;
-	clt->clt_close_after_write = 1;
-
 	return (bufferevent_write(clt->clt_bev, data, size));
 }
 
