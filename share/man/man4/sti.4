@@ -1,4 +1,4 @@
-.\"	$OpenBSD: sti.4,v 1.30 2026/11/30 23:25:40 jsg Exp $
+.\"	$OpenBSD: sti.4,v 1.31 2026/12/01 18:35:20 miod Exp $
 .\"
 .\" Copyright (c) 2001 Michael Shalayeff
 .\" All rights reserved.
@@ -24,7 +24,7 @@
 .\" IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 .\" THE POSSIBILITY OF SUCH DAMAGE.
 .\"
-.Dd $Mdocdate: November 30 2026 $
+.Dd $Mdocdate: December 1 2026 $
 .Dt STI 4
 .Os
 .Sh NAME
@@ -32,11 +32,13 @@
 .Nm stifb
 .Nd HP Standard Text Interface
 .Sh SYNOPSIS
-.Cd "sti*	at mainbus0"
-.Cd "sti*	at pci?"
-.Cd "sti*	at phantomas0"
+.Cd "sti*       at mainbus0"
+.Cd "sti*       at pci?"
+.Cd "sti*       at phantomas0"
 .Cd "stifb*     at sti?"
-.Cd "wsdisplay*	at stifb?"
+.Cd "wsdisplay* at stifb?"
+.Cd "summitfb*  at sti?         # hppa"
+.Cd "wsdisplay* at summitfb?    # hppa"
 .Sh DESCRIPTION
 The
 .Nm
@@ -45,7 +47,7 @@ for their 9000/300 and 9000/700 series of workstations.
 .Pp
 The following models are supported
 (though not all features or frame buffer depths may be available):
-.Bl -column "Visualize FX4/FX6" "Bits" "Mem" "3D" "Machines/Cards" -offset left
+.Bl -column "Visualize FX10/FX10pro" "Bits" "Mem" "3D" "Machines/Cards" -offset left
 .It Sy "Model" Ta Sy "Bits" Ta Sy "Mem" Ta Sy "3D" Ta Sy "Machines/Cards"
 .It "VRX" Ta 8 Ta "2" Ta "" Ta "HP9000/362/382"
 .It "EVRX" Ta "8" Ta "2" Ta "" Ta "HP9000/425e"
@@ -70,8 +72,8 @@ The following models are supported
 .It "Visualize FXe" Ta "24" Ta "24" Ta "y" Ta "PCI 32/66"
 .It "Visualize FX2" Ta "24" Ta "24" Ta "y" Ta "PCI 64/66"
 .It "Visualize FX4/FX6" Ta "24" Ta "32" Ta "y" Ta "PCI 64/66"
-.\" .It "Visualize FX5pro" Ta "24" Ta "64" Ta "y" Ta "PCI 64/66"
-.\" .It "Visualize FX10pro" Ta "24" Ta "128" Ta "y" Ta "PCI 64/66"
+.It "Visualize FX5/FX5pro" Ta "24" Ta "64" Ta "y" Ta "PCI 64/66"
+.It "Visualize FX10/FX10pro" Ta "24" Ta "128" Ta "y" Ta "PCI 64/66"
 .It "FireGL-UX" Ta "24" Ta "24" Ta "y" Ta "PCI 64/66"
 .El
 .Pp

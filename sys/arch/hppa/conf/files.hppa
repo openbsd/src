@@ -1,4 +1,4 @@
-#	$OpenBSD: files.hppa,v 1.101 2026/11/27 18:09:52 miod Exp $
+#	$OpenBSD: files.hppa,v 1.102 2026/12/01 18:35:20 miod Exp $
 #
 # hppa-specific configuration info
 
@@ -185,6 +185,10 @@ file	arch/hppa/dev/apic.c		elroy
 attach	sti at gedoens with sti_gedoens
 file	arch/hppa/dev/sti_sgc.c			sti_gedoens
 file	arch/hppa/dev/sti_pci_machdep.c		sti_pci
+
+device	summitfb: wsemuldisplaydev, rasops8
+attach	summitfb at sti
+file	arch/hppa/dev/summitfb.c		summitfb
 
 attach	siop at gedoens with siop_gedoens
 file	arch/hppa/dev/siop_sgc.c		siop_gedoens
