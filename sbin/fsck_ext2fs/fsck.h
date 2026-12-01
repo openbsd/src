@@ -1,4 +1,4 @@
-/*	$OpenBSD: fsck.h,v 1.14 2026/12/01 08:13:08 martijn Exp $	*/
+/*	$OpenBSD: fsck.h,v 1.15 2026/12/01 08:29:16 martijn Exp $	*/
 /*	$NetBSD: fsck.h,v 1.1 1997/06/11 11:21:47 bouyer Exp $	*/
 
 /*
@@ -186,7 +186,8 @@ extern int	lfmode;			/* lost & found directory creation mode */
 extern daddr32_t	n_blks;			/* number of blocks in use */
 extern daddr32_t	n_files;		/* number of files in use */
 
-#define	clearinode(dp)	(*(dp) = zino)
+#define	clearinode(dp)	(memcpy((dp), &zino, \
+			    MIN(sizeof(zino), EXT2_DINODE_SIZE(&sblock))))
 extern struct	ext2fs_dinode zino;
 
 #define	setbmap(blkno)	setbit(blockmap, blkno)
