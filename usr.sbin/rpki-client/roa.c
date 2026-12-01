@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.101 2026/11/30 11:58:28 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.102 2026/12/01 14:34:15 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -243,7 +243,6 @@ roa_parse_econtent(const char *fn, void *obj, const unsigned char *d,
 			res->afi = afi;
 			res->maxlength = maxlen;
 			res->superfluous = superfluous;
-			ip_roa_compose_ranges(res);
 
 			if (last != NULL) {
 				if (roa_ip_cmp(last, res) >= 0)
@@ -287,9 +286,31 @@ static int
 roa_validate(const char *fn, void *obj, struct cert *cert)
 {
 	struct roa *roa = obj;
+	size_t i;
 
-	roa->valid = valid_roa(fn, cert, roa);
+	for (i = 0; i < roa->num_ips; i++) {
+		char buf[64];
+		uint8_t max[16];
+		struct ip_addr *addr = &roa->ips[i].addr;
+		size_t sz = (addr->prefixlen + 7) / 8;
 
+		memset(max, 0xff, sizeof(max));
+		memcpy(max, addr->addr, sz);
+		if (sz > 0 && addr->prefixlen % 8 != 0)
+			max[sz - 1] |= (1 << (8 - addr->prefixlen % 8)) - 1;
+
+		if (ip_addr_check_covered(roa->ips[i].afi, addr->addr, max,
+		    cert->ips, cert->num_ips) > 0)
+			continue;
+
+		ip_addr_print(addr, roa->ips[i].afi, buf, sizeof(buf));
+		warnx("%s: RFC 9582: uncovered IP: %s", fn, buf);
+		goto out;
+	}
+
+	roa->valid = 1;
+
+ out:
 	/* return success for filemode and accounting in the main process */
 	return 1;
 }

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.41 2026/11/13 06:25:30 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.42 2026/12/01 14:34:15 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -327,23 +327,6 @@ ip_cert_compose_ranges(struct cert_ip *p)
 
 	sz = p->afi == AFI_IPV4 ? 4 : 16;
 	return memcmp(p->min, p->max, sz) <= 0;
-}
-
-/*
- * Given the ROA's acceptable prefix, compute the minimum and maximum
- * address accepted by the prefix.
- */
-void
-ip_roa_compose_ranges(struct roa_ip *p)
-{
-	size_t sz = PREFIX_SIZE(p->addr.prefixlen);
-
-	memset(p->min, 0x0, sizeof(p->min));
-	memcpy(p->min, p->addr.addr, sz);
-	memset(p->max, 0xff, sizeof(p->max));
-	memcpy(p->max, p->addr.addr, sz);
-	if (sz > 0 && p->addr.prefixlen % 8 != 0)
-		p->max[sz - 1] |= (1 << (8 - p->addr.prefixlen % 8)) - 1;
 }
 
 void

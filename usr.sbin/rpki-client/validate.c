@@ -1,4 +1,4 @@
-/*	$OpenBSD: validate.c,v 1.98 2026/11/24 07:29:18 tb Exp $ */
+/*	$OpenBSD: validate.c,v 1.99 2026/12/01 14:34:15 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -145,30 +145,6 @@ valid_resources(const char *fn, struct auth *a, const struct cert *cert)
 			continue;
 
 		ip_warn(fn, "RFC 6487: uncovered resource", &cert->ips[i]);
-		return 0;
-	}
-
-	return 1;
-}
-
-/*
- * Validate our ROA: check that the prefixes (ipAddrBlocks) are contained.
- * Returns 1 if valid, 0 otherwise.
- */
-int
-valid_roa(const char *fn, struct cert *cert, struct roa *roa)
-{
-	size_t	 i;
-	char	 buf[64];
-
-	for (i = 0; i < roa->num_ips; i++) {
-		if (ip_addr_check_covered(roa->ips[i].afi, roa->ips[i].min,
-		    roa->ips[i].max, cert->ips, cert->num_ips) > 0)
-			continue;
-
-		ip_addr_print(&roa->ips[i].addr, roa->ips[i].afi, buf,
-		    sizeof(buf));
-		warnx("%s: RFC 9582: uncovered IP: %s", fn, buf);
 		return 0;
 	}
 
