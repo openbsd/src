@@ -62,8 +62,10 @@
 ./usr/include/crypto/cryptosoft.h
 ./usr/include/crypto/curve25519.h
 ./usr/include/crypto/des_locl.h
+./usr/include/crypto/ec_p256_m31.h
 ./usr/include/crypto/gmac.h
 ./usr/include/crypto/hmac.h
+./usr/include/crypto/i31.h
 ./usr/include/crypto/idgen.h
 ./usr/include/crypto/key_wrap.h
 ./usr/include/crypto/md5.h
