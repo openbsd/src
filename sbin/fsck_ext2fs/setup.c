@@ -1,4 +1,4 @@
-/*	$OpenBSD: setup.c,v 1.36 2025/09/17 16:07:57 deraadt Exp $	*/
+/*	$OpenBSD: setup.c,v 1.37 2026/12/01 08:25:09 martijn Exp $	*/
 /*	$NetBSD: setup.c,v 1.1 1997/06/11 11:22:01 bouyer Exp $	*/
 
 /*
@@ -311,13 +311,6 @@ readsb(int listerr)
 		sblock.e2fs_bsize / sizeof(struct ext2_gd));
 	sblock.e2fs_ipb = sblock.e2fs_bsize / EXT2_DINODE_SIZE(&sblock);
 	sblock.e2fs_itpg = sblock.e2fs.e2fs_ipg/sblock.e2fs_ipb;
-
-	/*
-	 * Compute block size that the filesystem is based on,
-	 * according to fsbtodb, and adjust superblock block number
-	 * so we can tell if this is an alternate later.
-	 */
-	sblk.b_bno = super / DEV_BSIZE;
 
 	if (sblock.e2fs_ncg == 1) {
 		/* no alternate superblock; assume it's okey */
