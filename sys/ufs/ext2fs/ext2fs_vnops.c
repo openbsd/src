@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_vnops.c,v 1.99 2026/11/30 05:08:21 gnezdo Exp $	*/
+/*	$OpenBSD: ext2fs_vnops.c,v 1.100 2026/12/01 16:06:55 millert Exp $	*/
 /*	$NetBSD: ext2fs_vnops.c,v 1.1 1997/06/11 09:34:09 bouyer Exp $	*/
 
 /*
@@ -1323,7 +1323,7 @@ const struct vops ext2fs_specvops = {
 #ifdef FIFO
 const struct vops ext2fs_fifovops = {
         .vop_close      = ufsfifo_close,
-        .vop_access     = ufsfifo_close,
+        .vop_access     = ext2fs_access,
         .vop_getattr    = ext2fs_getattr,
         .vop_setattr    = ext2fs_setattr,
         .vop_read       = ufsfifo_read,
