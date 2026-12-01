@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.1 2026/11/30 06:06:45 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.2 2026/12/01 18:32:42 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -145,20 +145,25 @@ enum stifb_bmove_funcs {
 	bmf_clear, bmf_copy, bmf_invert, bmf_underline
 };
 
-void	stifb_bmove(struct stifb_softc *, int, int, int, int, int, int,
-	    enum stifb_bmove_funcs);
-int	stifb_init(struct stifb_softc *, int);
+void	stifb_bmove(struct sti_rom *, struct sti_cfg *, int, int, int, int, int,
+	    int, enum stifb_bmove_funcs);
+int	stifb_init(struct sti_rom *, struct sti_cfg *, int);
 #define	STI_TEXTMODE	0x01
 #define	STI_CLEARSCR	0x02
 #define	STI_FBMODE	0x04
-int	stifb_inqcfg(struct stifb_softc *, struct sti_inqconfout *);
-int	stifb_setcment(struct stifb_softc *, u_int, u_char, u_char, u_char);
+int	stifb_inqcfg(struct sti_rom *, struct sti_cfg *,
+	    struct sti_inqconfout *);
+int	stifb_setcment(struct sti_rom *, struct sti_cfg *, u_int, u_char,
+	    u_char, u_char);
 
-int	stifb_code_setup(struct sti_rom *, bus_space_tag_t, bus_space_handle_t,
+int	sti_code_setup(struct sti_rom *, bus_space_tag_t, bus_space_handle_t,
 	    const char *);
 int	stifb_fetchfonts(struct stifb_softc *, bus_space_handle_t,
 	    struct sti_inqconfout *, u_int32_t, u_int, const char *);
 int32_t	stifb_gvid(void *, uint32_t, uint32_t *);
+int	stifb_screen_setup_internal(struct sti_rom *, struct sti_cfg *,
+	    struct sti_ecfg *, struct sti_inqconfout *,
+	    struct sti_einqconfout *);
 int	stifb_screen_setup(struct stifb_softc *, bus_space_handle_t, int,
 	    const char *);
 
@@ -195,7 +200,7 @@ do { \
 	 (bus_space_read_1(memt, romh, (o) + 15)))
 
 int
-stifb_code_setup(struct sti_rom *rom, bus_space_tag_t memt,
+sti_code_setup(struct sti_rom *rom, bus_space_tag_t memt,
     bus_space_handle_t romh, const char *devname)
 {
 	struct sti_dd *dd = &rom->rom_dd;
@@ -263,6 +268,7 @@ stifb_code_setup(struct sti_rom *rom, bus_space_tag_t memt,
 		}
 		STI_DISABLE_ROM(rom);
 	}
+	rom->rom_code_size = size;
 
 	/*
 	 * Remap the ROM code as executable.  This happens to be the
@@ -323,8 +329,7 @@ stifb_code_setup(struct sti_rom *rom, bus_space_tag_t memt,
 int32_t
 stifb_gvid(void *v, uint32_t cmd, uint32_t *params)
 {
-	struct stifb_softc *sc = v;
-	struct sti_rom *rom = sc->sc_rom;
+	struct sti_rom *rom = (struct sti_rom *)v;
 
 	/* paranoia */
 	if (cmd != 0x000c0003)
@@ -373,52 +378,41 @@ stifb_gvid(void *v, uint32_t cmd, uint32_t *params)
 }
 
 int
-stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
-    const char *devname)
+stifb_screen_setup_internal(struct sti_rom *rom,
+    struct sti_cfg *cc, struct sti_ecfg *ecc,
+    struct sti_inqconfout *inq, struct sti_einqconfout *einq)
 {
-	struct sti_rom *rom = sc->sc_rom;
-	bus_space_tag_t memt = rom->memt;
 	struct sti_dd *dd = &rom->rom_dd;
-	struct sti_cfg *cc = &sc->sc_cfg;
-	struct sti_inqconfout inq;
-	struct sti_einqconfout einq;
-	int error, i;
-	int geometry_kluge = 0;
-	u_int fontindex = 0;
+	int error;
 
 	bzero(cc, sizeof (*cc));
-	cc->ext_cfg = &sc->sc_ecfg;
-	bzero(cc->ext_cfg, sizeof(*cc->ext_cfg));
+	cc->ext_cfg = ecc;
+	memcpy(cc->regions, rom->regions, sizeof(rom->regions));
 
+	bzero(ecc, sizeof(*ecc));
 	if (dd->dd_stimemreq) {
-		sc->sc_ecfg.addr =
+		ecc->addr =
 		    malloc(dd->dd_stimemreq, M_DEVBUF, M_NOWAIT | M_ZERO);
-		if (!sc->sc_ecfg.addr) {
+		if (ecc->addr == NULL) {
 			printf(": cannot allocate %d bytes for STI\n",
 			    dd->dd_stimemreq);
 			return (ENOMEM);
 		}
 	}
-
 	if (dd->dd_ebussup & STI_EBUSSUPPORT_GVID) {
-		sc->sc_ecfg.future.g.gvid_cmd_arg = sc;
-		sc->sc_ecfg.future.g.gvid_cmd =
-		    (int32_t (*)(void *, ...))stifb_gvid;
+		ecc->future.g.gvid_cmd_arg = rom;
+		ecc->future.g.gvid_cmd = (int32_t (*)(void *, ...))stifb_gvid;
 	}
 
-	memcpy(cc->regions, rom->regions, sizeof(rom->regions));
-	sc->fbaddr = rom->regions[1];
-	sc->fblen = rom->sizes[1];
-
-	if ((error = stifb_init(sc, 0))) {
+	if ((error = stifb_init(rom, cc, 0))) {
 		printf(": can not initialize (%d)\n", error);
 		goto fail;
 	}
 
-	bzero(&inq, sizeof(inq));
-	bzero(&einq, sizeof(einq));
-	inq.ext = &einq;
-	if ((error = stifb_inqcfg(sc, &inq))) {
+	bzero(inq, sizeof(*inq));
+	bzero(einq, sizeof(*einq));
+	inq->ext = einq;
+	if ((error = stifb_inqcfg(rom, cc, inq))) {
 		printf(": error %d inquiring config\n", error);
 		goto fail;
 	}
@@ -428,15 +422,42 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 	 * similar to the displayable area size, at least in m68k mode.
 	 * Attempt to detect this and adjust here.
 	 */
-	if (inq.owidth == inq.width && inq.oheight == inq.height)
-		geometry_kluge = 1;
-
-	if (geometry_kluge) {
-		sc->sc_cfg.oscr_width = inq.owidth =
-		    inq.fbwidth - inq.width;
-		sc->sc_cfg.oscr_height = inq.oheight =
-		    inq.fbheight - inq.height;
+	if (inq->owidth == inq->width && inq->oheight == inq->height) {
+		inq->owidth = inq->fbwidth - inq->width;
+		inq->oheight = inq->fbheight - inq->height;
 	}
+
+	return (0);
+
+fail:
+	free(ecc->addr, M_DEVBUF, dd->dd_stimemreq);
+	ecc->addr = NULL;
+
+	return (ENXIO);
+}
+
+int
+stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
+    const char *devname)
+{
+	struct sti_rom *rom = sc->sc_rom;
+	bus_space_tag_t memt = rom->memt;
+	struct sti_dd *dd = &rom->rom_dd;
+	struct sti_inqconfout inq;
+	struct sti_einqconfout einq;
+	int error, i;
+	u_int fontindex = 0;
+
+	sc->fbaddr = rom->regions[1];
+	sc->fblen = rom->sizes[1];
+
+	if ((error = stifb_screen_setup_internal(rom,
+	    &sc->sc_cfg, &sc->sc_ecfg, &inq, &einq)) != 0)
+		return (error);
+
+	/* update sc_cfg in case we had to rectify the geometry above */
+	sc->sc_cfg.oscr_width = inq.owidth;
+	sc->sc_cfg.oscr_height = inq.oheight;
 
 	/*
 	 * Save a few fields to report in dmesg later.
@@ -446,8 +467,9 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 	sc->oheight = inq.oheight;
 	sc->owidth = inq.owidth;
 	bcopy(inq.name, sc->name, sizeof(sc->name));
+	sc->sc_bpp = inq.bppu;
 
-	if ((error = stifb_init(sc, STI_TEXTMODE | flags))) {
+	if ((error = stifb_init(rom, &sc->sc_cfg, STI_TEXTMODE | flags))) {
 		printf(": can not initialize (%d)\n", error);
 		goto fail;
 	}
@@ -458,7 +480,6 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 	    einq.crt_config[0], einq.crt_config[1], einq.crt_config[2],
 	    einq.crt_hw[0], einq.crt_hw[1], einq.crt_hw[2], devname);
 #endif
-	sc->sc_bpp = inq.bppu;
 
 	/*
 	 * Although sc->sc_ecfg.current_monitor is not filled by
@@ -605,14 +626,10 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 
 fail:
 	/* free resources */
-	if (sc->sc_romfont != NULL) {
-		free((void *)sc->sc_romfont, M_DEVBUF, 0);
-		sc->sc_romfont = NULL;
-	}
-	if (sc->sc_ecfg.addr != NULL) {
-		free(sc->sc_ecfg.addr, M_DEVBUF, 0);
-		sc->sc_ecfg.addr = NULL;
-	}
+	free((void *)sc->sc_romfont, M_DEVBUF, 0);
+	sc->sc_romfont = NULL;
+	free(sc->sc_ecfg.addr, M_DEVBUF, dd->dd_stimemreq);
+	sc->sc_ecfg.addr = NULL;
 
 	return (ENXIO);
 }
@@ -744,8 +761,7 @@ rescan:
 			}
 		}
 
-		if (rom->rom_copy == NULL)
-			free(sc->sc_romfont, M_DEVBUF, 0);
+		free(sc->sc_romfont, M_DEVBUF, 0);
 		sc->sc_romfont = NULL;
 	}
 #endif
@@ -758,9 +774,8 @@ rescan:
  */
 
 int
-stifb_init(struct stifb_softc *sc, int mode)
+stifb_init(struct sti_rom *rom, struct sti_cfg *cfg, int mode)
 {
-	struct sti_rom *rom = sc->sc_rom;
 	struct {
 		struct sti_initflags flags;
 		struct sti_initin in;
@@ -786,18 +801,18 @@ stifb_init(struct stifb_softc *sc, int mode)
 	a.in.ext_in = &a.ein;
 #ifdef STIDEBUG
 	printf("stifb_init,%p(%x, %p, %p, %p)\n",
-	    rom->init, a.flags.flags, &a.in, &a.out, &sc->sc_cfg);
+	    rom->init, a.flags.flags, &a.in, &a.out, cfg);
 #endif
-	(*rom->init)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
+	(*rom->init)(&a.flags, &a.in, &a.out, cfg);
 	if (a.out.text_planes != a.in.text_planes)
 		return (-1);	/* not colliding with sti errno values */
 	return (a.out.errno);
 }
 
 int
-stifb_inqcfg(struct stifb_softc *sc, struct sti_inqconfout *out)
+stifb_inqcfg(struct sti_rom *rom, struct sti_cfg *cfg,
+    struct sti_inqconfout *out)
 {
-	struct sti_rom *rom = sc->sc_rom;
 	struct {
 		struct sti_inqconfflags flags;
 		struct sti_inqconfin in;
@@ -806,16 +821,15 @@ stifb_inqcfg(struct stifb_softc *sc, struct sti_inqconfout *out)
 	bzero(&a, sizeof(a));
 
 	a.flags.flags = STI_INQCONFF_WAIT;
-	(*rom->inqconf)(&a.flags, &a.in, out, &sc->sc_cfg);
+	(*rom->inqconf)(&a.flags, &a.in, out, cfg);
 
 	return out->errno;
 }
 
 void
-stifb_bmove(struct stifb_softc *sc, int x1, int y1, int x2, int y2, int h,
-    int w, enum stifb_bmove_funcs f)
+stifb_bmove(struct sti_rom *rom, struct sti_cfg *cfg, int x1, int y1, int x2,
+    int y2, int h, int w, enum stifb_bmove_funcs f)
 {
-	struct sti_rom *rom = sc->sc_rom;
 	struct {
 		struct sti_blkmvflags flags;
 		struct sti_blkmvin in;
@@ -848,7 +862,7 @@ stifb_bmove(struct stifb_softc *sc, int x1, int y1, int x2, int y2, int h,
 	a.in.height = h;
 	a.in.width = w;
 
-	(*rom->blkmv)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
+	(*rom->blkmv)(&a.flags, &a.in, &a.out, cfg);
 #ifdef STIDEBUG
 	if (a.out.errno)
 		printf("sti_blkmv returned %d\n", a.out.errno);
@@ -856,9 +870,9 @@ stifb_bmove(struct stifb_softc *sc, int x1, int y1, int x2, int y2, int h,
 }
 
 int
-stifb_setcment(struct stifb_softc *sc, u_int i, u_char r, u_char g, u_char b)
+stifb_setcment(struct sti_rom *rom, struct sti_cfg *cfg, u_int i, u_char r,
+    u_char g, u_char b)
 {
-	struct sti_rom *rom = sc->sc_rom;
 	struct {
 		struct sti_scmentflags flags;
 		struct sti_scmentin in;
@@ -871,7 +885,7 @@ stifb_setcment(struct stifb_softc *sc, u_int i, u_char r, u_char g, u_char b)
 	a.in.entry = i;
 	a.in.value = (r << 16) | (g << 8) | b;
 
-	(*rom->scment)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
+	(*rom->scment)(&a.flags, &a.in, &a.out, cfg);
 #ifdef STIDEBUG
 	if (a.out.errno)
 		printf("stifb_setcment(%d, %u, %u, %u): %d\n",
@@ -901,7 +915,8 @@ stifb_ioctl(void *v, u_long cmd, caddr_t data, int flag, struct proc *p)
 		switch (mode) {
 		case WSDISPLAYIO_MODE_EMUL:
 			if (sc->sc_wsmode != WSDISPLAYIO_MODE_EMUL)
-				ret = stifb_init(sc, STI_TEXTMODE);
+				ret = stifb_init(sc->sc_rom,
+				    &sc->sc_cfg, STI_TEXTMODE);
 			break;
 		case WSDISPLAYIO_MODE_DUMBFB:
 			if (sc->sc_wsmode != WSDISPLAYIO_MODE_DUMBFB) {
@@ -909,7 +924,8 @@ stifb_ioctl(void *v, u_long cmd, caddr_t data, int flag, struct proc *p)
 					sc->setupfb(sc);
 				else
 #if 0
-					ret = stifb_init(sc, STI_FBMODE);
+					ret = stifb_init(sc->sc_rom,
+					    &sc->sc_cfg, STI_FBMODE);
 #else
 					ret = EINVAL;
 #endif
@@ -1073,7 +1089,7 @@ stifb_cursor(void *v, int on, int row, int col)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_font *fp = &sc->sc_curfont;
 
-	stifb_bmove(sc,
+	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    col * fp->width, row * fp->height,
 	    col * fp->width, row * fp->height,
 	    fp->height, fp->width, bmf_invert);
@@ -1206,7 +1222,7 @@ stifb_copycols(void *v, int row, int srccol, int dstcol, int ncols)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_font *fp = &sc->sc_curfont;
 
-	stifb_bmove(sc,
+	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    srccol * fp->width, row * fp->height,
 	    dstcol * fp->width, row * fp->height,
 	    fp->height, ncols * fp->width, bmf_copy);
@@ -1220,7 +1236,7 @@ stifb_erasecols(void *v, int row, int startcol, int ncols, uint32_t attr)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_font *fp = &sc->sc_curfont;
 
-	stifb_bmove(sc,
+	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    startcol * fp->width, row * fp->height,
 	    startcol * fp->width, row * fp->height,
 	    fp->height, ncols * fp->width, bmf_clear);
@@ -1234,7 +1250,8 @@ stifb_copyrows(void *v, int srcrow, int dstrow, int nrows)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_font *fp = &sc->sc_curfont;
 
-	stifb_bmove(sc, 0, srcrow * fp->height, 0, dstrow * fp->height,
+	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
+	    0, srcrow * fp->height, 0, dstrow * fp->height,
 	    nrows * fp->height, sc->sc_cfg.scr_width, bmf_copy);
 
 	return 0;
@@ -1246,7 +1263,8 @@ stifb_eraserows(void *v, int srcrow, int nrows, uint32_t attr)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_font *fp = &sc->sc_curfont;
 
-	stifb_bmove(sc, 0, srcrow * fp->height, 0, srcrow * fp->height,
+	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
+	    0, srcrow * fp->height, 0, srcrow * fp->height,
 	    nrows * fp->height, sc->sc_cfg.scr_width, bmf_clear);
 
 	return 0;
@@ -1287,8 +1305,8 @@ ngle_default_putcmap(struct stifb_softc *sc, u_int idx, u_int count)
 	int i, ret;
 
 	for (i = idx + count - 1; i >= (int)idx; i--)
-		if ((ret = stifb_setcment(sc, i, sc->sc_rcmap[i],
-		    sc->sc_gcmap[i], sc->sc_bcmap[i])))
+		if ((ret = stifb_setcment(sc->sc_rom, &sc->sc_cfg, i,
+		    sc->sc_rcmap[i], sc->sc_gcmap[i], sc->sc_bcmap[i])))
 			return EINVAL;
 
 	return 0;
@@ -1478,7 +1496,7 @@ stifb_attach(struct device *parent, struct device *self, void *aux)
 	struct wsemuldisplaydev_attach_args waa = {};
 
 	sc->sc_rom = saa->rom;
-	if (stifb_code_setup(saa->rom, saa->rom->memt, saa->romh,
+	if (sti_code_setup(saa->rom, saa->rom->memt, saa->romh,
 	    self->dv_xname) != 0)
 		return;
 	if (stifb_screen_setup(sc, saa->romh, flags, self->dv_xname) != 0)
@@ -1508,4 +1526,49 @@ stifb_attach(struct device *parent, struct device *self, void *aux)
 	waa.accesscookie = sc;
 	waa.defaultscreens = 0;
 	config_found(self, &waa, wsemuldisplaydevprint);
+}
+
+/*
+ * This routine is not really used by stifb, but lies here because it needs
+ * the rom code setup code.
+ * The only use of this routine is for other sti drivers to figure out the
+ * display geometry, until a better way (i.e. figuring out the right hardware
+ * registers to look at) is found.
+ */
+int
+sti_inquire(struct sti_rom *rom, bus_space_handle_t romh,
+    struct sti_inqconfout *inq, struct sti_einqconfout *einq,
+    const char *devname)
+{
+	struct sti_dd *dd = &rom->rom_dd;
+	struct sti_cfg cc;
+	struct sti_ecfg ecc;
+	vaddr_t va;
+	paddr_t pa;
+	int error;
+
+	if ((error = sti_code_setup(rom, rom->memt, romh, devname)) != 0)
+		return (error);
+
+	error = stifb_screen_setup_internal(rom, &cc, &ecc, inq, einq);
+
+	free(ecc.addr, M_DEVBUF, dd->dd_stimemreq);
+
+	/* undo sti_code_setup */
+	if (rom->rom_copy != NULL) {
+		/* no memory to free, but remove X permission */
+		for (va = trunc_page((vaddr_t)rom->rom_code);
+		     va < round_page((vaddr_t)rom->rom_code +
+		     rom->rom_code_size); va += PAGE_SIZE) {
+			pmap_extract(pmap_kernel(), va, &pa);
+			pmap_kenter_pa(va, pa, PROT_READ);
+		}
+		pmap_update(pmap_kernel());
+	} else
+		km_free((void *)rom->rom_code, round_page(rom->rom_code_size),
+		    &kv_any, &kp_zero);
+	rom->rom_code = NULL;
+	rom->rom_code_size = 0;
+
+	return (error);
 }

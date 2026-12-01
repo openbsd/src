@@ -1,4 +1,4 @@
-/*	$OpenBSD: stivar.h,v 1.33 2026/11/30 06:06:45 miod Exp $	*/
+/*	$OpenBSD: stivar.h,v 1.34 2026/12/01 18:32:42 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -39,11 +39,12 @@ struct sti_rom {
 
 	bus_space_tag_t		 memt;
 	bus_space_handle_t	 regh[STI_REGION_MAX];
-	uint32_t		 regions[STI_REGION_MAX];
+	bus_addr_t		 regions[STI_REGION_MAX];
 	size_t			 sizes[STI_REGION_MAX];
 
 	struct sti_dd		 rom_dd;	/* in word format */
 	const uint8_t		*rom_code;
+	size_t			 rom_code_size;
 
 	const uint8_t		*rom_copy;	/* rom image if needed */
 
@@ -99,6 +100,8 @@ struct sti_attach_args {
 
 void	sti_attach_common(struct sti_softc *, bus_space_tag_t,
 	    bus_space_handle_t, const uint8_t *, u_int);
+int	sti_inquire(struct sti_rom *, bus_space_handle_t,
+	    struct sti_inqconfout *, struct sti_einqconfout *, const char *);
 u_int	sti_rom_size(bus_space_tag_t, bus_space_handle_t);
 
 #endif /* _IC_STIVAR_H_ */
