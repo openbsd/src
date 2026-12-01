@@ -5,7 +5,9 @@ running on REMOTE.  On LOCAL a Scapy program is simulating
 connections to the TCP echo and discard services of REMOTE.  The
 source address is a non existing address on FAKE_NET.  REMOTE routes
 FAKE_NET via LOCAL, where a blackhole route discards the packets after
-Scapy has seen them.
+Scapy has seen them.  For the nat tests Scapy sends packets between
+FAKE_NET addresses to the MAC address of REMOTE, which forwards them
+back to LOCAL.
 
 - run-challenge_ack checks that the pf firewall sends a TCP challenge
   ACK if the sequence number is out of range.
@@ -29,6 +31,19 @@ Scapy has seen them.
   a reset.  Then a TCP SYN packet to another port that is redirected
   to the same port reuses the closed state.  The packet must be
   translated with the reused state key.
+- run-natcollide_syn uses REMOTE as a router.  Scapy sends TCP SYN
+  packets from different client addresses on FAKE_NET to the MAC
+  address REMOTE_MAC, REMOTE forwards them back to LOCAL.  They are
+  translated with nat-to static-port to the same source address and
+  port.  pf must refuse the translation of all but the first packet,
+  no state is inserted and no state key must leak.
+- run-natout_syn uses REMOTE as a router.  Scapy is both client and
+  server, both have addresses on FAKE_NET.  It sends the packets to
+  the MAC address REMOTE_MAC, REMOTE forwards them back to LOCAL.
+  The SYN packet from the client is translated with nat-to on the
+  outgoing interface to the address of REMOTE.  The SYN+ACK reply
+  from the server to this address must be translated back to the
+  original source address and port of the client.
 
 EXAMPLE
 
@@ -67,7 +82,12 @@ anchor "regress"
 inetd_flags=
 sshd_flags=
 
+/etc/sysctl.conf
+net.inet.ip.forwarding=1
+
 LOCAL_IF=tap4
+LOCAL_MAC=fe:e1:ba:d0:d5:6d
+REMOTE_MAC=70:5f:ca:21:8d:80
 REMOTE_SSH=q70
 
 LOCAL_ADDR=10.188.211.17

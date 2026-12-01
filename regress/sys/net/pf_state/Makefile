@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.18 2026/12/01 21:59:31 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.19 2026/12/01 22:49:29 bluhm Exp $
 
 # Copyright (c) 2016-2020 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -49,11 +49,14 @@ regress:
 # FAKE_NET is a non existing network.
 # FAKE_NET_ADDR is a non existing machine in a non existing network.
 # REMOTE_SSH is the hostname to log in on the REMOTE machine.
+# REMOTE forwards packets between FAKE_NET addresses for the nat tests.
 
 # Configure Addresses on the machines.
 # Adapt interface and address variables to your local setup.
 #
 LOCAL_IF ?=
+LOCAL_MAC ?=
+REMOTE_MAC ?=
 REMOTE_SSH ?=
 
 LOCAL_ADDR ?=
@@ -62,6 +65,7 @@ FAKE_NET ?=
 FAKE_NET_ADDR ?=
 
 .if empty (LOCAL_IF) || empty (REMOTE_SSH) || \
+    empty (LOCAL_MAC) || empty (REMOTE_MAC) || \
     empty (LOCAL_ADDR) || \
     empty (REMOTE_ADDR) || \
     empty (FAKE_NET) || \
@@ -70,7 +74,8 @@ FAKE_NET_ADDR ?=
 	@true
 regress:
 	@echo This test needs a remote machine to operate on
-	@echo LOCAL_IF REMOTE_SSH LOCAL_ADDR REMOTE_ADDR FAKE_NET FAKE_NET_ADDR
+	@echo LOCAL_IF LOCAL_MAC REMOTE_MAC REMOTE_SSH
+	@echo LOCAL_ADDR REMOTE_ADDR FAKE_NET FAKE_NET_ADDR
 	@echo are empty.  Fill out these variables for additional tests.
 	@echo SKIPPED
 .endif
@@ -92,7 +97,7 @@ addr.py: Makefile
 .for var in LOCAL REMOTE FAKE_NET
 	echo '${var}_ADDR = "${${var}_ADDR}"' >>$@.tmp
 .endfor
-.for var in FAKE_NET REMOTE_SSH
+.for var in LOCAL_MAC REMOTE_MAC FAKE_NET REMOTE_SSH
 	echo '${var} = "${${var}}"' >>$@.tmp
 .endfor
 	mv $@.tmp $@
@@ -116,7 +121,7 @@ PYTHON =	python3 -u ./
 PYTHON =	env PYTHONPATH=${.OBJDIR} python3 -u ${.CURDIR}/
 .endif
 
-TESTS !!=		cd ${.CURDIR} && ls -1 *.py
+TESTS !!=		cd ${.CURDIR} && ls -1 *_*.py
 
 .for t in ${TESTS:R}
 
@@ -147,6 +152,7 @@ check-setup-local:
 	route -n get -inet ${LOCAL_ADDR} | grep -q 'flags: .*LOCAL'  # LOCAL_ADDR
 	ping -n -c 1 ${REMOTE_ADDR}  # REMOTE_ADDR
 	route -n get -inet ${REMOTE_ADDR} | fgrep -q 'interface: ${LOCAL_IF}'  # REMOTE_ADDR LOCAL_IF
+	ifconfig ${LOCAL_IF} | fgrep 'lladdr ${LOCAL_MAC}'  # LOCAL_MAC
 	! ping -n -c 1 -w 1 ${FAKE_NET_ADDR}  # FAKE_NET_ADDR
 .for ip in FAKE_NET FAKE_NET_ADDR
 	route -n get -inet ${${ip}} | grep -q 'flags: .*BLACKHOLE'  # ${ip}
@@ -158,6 +164,8 @@ check-setup-remote:
 	ssh ${REMOTE_SSH} ping -n -c 1 ${REMOTE_ADDR}  # REMOTE_ADDR
 	ssh ${REMOTE_SSH} route -n get -inet ${REMOTE_ADDR} | grep -q 'flags: .*LOCAL'  # REMOTE_ADDR
 	ssh ${REMOTE_SSH} ping -n -c 1 ${LOCAL_ADDR}  # LOCAL_ADDR
+	ssh ${REMOTE_SSH} ifconfig | fgrep 'lladdr ${REMOTE_MAC}'  # REMOTE_MAC
+	ssh ${REMOTE_SSH} sysctl net.inet.ip.forwarding | fgrep =1
 .for ip in FAKE_NET FAKE_NET_ADDR
 	ssh ${REMOTE_SSH} route -n get -inet ${${ip}} | fgrep -q 'gateway: ${LOCAL_ADDR}'  # ${ip} LOCAL_ADDR
 .endfor
