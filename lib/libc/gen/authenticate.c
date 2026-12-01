@@ -1,4 +1,4 @@
-/*	$OpenBSD: authenticate.c,v 1.30 2026/03/10 04:02:53 deraadt Exp $	*/
+/*	$OpenBSD: authenticate.c,v 1.31 2026/12/01 16:18:37 millert Exp $	*/
 
 /*-
  * Copyright (c) 1997 Berkeley Software Design, Inc. All rights reserved.
@@ -374,6 +374,8 @@ auth_usercheck(char *name, char *style, char *type, char *password)
 	} else
 		as = NULL;
 	as = auth_verify(as, style, name, lc->lc_class, (char *)NULL);
+	if (as != NULL && (auth_getstate(as) & AUTH_ALLOW))
+		auth_check_expire(as);
 	login_close(lc);
 	return (as);
 }
