@@ -1,4 +1,4 @@
-/*	$OpenBSD: bpf.c,v 1.240 2026/11/15 11:39:40 dlg Exp $	*/
+/*	$OpenBSD: bpf.c,v 1.241 2026/12/01 12:29:12 claudio Exp $	*/
 /*	$NetBSD: bpf.c,v 1.33 1997/02/21 23:59:35 thorpej Exp $	*/
 
 /*
@@ -2105,6 +2105,6 @@ bpf_mfilter(const struct bpf_program *bf, const struct mbuf *m,
 	if (bf == NULL)
 		return (u_int)-1;
 
-	return _bpf_lfilter(bf->bf_insns, bf->bf_len, &bpf_mbuf_ops, m,
+	return _bpf_filter(bf->bf_insns, bf->bf_len, &bpf_mbuf_ops, m,
 	    wirelen);
 }

@@ -1,4 +1,4 @@
-/*	$OpenBSD: bpf_filter.c,v 1.42 2026/09/10 18:31:39 claudio Exp $	*/
+/*	$OpenBSD: bpf_filter.c,v 1.43 2026/12/01 12:29:12 claudio Exp $	*/
 /*	$NetBSD: bpf_filter.c,v 1.12 1996/02/13 22:00:00 christos Exp $	*/
 
 /*
@@ -71,7 +71,7 @@ Static u_int32_t	bpf_mem_ldw(const void *, u_int32_t, int *);
 Static u_int32_t	bpf_mem_ldh(const void *, u_int32_t, int *);
 Static u_int32_t	bpf_mem_ldb(const void *, u_int32_t, int *);
 
-Static u_int		_bpf_lfilter(const struct bpf_insn *, u_int,
+Static u_int		_bpf_filter(const struct bpf_insn *, u_int,
 			    const struct bpf_ops *, const void *, u_int);
 
 static const struct bpf_ops bpf_mem_ops = {
@@ -145,19 +145,7 @@ bpf_mem_ldb(const void *mem, u_int32_t k, int *err)
  * buflen is the amount of data present
  */
 u_int
-bpf_filter(const struct bpf_insn *pc, const u_char *pkt, u_int wirelen,
-    u_int buflen)
-{
-	struct bpf_mem bm;
-
-	bm.pkt = pkt;
-	bm.len = buflen;
-
-	return _bpf_filter(pc, &bpf_mem_ops, &bm, wirelen);
-}
-
-u_int
-bpf_lfilter(const struct bpf_insn *pc, u_int pc_len, const u_char *pkt,
+bpf_filter(const struct bpf_insn *pc, u_int pc_len, const u_char *pkt,
     u_int wirelen, u_int buflen)
 {
 	struct bpf_mem bm;
@@ -165,20 +153,13 @@ bpf_lfilter(const struct bpf_insn *pc, u_int pc_len, const u_char *pkt,
 	bm.pkt = pkt;
 	bm.len = buflen;
 
-	return _bpf_lfilter(pc, pc_len, &bpf_mem_ops, &bm, wirelen);
-}
-
-u_int
-_bpf_filter(const struct bpf_insn *pc, const struct bpf_ops *ops,
-    const void *pkt, u_int wirelen)
-{
-	return _bpf_lfilter(pc, 0, ops, pkt, wirelen);
+	return _bpf_filter(pc, pc_len, &bpf_mem_ops, &bm, wirelen);
 }
 
 #endif /* _KERNEL */
 
 Static u_int
-_bpf_lfilter(const struct bpf_insn *pc, u_int pc_len, const struct bpf_ops *ops,
+_bpf_filter(const struct bpf_insn *pc, u_int pc_len, const struct bpf_ops *ops,
     const void *pkt, u_int wirelen)
 {
 	const struct bpf_insn *pcend = NULL;
@@ -473,7 +454,6 @@ _bpf_lfilter(const struct bpf_insn *pc, u_int pc_len, const struct bpf_ops *ops,
 	return 0;
 }
 
-#ifdef _KERNEL
 /*
  * Return true if the 'fcode' is a valid filter program.
  * The constraints are that each jump be forward and to a valid
@@ -523,12 +503,14 @@ bpf_validate(struct bpf_insn *f, u_int len)
 			case BPF_ABS:
 			case BPF_IND:
 			case BPF_MSH:
+#ifdef _KERNEL
 				/*
 				 * More strict check with actual packet length
 				 * is done runtime.
 				 */
 				if (p->k >= bpf_maxbufsize)
 					return 0;
+#endif
 				break;
 			case BPF_MEM:
 				if (p->k >= BPF_MEMWORDS)
@@ -634,4 +616,3 @@ bpf_validate(struct bpf_insn *f, u_int len)
 	}
 	return BPF_CLASS(f[len - 1].code) == BPF_RET;
 }
-#endif

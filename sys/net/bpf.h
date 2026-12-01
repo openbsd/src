@@ -1,4 +1,4 @@
-/*	$OpenBSD: bpf.h,v 1.78 2026/09/10 18:31:39 claudio Exp $	*/
+/*	$OpenBSD: bpf.h,v 1.79 2026/12/01 12:29:12 claudio Exp $	*/
 /*	$NetBSD: bpf.h,v 1.15 1996/12/13 07:57:33 mikel Exp $	*/
 
 /*
@@ -311,16 +311,6 @@ struct bpf_ops {
 #define BPF_STMT(code, k) { (u_int16_t)(code), 0, 0, k }
 #define BPF_JUMP(code, k, jt, jf) { (u_int16_t)(code), jt, jf, k }
 
-__BEGIN_DECLS
-#ifndef _KERNEL
-u_int	 bpf_filter(const struct bpf_insn *, const u_char *, u_int, u_int)
-	    __bounded((__buffer__, 2, 4));
-
-u_int	 _bpf_filter(const struct bpf_insn *, const struct bpf_ops *,
-	     const void *, u_int);
-#endif /* _KERNEL */
-__END_DECLS
-
 #ifdef _KERNEL
 struct ifnet;
 struct mbuf;
@@ -338,7 +328,7 @@ void	*bpfxattach(caddr_t *, const char *, struct ifnet *, u_int, u_int);
 void	 bpfsdetach(void *);
 void	 bpfilterattach(int);
 
-u_int	 _bpf_lfilter(const struct bpf_insn *, u_int, const struct bpf_ops *,
+u_int	 _bpf_filter(const struct bpf_insn *, u_int, const struct bpf_ops *,
 	    const void *, u_int);
 
 u_int	 bpf_mfilter(const struct bpf_program *, const struct mbuf *, u_int);
