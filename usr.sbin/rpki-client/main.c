@@ -1,4 +1,4 @@
-/*	$OpenBSD: main.c,v 1.347 2026/11/26 08:48:57 claudio Exp $ */
+/*	$OpenBSD: main.c,v 1.348 2026/12/01 12:14:01 tb Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -609,7 +609,7 @@ entity_process(struct ibuf *b, struct validation_data *vd, struct stats *st)
 	time_t		 mtime;
 	unsigned int	 id;
 	int		 talid;
-	int		 ok = 1;
+	int		 ok = 1, skip = 0;
 
 	/*
 	 * For most of these, we first read whether there's any content
@@ -631,6 +631,7 @@ entity_process(struct ibuf *b, struct validation_data *vd, struct stats *st)
 		errx(1, "no filename present in entity response");
 	if (filepath_valid(&fpt, file, talid)) {
 		warnx("%s: File already visited", file);
+		skip = 1;
 		/* MFT dispatched work in the parser, account for that */
 		if (type != RTYPE_MFT)
 			goto done;
@@ -687,7 +688,8 @@ entity_process(struct ibuf *b, struct validation_data *vd, struct stats *st)
 		if (mft->seqnum_gap)
 			repo_stat_inc(rp, talid, type, STYPE_SEQNUM_GAP);
 		ca_clear_nonfunc(&vd->cas, mft->issuerid);
-		ccr_insert_mft(&vd->ccr.mfts, mft);
+		if (!skip)
+			ccr_insert_mft(&vd->ccr.mfts, mft);
 		mft_free(mft);
 		break;
 	case RTYPE_CRL:
@@ -745,7 +747,7 @@ entity_process(struct ibuf *b, struct validation_data *vd, struct stats *st)
 		break;
 	}
 
-	if (filepath_add(&fpt, file, talid, mtime, ok) == 0)
+	if (!skip && filepath_add(&fpt, file, talid, mtime, ok) == 0)
 		errx(1, "%s: File already in tree", file);
 
 done:
