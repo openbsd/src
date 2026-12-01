@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.9 2026/11/30 20:41:44 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.10 2026/12/01 21:59:31 bluhm Exp $
 
 # Copyright (c) 2025 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -25,6 +25,18 @@
 .if ! exists(/usr/local/bin/scapy)
 regress:
 	@echo Install scapy package to run this regress.
+	@echo SKIPPED
+.endif
+
+PF_STATUS !=	${SUDO} pfctl -si | sed -n 's/^Status: \([^ ]*\) .*/\1/p'
+PF_ANCHOR !=	${SUDO} pfctl -sr | sed -n 's/^anchor "\([^"]*\)" all$$/\1/p'
+.if ! empty(PF_STATUS:MEnabled) && empty(PF_ANCHOR:Mregress)
+regress:
+	@echo pf status: "${PF_STATUS}"
+	@echo pf anchor: "${PF_ANCHOR}"
+	@echo This test cannot run with pf filtering packets on localhost.
+	@echo Either disable pf or add a line 'anchor "regress"' to pf.conf.
+	@echo There the test will add a stateless rule that passes all packets.
 	@echo SKIPPED
 .endif
 
@@ -90,9 +102,11 @@ addr.py: Makefile
 REGRESS_SETUP +=	stamp-pfctl
 stamp-pfctl: addr.py pf.conf
 	cat addr.py ${.CURDIR}/pf.conf | /sbin/pfctl -n -f -
-	cat addr.py ${.CURDIR}/pf.conf | ${SUDO} pfctl -a regress -f -
 	cat addr.py ${.CURDIR}/pf.conf | \
 	    ssh ${REMOTE_SSH} ${SUDO} pfctl -a regress -f -
+.if ! empty(PF_ANCHOR:Mregress)
+	echo 'pass on ${LOCAL_IF} no state' | ${SUDO} pfctl -a regress -f -
+.endif
 	@date >$@
 
 # Set variables so that make runs with and without obj directory.
@@ -131,13 +145,13 @@ run-netstat-${t:L:S/_//g}: netstat-${t:L:S/_//g}.log
 	grep $t netstat-${t:L:S/_//g}.log
 .endfor
 
-.if ! empty(PF_ANCHOR:Mregress)
 REGRESS_CLEANUP +=	cleanup-pf
 cleanup-pf:
+.if ! empty(PF_ANCHOR:Mregress)
 	${SUDO} pfctl -a regress -Fr
+.endif
 	ssh ${REMOTE_SSH} ${SUDO} pfctl -a regress -Fa
 	rm -f stamp-pfctl
-.endif
 
 REGRESS_CLEANUP +=	cleanup-sysctl
 cleanup-sysctl:

@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.17 2026/11/09 09:47:42 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.18 2026/12/01 21:59:31 bluhm Exp $
 
 # Copyright (c) 2016-2020 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -42,15 +42,16 @@ regress:
 
 .endif
 
-# This test needs a manual setup of two machines
+# This test needs a manual setup of two machines.
 # Set up machines: LOCAL REMOTE
 # LOCAL is the machine where this makefile is running.
-# REMOTE is running OpenBSD with echo server to test PMTU
-# FAKE is an non existing machine in a non existing network.
+# REMOTE is running OpenBSD with inetd services to test its pf state.
+# FAKE_NET is a non existing network.
+# FAKE_NET_ADDR is a non existing machine in a non existing network.
 # REMOTE_SSH is the hostname to log in on the REMOTE machine.
 
 # Configure Addresses on the machines.
-# Adapt interface and addresse variables to your local setup.
+# Adapt interface and address variables to your local setup.
 #
 LOCAL_IF ?=
 REMOTE_SSH ?=
@@ -68,7 +69,7 @@ FAKE_NET_ADDR ?=
 .BEGIN:
 	@true
 regress:
-	@echo This tests needs a remote machine to operate on
+	@echo This test needs a remote machine to operate on
 	@echo LOCAL_IF REMOTE_SSH LOCAL_ADDR REMOTE_ADDR FAKE_NET FAKE_NET_ADDR
 	@echo are empty.  Fill out these variables for additional tests.
 	@echo SKIPPED
@@ -91,10 +92,12 @@ addr.py: Makefile
 .for var in LOCAL REMOTE FAKE_NET
 	echo '${var}_ADDR = "${${var}_ADDR}"' >>$@.tmp
 .endfor
-	echo 'FAKE_NET = "${FAKE_NET}"' >>$@.tmp
+.for var in FAKE_NET REMOTE_SSH
+	echo '${var} = "${${var}}"' >>$@.tmp
+.endfor
 	mv $@.tmp $@
 
-# load the pf rules into the kernel of the REMOTE and LOCAL machine
+# Load the pf rules into the kernel of the REMOTE and LOCAL machine.
 REGRESS_SETUP +=	stamp-pfctl
 stamp-pfctl: addr.py pf.conf
 	cat addr.py ${.CURDIR}/pf.conf | /sbin/pfctl -n -f -
@@ -113,28 +116,29 @@ PYTHON =	python3 -u ./
 PYTHON =	env PYTHONPATH=${.OBJDIR} python3 -u ${.CURDIR}/
 .endif
 
-TESTS !=		cd ${.CURDIR} && ls *.py
+TESTS !!=		cd ${.CURDIR} && ls -1 *.py
 
-.for t in ${TESTS}
+.for t in ${TESTS:R}
 
 REGRESS_TARGETS +=	run-$t
-run-$t: $t addr.py
-	${SUDO} ${PYTHON}$t
+run-$t: $t.py addr.py
+	${SUDO} ${PYTHON}$t.py
 
 .endfor
 
+REGRESS_CLEANUP +=	cleanup-pf
+cleanup-pf:
 .if ! empty(PF_ANCHOR:Mregress)
-REGRESS_CLEANUP +=	cleanup
-cleanup:
 	${SUDO} pfctl -a regress -Fr
-	rm -f stamp-pfctl
 .endif
+	ssh ${REMOTE_SSH} ${SUDO} pfctl -a regress -Fa
+	rm -f stamp-pfctl
 
 CLEANFILES +=		addr.py *.pyc *.log stamp-*
 
 .PHONY: check-setup check-setup-local check-setup-remote
 
-# Check wether the address, route and remote setup is correct
+# Check whether the address, route and remote setup is correct.
 check-setup: check-setup-local check-setup-remote
 
 check-setup-local:
@@ -147,6 +151,7 @@ check-setup-local:
 .for ip in FAKE_NET FAKE_NET_ADDR
 	route -n get -inet ${${ip}} | grep -q 'flags: .*BLACKHOLE'  # ${ip}
 .endfor
+	${SUDO} pfctl -sr | grep '^anchor "regress" all$$'
 
 check-setup-remote:
 	@echo '\n======== $@ ========'
@@ -157,6 +162,7 @@ check-setup-remote:
 	ssh ${REMOTE_SSH} route -n get -inet ${${ip}} | fgrep -q 'gateway: ${LOCAL_ADDR}'  # ${ip} LOCAL_ADDR
 .endfor
 	ssh ${REMOTE_SSH} netstat -na -f inet -p tcp | fgrep ' *.7 '
+	ssh ${REMOTE_SSH} netstat -na -f inet -p tcp | fgrep ' *.9 '
 	ssh ${REMOTE_SSH} ${SUDO} pfctl -sr | grep '^anchor "regress" all$$'
 	ssh ${REMOTE_SSH} ${SUDO} pfctl -si | grep '^Status: Enabled '
 
