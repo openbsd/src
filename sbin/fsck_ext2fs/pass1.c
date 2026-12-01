@@ -1,4 +1,4 @@
-/*	$OpenBSD: pass1.c,v 1.20 2026/12/01 08:13:08 martijn Exp $	*/
+/*	$OpenBSD: pass1.c,v 1.21 2026/12/01 08:20:50 martijn Exp $	*/
 /*	$NetBSD: pass1.c,v 1.9 2000/01/31 11:40:12 bouyer Exp $	*/
 
 /*
@@ -131,7 +131,7 @@ checkinode(ino_t inumber, struct inodesc *idesc)
 		return;
 
 	mode = letoh16(dp->e2di_mode) & IFMT;
-	if (mode == 0 || (dp->e2di_dtime != 0 && dp->e2di_nlink == 0)) {
+	if (mode == 0 || dp->e2di_nlink == 0) {
 		if (mode == 0 && (
 			memcmp(dp->e2di_blocks, zino.e2di_blocks,
 			(NDADDR + NIADDR) * sizeof(u_int32_t)) ||
@@ -144,8 +144,7 @@ checkinode(ino_t inumber, struct inodesc *idesc)
 				inodirty();
 			}
 		}
-#ifdef notyet /* it seems that dtime == 0 is valid for a unallocated inode */
-		if (dp->e2di_dtime == 0) {
+		if (dp->e2di_nlink == 0 && mode && dp->e2di_dtime == 0) {
 			pwarn("DELETED INODE I=%llu HAS A NULL DTIME",
 			    (unsigned long long)inumber);
 			if (preen) {
@@ -154,12 +153,12 @@ checkinode(ino_t inumber, struct inodesc *idesc)
 			if (preen || reply("CORRECT")) {
 				time_t t;
 				time(&t);
-				dp->e2di_dtime = htole32(t);
 				dp = ginode(inumber);
+				dp->e2di_dtime = htole32(t);
 				inodirty();
 			}
 		}
-#endif
+
 		statemap[inumber] = USTATE;
 		return;
 	}
