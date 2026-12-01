@@ -1,4 +1,4 @@
-/*	$OpenBSD: tty.c,v 1.188 2026/11/19 16:58:09 miod Exp $	*/
+/*	$OpenBSD: tty.c,v 1.189 2026/12/01 20:32:15 millert Exp $	*/
 /*	$NetBSD: tty.c,v 1.68.4.2 1996/06/06 16:04:52 thorpej Exp $	*/
 
 /*-
@@ -525,6 +525,7 @@ parmrk:				(void)putc(0377 | TTY_QUOTE, &tp->t_rawq);
 				pgsignal(tp->t_pgrp, SIGINFO, 1);
 			if (!ISSET(lflag, NOKERNINFO))
 				ttyinfo(tp);
+			ret = 1;
 			goto endcase;
 		}
 	}
