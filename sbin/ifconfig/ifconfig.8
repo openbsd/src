@@ -1,4 +1,4 @@
-.\"	$OpenBSD: ifconfig.8,v 1.416 2026/11/27 09:57:35 stsp Exp $
+.\"	$OpenBSD: ifconfig.8,v 1.417 2026/12/01 12:03:49 stsp Exp $
 .\"	$NetBSD: ifconfig.8,v 1.11 1996/01/04 21:27:29 pk Exp $
 .\"     $FreeBSD: ifconfig.8,v 1.16 1998/02/01 07:03:29 steve Exp $
 .\"
@@ -31,7 +31,7 @@
 .\"
 .\"     @(#)ifconfig.8	8.4 (Berkeley) 6/1/94
 .\"
-.Dd $Mdocdate: November 27 2026 $
+.Dd $Mdocdate: December 1 2026 $
 .Dt IFCONFIG 8
 .Os
 .Sh NAME
@@ -1274,11 +1274,14 @@ protocols, and enable WPA.
 The supported values are
 .Dq psk ,
 .Dq sha256-psk ,
+.Dq 802.1x ,
 and
-.Dq 802.1x .
+.Dq sha256-802.1x .
 .Ar psk
 authentication (also known as personal mode) uses a 256-bit pre-shared key.
 .Ar 802.1x
+and
+.Ar sha256-802.1x
 authentication (also known as enterprise mode) is used with
 an external IEEE 802.1X authentication server,
 such as wpa_supplicant.

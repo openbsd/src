@@ -1,4 +1,4 @@
-/*	$OpenBSD: ifconfig.c,v 1.485 2026/11/26 15:55:17 stsp Exp $	*/
+/*	$OpenBSD: ifconfig.c,v 1.486 2026/12/01 12:03:49 stsp Exp $	*/
 /*	$NetBSD: ifconfig.c,v 1.40 1997/10/01 02:19:43 enami Exp $	*/
 
 /*
@@ -2161,6 +2161,8 @@ setifwpaakms(const char *val, int d)
 			rval |= IEEE80211_WPA_AKM_SHA256_PSK;
 		else if (strcasecmp(str, "802.1x") == 0)
 			rval |= IEEE80211_WPA_AKM_8021X;
+		else if (strcasecmp(str, "sha256-802.1x") == 0)
+			rval |= IEEE80211_WPA_AKM_SHA256_8021X;
 		else
 			errx(1, "wpaakms: unknown akm: %s", str);
 		str = strtok(NULL, ",");
@@ -2581,8 +2583,12 @@ ieee80211_status(void)
 			printf("%ssha256-psk", sep);
 			sep = ",";
 		}
-		if (wpa.i_akms & IEEE80211_WPA_AKM_8021X)
+		if (wpa.i_akms & IEEE80211_WPA_AKM_8021X) {
 			printf("%s802.1x", sep);
+			sep = ",";
+		}
+		if (wpa.i_akms & IEEE80211_WPA_AKM_SHA256_8021X)
+			printf("%ssha256-802.1x", sep);
 
 		fputs(" wpaciphers ", stdout);
 		print_cipherset(wpa.i_ciphers);
@@ -2701,8 +2707,12 @@ join_status(void)
 					printf("%ssha256-psk", sep);
 					sep = ",";
 				}
-				if (wpa->i_akms & IEEE80211_WPA_AKM_8021X)
+				if (wpa->i_akms & IEEE80211_WPA_AKM_8021X) {
 					printf("%s802.1x", sep);
+					sep = ",";
+				}
+				if (wpa->i_akms & IEEE80211_WPA_AKM_SHA256_8021X)
+					printf("%ssha256-802.1x", sep);
 
 				printf(" wpaciphers ");
 				print_cipherset(wpa->i_ciphers);
@@ -2868,9 +2878,10 @@ ieee80211_printnode(struct ieee80211_nodereq *nr)
 			else
 				fputs(",wep", stdout);
 
-			if (nr->nr_rsnakms & IEEE80211_WPA_AKM_8021X ||
-			    nr->nr_rsnakms & IEEE80211_WPA_AKM_SHA256_8021X)
+			if (nr->nr_rsnakms & IEEE80211_WPA_AKM_8021X)
 				fputs(",802.1x", stdout);
+			if (nr->nr_rsnakms & IEEE80211_WPA_AKM_SHA256_8021X)
+				fputs(",sha256-802.1x", stdout);
 		}
 		putchar(' ');
 	}
