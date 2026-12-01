@@ -1,4 +1,4 @@
-/*	$OpenBSD: gencode.c,v 1.69 2025/10/30 04:20:05 dlg Exp $	*/
+/*	$OpenBSD: gencode.c,v 1.70 2026/12/01 12:30:31 claudio Exp $	*/
 
 /*
  * Copyright (c) 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998
@@ -275,6 +275,7 @@ pcap_compile(pcap_t *p, struct bpf_program *program,
 	     const char *buf, int optimize, bpf_u_int32 mask)
 {
 	extern int n_errors;
+	struct bpf_insn *fcode;
 	int len;
 
 	no_optimize = 0;
@@ -305,7 +306,12 @@ pcap_compile(pcap_t *p, struct bpf_program *program,
 		    (root->s.code == (BPF_RET|BPF_K) && root->s.k == 0))
 			bpf_error("expression rejects all packets");
 	}
-	program->bf_insns = icode_to_fcode(root, &len);
+	fcode = icode_to_fcode(root, &len);
+
+	if (bpf_validate(fcode, len) == 0)
+		bpf_error("BPF program is not valid");
+
+	program->bf_insns = fcode;
 	program->bf_len = len;
 
 	freechunks();
@@ -322,6 +328,7 @@ pcap_compile_nopcap(int snaplen_arg, int linktype_arg,
 	     const char *buf, int optimize, bpf_u_int32 mask)
 {
 	extern int n_errors;
+	struct bpf_insn *fcode;
 	int len;
 
 	n_errors = 0;
@@ -353,7 +360,12 @@ pcap_compile_nopcap(int snaplen_arg, int linktype_arg,
 		    (root->s.code == (BPF_RET|BPF_K) && root->s.k == 0))
 			bpf_error("expression rejects all packets");
 	}
-	program->bf_insns = icode_to_fcode(root, &len);
+	fcode = icode_to_fcode(root, &len);
+
+	if (bpf_validate(fcode, len) == 0)
+		bpf_error("BPF program is not valid");
+
+	program->bf_insns = fcode;
 	program->bf_len = len;
 
 	freechunks();

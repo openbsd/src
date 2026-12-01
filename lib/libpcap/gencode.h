@@ -1,4 +1,4 @@
-/*	$OpenBSD: gencode.h,v 1.22 2024/05/21 11:13:08 jsg Exp $	*/
+/*	$OpenBSD: gencode.h,v 1.23 2026/12/01 12:30:31 claudio Exp $	*/
 
 /*
  * Copyright (c) 1990, 1991, 1992, 1993, 1994, 1995, 1996
@@ -152,6 +152,8 @@ struct qual {
 	unsigned char pad;
 };
 
+__BEGIN_HIDDEN_DECLS
+
 struct arth *gen_loadi(int);
 struct arth *gen_load(int, struct arth *, int);
 struct arth *gen_loadlen(void);
@@ -204,6 +206,8 @@ struct bpf_insn *icode_to_fcode(struct block *, int *);
 int pcap_parse(void);
 void lex_init(const char *);
 void sappend(struct slist *, struct slist *);
+
+__END_HIDDEN_DECLS
 
 /* XXX */
 #define JT(b)  ((b)->et.succ)

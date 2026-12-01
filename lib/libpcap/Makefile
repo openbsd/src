@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.29 2019/09/25 16:59:00 jmc Exp $
+#	$OpenBSD: Makefile,v 1.30 2026/12/01 12:30:31 claudio Exp $
 #	$NetBSD: Makefile,v 1.3 1996/05/10 21:54:24 cgd Exp $
 
 LIB=	pcap
@@ -8,7 +8,7 @@ DEFS=	-DHAVE_SYS_IOCCOM_H -DHAVE_SYS_SOCKIO_H -DHAVE_ETHER_HOSTTON \
 	-DHAVE_STRERROR -DHAVE_SOCKADDR_SA_LEN -DLBL_ALIGN -DHAVE_IFADDRS_H \
 	-DINET6 -DHAVE_BSD_IEEE80211
 
-CFLAGS+=-I. -I${.CURDIR} -Dyylval=pcap_yylval ${DEFS}
+CFLAGS+=-I. -I${.CURDIR} -Dyylval=_pcap_yylval ${DEFS}
 
 HDRS=	pcap.h pcap-namedb.h
 SRCS=	pcap.c inet.c gencode.c optimize.c nametoaddr.c etherent.c \
@@ -16,8 +16,10 @@ SRCS=	pcap.c inet.c gencode.c optimize.c nametoaddr.c etherent.c \
 	pcap-bpf.c version.c fad-getad.c
 .PATH:	${.CURDIR}/../../sys/net
 
-YFLAGS = -ppcap_yy -d
-LFLAGS = -Ppcap_yy
+YFLAGS = -p_pcap_yy -d
+LFLAGS = -P_pcap_yy
+
+VERSION_SCRIPT= ${.CURDIR}/Symbols.map
 
 CLEANFILES+= version.c
 

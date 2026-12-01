@@ -1,4 +1,4 @@
-/*	$OpenBSD: pcap.c,v 1.25 2026/09/07 09:07:47 claudio Exp $	*/
+/*	$OpenBSD: pcap.c,v 1.26 2026/12/01 12:30:31 claudio Exp $	*/
 
 /*
  * Copyright (c) 1993, 1994, 1995, 1996, 1997, 1998
@@ -665,7 +665,7 @@ pcap_offline_filter(const struct bpf_program *fp, const struct pcap_pkthdr *h,
 	u_int flen = fp->bf_len;
 
 	if (fcode != NULL)
-		return (bpf_lfilter(fcode, flen, pkt, h->len, h->caplen));
+		return (bpf_filter(fcode, flen, pkt, h->len, h->caplen));
 	else
 		return (0);
 }
