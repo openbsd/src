@@ -1,4 +1,4 @@
-#	$OpenBSD: files.fdt,v 1.220 2026/05/04 08:02:05 kettenis Exp $
+#	$OpenBSD: files.fdt,v 1.221 2026/12/02 04:44:07 mglocker Exp $
 #
 # Config file and device description for machine-independent FDT code.
 # Included by ports that need it.
@@ -743,6 +743,16 @@ file	dev/fdt/qcdpc.c			qcdpc
 device	qcdwusb: fdt
 attach	qcdwusb at fdt
 file	dev/fdt/qcdwusb.c		qcdwusb
+
+# Qualcomm Global Clock Controller
+device	qcgcc: fdt
+attach	qcgcc at fdt
+file	dev/fdt/qcgcc.c			qcgcc
+
+# Qualcomm GENI Serial Engine QUP Wrapper Controller
+device	qcgeniqup: fdt
+attach	qcgeniqup at fdt
+file	dev/fdt/qcgeniqup.c		qcgeniqup
 
 # Qualcomm GPIO controller
 attach	qcgpio at fdt with qcgpio_fdt
