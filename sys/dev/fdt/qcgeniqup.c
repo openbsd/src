@@ -1,0 +1,64 @@
+/*      $OpenBSD: qcgeniqup.c,v 1.1 2026/12/02 04:40:30 mglocker Exp $ */
+
+/*
+ * Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+
+#include <sys/param.h>
+#include <sys/systm.h>
+#include <sys/device.h>
+
+#include <machine/bus.h>
+#include <machine/fdt.h>
+#include <machine/simplebusvar.h>
+
+#include <dev/ofw/openfirm.h>
+#include <dev/ofw/ofw_clock.h>
+#include <dev/ofw/fdt.h>
+
+struct qcgeniqup_softc {
+	struct simplebus_softc	sc_sbus;
+};
+
+int	qcgeniqup_match(struct device *, void *, void *);
+void	qcgeniqup_attach(struct device *, struct device *, void *);
+
+const struct cfattach qcgeniqup_ca = {
+	sizeof(struct qcgeniqup_softc), qcgeniqup_match, qcgeniqup_attach
+};
+
+struct cfdriver qcgeniqup_cd = {
+	NULL, "qcgeniqup", DV_DULL
+};
+
+int
+qcgeniqup_match(struct device *parent, void *match, void *aux)
+{
+	struct fdt_attach_args *faa = aux;
+
+	return OF_is_compatible(faa->fa_node, "qcom,geni-se-qup");
+}
+
+void
+qcgeniqup_attach(struct device *parent, struct device *self, void *aux)
+{
+	struct qcgeniqup_softc *sc = (struct qcgeniqup_softc *)self;
+	struct fdt_attach_args *faa = aux;
+
+	clock_enable_all(faa->fa_node);
+	reset_deassert_all(faa->fa_node);
+
+	simplebus_attach(parent, &sc->sc_sbus.sc_dev, faa);
+}

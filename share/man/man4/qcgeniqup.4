@@ -1,0 +1,56 @@
+.\"	$OpenBSD: qcgeniqup.4,v 1.1 2026/12/02 04:40:30 mglocker Exp $
+.\"
+.\" Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 2 2026 $
+.Dt QCGENIQUP 4
+.Os
+.Sh NAME
+.Nm qcgeniqup
+.Nd Qualcomm GENI serial engine QUP wrapper
+.Sh SYNOPSIS
+.Cd "qcgeniqup* at fdt?"
+.Sh DESCRIPTION
+The
+.Nm
+driver provides support for the Generic Interface
+.Pq GENI
+based Qualcomm Universal Peripheral
+.Pq QUP
+wrapper found on the Qualcomm Snapdragon X1E80100 SoC.
+The wrapper groups up to eight GENI serial engines which share a common
+register interface and clock tree.
+Each serial engine can be configured as an I2C, SPI or UART controller and
+attaches as a child of the wrapper.
+.Pp
+.Nm
+enables the clocks the wrapper requires and attaches its children.
+It provides no interface of its own.
+.Sh SEE ALSO
+.Xr intro 4 ,
+.Xr qcgcc 4 ,
+.Xr qciic 4 ,
+.Xr qcuart 4
+.Sh HISTORY
+The
+.Nm
+driver first appeared in
+.Ox 8.1 .
+.Sh AUTHORS
+.An -nosplit
+The
+.Nm
+driver was written by
+.An Marcus Glocker Aq Mt mglocker@openbsd.org .
