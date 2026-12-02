@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_oce.c,v 1.109 2024/05/24 06:02:56 jsg Exp $	*/
+/*	$OpenBSD: if_oce.c,v 1.110 2026/12/02 16:57:09 jan Exp $	*/
 
 /*
  * Copyright (c) 2012 Mike Belopuhov
@@ -891,16 +891,13 @@ oce_ioctl(struct ifnet *ifp, u_long command, caddr_t data)
 int
 oce_rxrinfo(struct oce_softc *sc, struct if_rxrinfo *ifri)
 {
-	struct if_rxring_info *ifr, ifr1;
+	struct if_rxring_info *ifr;
 	struct oce_rq *rq;
 	int error, i;
 	u_int n = 0;
 
-	if (sc->sc_nrq > 1) {
-		ifr = mallocarray(sc->sc_nrq, sizeof(*ifr), M_DEVBUF,
-		    M_WAITOK | M_ZERO);
-	} else
-		ifr = &ifr1;
+	ifr = mallocarray(sc->sc_nrq, sizeof(*ifr), M_DEVBUF,
+	    M_WAITOK | M_ZERO);
 
 	OCE_RQ_FOREACH(sc, rq, i) {
 		ifr[n].ifr_size = MCLBYTES;
@@ -911,8 +908,8 @@ oce_rxrinfo(struct oce_softc *sc, struct if_rxrinfo *ifri)
 
 	error = if_rxr_info_ioctl(ifri, sc->sc_nrq, ifr);
 
-	if (sc->sc_nrq > 1)
-		free(ifr, M_DEVBUF, sc->sc_nrq * sizeof(*ifr));
+	free(ifr, M_DEVBUF, sc->sc_nrq * sizeof(*ifr));
+
 	return (error);
 }
 

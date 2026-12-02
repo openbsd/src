@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ix.c,v 1.229 2026/11/08 15:02:12 deraadt Exp $	*/
+/*	$OpenBSD: if_ix.c,v 1.230 2026/12/02 16:57:09 jan Exp $	*/
 
 /******************************************************************************
 
@@ -689,16 +689,13 @@ error:
 int
 ixgbe_rxrinfo(struct ix_softc *sc, struct if_rxrinfo *ifri)
 {
-	struct if_rxring_info *ifr, ifr1;
+	struct if_rxring_info *ifr;
 	struct ix_rxring *rxr;
 	int error, i;
 	u_int n = 0;
 
-	if (sc->num_queues > 1) {
-		ifr = mallocarray(sc->num_queues, sizeof(*ifr), M_DEVBUF,
-		    M_WAITOK | M_ZERO);
-	} else
-		ifr = &ifr1;
+	ifr = mallocarray(sc->num_queues, sizeof(*ifr), M_DEVBUF,
+	    M_WAITOK | M_ZERO);
 
 	for (i = 0; i < sc->num_queues; i++) {
 		rxr = &sc->rx_rings[i];
@@ -710,8 +707,8 @@ ixgbe_rxrinfo(struct ix_softc *sc, struct if_rxrinfo *ifri)
 
 	error = if_rxr_info_ioctl(ifri, sc->num_queues, ifr);
 
-	if (sc->num_queues > 1)
-		free(ifr, M_DEVBUF, sc->num_queues * sizeof(*ifr));
+	free(ifr, M_DEVBUF, sc->num_queues * sizeof(*ifr));
+
 	return (error);
 }
 
