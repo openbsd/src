@@ -1,4 +1,4 @@
-/*	$OpenBSD: qciic_fdt.c,v 1.6 2026/11/21 20:09:38 mglocker Exp $	*/
+/*	$OpenBSD: qciic_fdt.c,v 1.7 2026/12/02 04:37:40 mglocker Exp $	*/
 /*
  * Copyright (c) 2022 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -25,6 +25,7 @@
 #include <machine/fdt.h>
 
 #include <dev/ofw/openfirm.h>
+#include <dev/ofw/ofw_clock.h>
 #include <dev/ofw/ofw_gpio.h>
 #include <dev/ofw/ofw_pinctrl.h>
 #include <dev/ofw/fdt.h>
@@ -33,8 +34,17 @@
 #include <dev/i2c/i2cvar.h>
 
 /* Registers */
+#define GENI_SER_M_CLK_CFG		0x048
+#define  GENI_SER_M_CLK_EN		(1 << 0)
+#define  GENI_SER_M_CLK_DIV_SHIFT	4
+#define GENI_CLK_SEL			0x07c
 #define GENI_I2C_TX_TRANS_LEN		0x26c
 #define GENI_I2C_RX_TRANS_LEN		0x270
+#define GENI_I2C_SCL_COUNTERS		0x278
+#define  GENI_I2C_SCL_HIGH_SHIFT	20
+#define  GENI_I2C_SCL_LOW_SHIFT		10
+#define GENI_RX_PACKING_CFG0		0x284
+#define  GENI_RX_PACKING_CFG0_BYTE	0x0007f8fe
 #define GENI_M_CMD0			0x600
 #define  GENI_M_CMD0_OPCODE_I2C_WRITE	(0x1 << 27)
 #define  GENI_M_CMD0_OPCODE_I2C_READ	(0x2 << 27)
@@ -54,6 +64,15 @@
 #define GENI_TX_FIFO_STATUS		0x800
 #define GENI_RX_FIFO_STATUS		0x804
 #define  GENI_RX_FIFO_STATUS_WC(val)	((val) & 0xffffff)
+
+/*
+ * SE timing for a 100 kHz bus off the 19.2 MHz serial clock.  The counters
+ * are in divided clock ticks, so t_cycle * div / 19.2 MHz is the bit period.
+ */
+#define GENI_I2C_100KHZ_CLK_DIV		7
+#define GENI_I2C_100KHZ_SCL_HIGH	10
+#define GENI_I2C_100KHZ_SCL_LOW		12
+#define GENI_I2C_100KHZ_SCL_CYCLE	26
 
 #define HREAD4(sc, reg)							\
 	(bus_space_read_4((sc)->sc_iot, (sc)->sc_ioh, (reg)))
@@ -105,6 +124,7 @@ qciic_fdt_attach(struct device *parent, struct device *self, void *aux)
 	struct qciic_fdt_softc *sc = (struct qciic_fdt_softc *)self;
 	struct fdt_attach_args *faa = aux;
 	struct i2cbus_attach_args iba;
+	uint32_t freq;
 
 	sc->sc_node = faa->fa_node;
 
@@ -126,6 +146,33 @@ qciic_fdt_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_ic.ic_intr_establish = qciic_fdt_i2c_intr_establish;
 	sc->sc_ic.ic_intr_disestablish = qciic_fdt_i2c_intr_disestablish;
 	sc->sc_ic.ic_intr_string = qciic_fdt_i2c_intr_string;
+
+	clock_enable(sc->sc_node, "se");
+
+	/*
+	 * The firmware only configures the SEs it uses itself.  If RX packing
+	 * is not set up for byte transfers, this SE has been left
+	 * unconfigured, so program the clock source, divider, SCL timing and
+	 * packing ourselves.  Only 100 kHz is implemented; an SE asking for
+	 * anything else is left alone.
+	 */
+	if (HREAD4(sc, GENI_RX_PACKING_CFG0) != GENI_RX_PACKING_CFG0_BYTE) {
+		freq = OF_getpropint(sc->sc_node, "clock-frequency", 100000);
+		if (freq != 100000) {
+			printf("%s: unconfigured SE wants %u Hz\n",
+			    sc->sc_dev.dv_xname, freq);
+			return;
+		}
+		HWRITE4(sc, GENI_CLK_SEL, 0);
+		HWRITE4(sc, GENI_SER_M_CLK_CFG,
+		    (GENI_I2C_100KHZ_CLK_DIV << GENI_SER_M_CLK_DIV_SHIFT) |
+		    GENI_SER_M_CLK_EN);
+		HWRITE4(sc, GENI_I2C_SCL_COUNTERS,
+		    (GENI_I2C_100KHZ_SCL_HIGH << GENI_I2C_SCL_HIGH_SHIFT) |
+		    (GENI_I2C_100KHZ_SCL_LOW << GENI_I2C_SCL_LOW_SHIFT) |
+		    GENI_I2C_100KHZ_SCL_CYCLE);
+		HWRITE4(sc, GENI_RX_PACKING_CFG0, GENI_RX_PACKING_CFG0_BYTE);
+	}
 
 	memset(&iba, 0, sizeof(iba));
 	iba.iba_name = "iic";
