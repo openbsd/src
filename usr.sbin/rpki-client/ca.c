@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca.c,v 1.20 2026/11/23 09:37:53 tb Exp $ */
+/*	$OpenBSD: ca.c,v 1.21 2026/12/02 17:48:58 job Exp $ */
 /*
  * Copyright (c) 2026 Job Snijders <job@bsd.nl>
  *
@@ -366,6 +366,9 @@ nca_decide_retry(const struct ca *nca)
 {
 	time_t now = get_current_time();
 
+	if (retry_all_ncas)
+		return 1;
+
 	/* First, just retry a few times consecutively. */
 	if (nca->attempts < 3)
 		return 1;
@@ -603,7 +606,7 @@ nca_skip_sync(struct ca *ca)
 	ca->last_attempt = nca->last_attempt;
 	ca->attempts = nca->attempts;
 
-	if (retry_all_ncas || ca->defer == 0) {
+	if (ca->defer == 0) {
 		if (verbose) {
 			warnx("%s: retrying, non-functional since %s",
 			    ca->location, time2str(ca->since));
