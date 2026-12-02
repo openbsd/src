@@ -1,4 +1,4 @@
-/*	$OpenBSD: uipc_socket2.c,v 1.186 2025/07/14 21:47:26 bluhm Exp $	*/
+/*	$OpenBSD: uipc_socket2.c,v 1.187 2026/12/02 14:55:43 bluhm Exp $	*/
 /*	$NetBSD: uipc_socket2.c,v 1.11 1996/02/04 02:17:55 christos Exp $	*/
 
 /*
@@ -34,6 +34,7 @@
 
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/file.h>
 #include <sys/malloc.h>
 #include <sys/mbuf.h>
 #include <sys/protosw.h>
@@ -42,12 +43,14 @@
 #include <sys/socketvar.h>
 #include <sys/signalvar.h>
 #include <sys/pool.h>
+#include <sys/atomic.h>
 
 /*
  * Primitive routines for operating on sockets and socket buffers
  */
 
 u_long sb_max = SB_MAX;		/* [I] patchable */
+u_int soqueued;			/* [a] sockets on all listen queues */
 
 extern struct pool mclpools[];
 extern struct pool mbpool;
@@ -111,8 +114,7 @@ soisconnected(struct socket *so)
 			return;
 		}
 
-		soqremque(so, 0);
-		soqinsque(head, so, 1);
+		soqmovque(so, 1);
 		sorwakeup(head);
 		wakeup_one(&head->so_timeo);
 
@@ -226,7 +228,8 @@ sonewconn(struct socket *head, int connstatus, int wait)
 
 	sigio_copy(&so->so_sigio, &head->so_sigio);
 
-	soqinsque(head, so, soqueue);
+	if (soqinsque(head, so, soqueue) == 0)
+		goto fail;
 	if (pru_attach(so, 0, wait) != 0) {
 		soqremque(so, soqueue);
 		goto fail;
@@ -249,13 +252,18 @@ fail:
 	return (NULL);
 }
 
-void
+int
 soqinsque(struct socket *head, struct socket *so, int q)
 {
 	soassertlocked(head);
 	soassertlocked(so);
 
 	KASSERT(so->so_onq == NULL);
+
+	if (atomic_inc_int_nv(&soqueued) > atomic_load_int(&maxfiles)) {
+		atomic_dec_int(&soqueued);
+		return (0);
+	}
 
 	so->so_head = head;
 	if (q == 0) {
@@ -266,6 +274,7 @@ soqinsque(struct socket *head, struct socket *so, int q)
 		so->so_onq = &head->so_q;
 	}
 	TAILQ_INSERT_TAIL(so->so_onq, so, so_qe);
+	return (1);
 }
 
 int
@@ -288,7 +297,32 @@ soqremque(struct socket *so, int q)
 	TAILQ_REMOVE(so->so_onq, so, so_qe);
 	so->so_onq = NULL;
 	so->so_head = NULL;
+	atomic_dec_int(&soqueued);
 	return (1);
+}
+
+/* Move queues without releasing the global reservation. */
+void
+soqmovque(struct socket *so, int q)
+{
+	struct socket *head = so->so_head;
+
+	soassertlocked(so);
+	soassertlocked(head);
+
+	TAILQ_REMOVE(so->so_onq, so, so_qe);
+	if (q == 0) {
+		KASSERT(so->so_onq == &head->so_q);
+		head->so_qlen--;
+		head->so_q0len++;
+		so->so_onq = &head->so_q0;
+	} else {
+		KASSERT(so->so_onq == &head->so_q0);
+		head->so_q0len--;
+		head->so_qlen++;
+		so->so_onq = &head->so_q;
+	}
+	TAILQ_INSERT_TAIL(so->so_onq, so, so_qe);
 }
 
 /*

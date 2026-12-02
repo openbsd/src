@@ -1,4 +1,4 @@
-/*	$OpenBSD: socketvar.h,v 1.161 2026/06/11 12:50:52 bluhm Exp $	*/
+/*	$OpenBSD: socketvar.h,v 1.162 2026/12/02 14:55:43 bluhm Exp $	*/
 /*	$NetBSD: socketvar.h,v 1.18 1996/02/09 18:25:38 christos Exp $	*/
 
 /*-
@@ -258,8 +258,9 @@ void	soisdisconnected(struct socket *);
 void	soisdisconnecting(struct socket *);
 int	solisten(struct socket *, int);
 struct socket *sonewconn(struct socket *, int, int);
-void	soqinsque(struct socket *, struct socket *, int);
+int	soqinsque(struct socket *, struct socket *, int);
 int	soqremque(struct socket *, int);
+void	soqmovque(struct socket *, int);
 int	soreceive(struct socket *, struct mbuf **, struct uio *,
 	    struct mbuf **, struct mbuf **, int *, socklen_t);
 int	soreserve(struct socket *, u_long, u_long);
