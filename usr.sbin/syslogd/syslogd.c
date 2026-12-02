@@ -1,4 +1,4 @@
-/*	$OpenBSD: syslogd.c,v 1.288 2026/06/11 15:41:33 bluhm Exp $	*/
+/*	$OpenBSD: syslogd.c,v 1.289 2026/12/02 21:25:03 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014-2021 Alexander Bluhm <bluhm@genua.de>
@@ -1144,7 +1144,8 @@ acceptcb(int lfd, short event, void *arg, int usetls)
 	int			 fd, error;
 
 	sslen = sizeof(ss);
-	if ((fd = reserve_accept4(lfd, event, ev, tcp_acceptcb,
+	if ((fd = reserve_accept4(lfd, event, ev,
+	    usetls ? tls_acceptcb : tcp_acceptcb,
 	    (struct sockaddr *)&ss, &sslen, SOCK_NONBLOCK)) == -1) {
 		if (errno != ENFILE && errno != EMFILE &&
 		    errno != EINTR && errno != EWOULDBLOCK &&
