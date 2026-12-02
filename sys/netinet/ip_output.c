@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip_output.c,v 1.422 2026/11/12 13:59:44 henning Exp $	*/
+/*	$OpenBSD: ip_output.c,v 1.423 2026/12/02 08:32:33 jan Exp $	*/
 /*	$NetBSD: ip_output.c,v 1.28 1996/02/13 23:43:07 christos Exp $	*/
 
 /*
@@ -1788,11 +1788,9 @@ in_cksum_phdr(uint32_t src, uint32_t dst, uint32_t lenproto)
 {
 	u_int32_t sum;
 
-	sum = lenproto +
-	      (u_int16_t)(src >> 16) +
-	      (u_int16_t)(src /*& 0xffff*/) +
-	      (u_int16_t)(dst >> 16) +
-	      (u_int16_t)(dst /*& 0xffff*/);
+	sum = (u_int16_t)(lenproto >> 16) + (u_int16_t)(lenproto /*& 0xffff*/) +
+	      (u_int16_t)(src >> 16) + (u_int16_t)(src /*& 0xffff*/) +
+	      (u_int16_t)(dst >> 16) + (u_int16_t)(dst /*& 0xffff*/);
 
 	sum = (u_int16_t)(sum >> 16) + (u_int16_t)(sum /*& 0xffff*/);
 
