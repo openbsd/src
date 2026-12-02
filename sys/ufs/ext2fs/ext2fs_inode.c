@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_inode.c,v 1.68 2024/07/13 14:37:56 beck Exp $	*/
+/*	$OpenBSD: ext2fs_inode.c,v 1.69 2026/12/02 13:43:19 martijn Exp $	*/
 /*	$NetBSD: ext2fs_inode.c,v 1.24 2001/06/19 12:59:18 wiz Exp $	*/
 
 /*
@@ -92,6 +92,78 @@ ext2fs_setsize(struct inode *ip, u_int64_t size)
 		fs->e2fs_fmod = 1;
 	}
 	return (EFBIG);
+}
+
+
+void
+ext2fs_atime(struct inode *ip, struct timespec *ts)
+{
+	u_int64_t extra = EXT2_DINODE_HASATTR(ip->i_e2fs, e2di_x_atime) ?
+	    ip->i_e2fs_x_atime : 0;
+
+	ts->tv_sec = (int32_t)ip->i_e2fs_atime;
+	ts->tv_sec += (extra & EXT2_TIME_EPOCH_MASK) << 32;
+	ts->tv_nsec = (extra & EXT2_TIME_NSEC_MASK) >> EXT2_TIME_EXTRA_BITS;
+}
+
+
+void
+ext2fs_mtime(struct inode *ip, struct timespec *ts)
+{
+	u_int64_t extra = EXT2_DINODE_HASATTR(ip->i_e2fs, e2di_x_mtime) ?
+	    ip->i_e2fs_x_mtime : 0;
+
+	ts->tv_sec = (int32_t)ip->i_e2fs_mtime;
+	ts->tv_sec += (extra & EXT2_TIME_EPOCH_MASK) << 32;
+	ts->tv_nsec = (extra & EXT2_TIME_NSEC_MASK) >> EXT2_TIME_EXTRA_BITS;
+}
+
+
+void
+ext2fs_ctime(struct inode *ip, struct timespec *ts)
+{
+	u_int64_t extra = EXT2_DINODE_HASATTR(ip->i_e2fs, e2di_x_ctime) ?
+	    ip->i_e2fs_x_ctime : 0;
+
+	ts->tv_sec = (int32_t)ip->i_e2fs_ctime;
+	ts->tv_sec += (extra & EXT2_TIME_EPOCH_MASK) << 32;
+	ts->tv_nsec = (extra & EXT2_TIME_NSEC_MASK) >> EXT2_TIME_EXTRA_BITS;
+}
+
+
+void
+ext2fs_set_atime(struct inode *ip, struct timespec *ts)
+{
+	ip->i_e2fs_atime = ts->tv_sec;
+	if (EXT2_DINODE_HASATTR(ip->i_e2fs, e2di_x_atime)) {
+		ip->i_e2fs_x_atime = (ts->tv_sec - (int32_t)ts->tv_sec) >> 32;
+		ip->i_e2fs_x_atime &= EXT2_TIME_EPOCH_MASK;
+		ip->i_e2fs_x_atime |= ts->tv_nsec << EXT2_TIME_EXTRA_BITS;
+	}
+}
+
+
+void
+ext2fs_set_mtime(struct inode *ip, struct timespec *ts)
+{
+	ip->i_e2fs_mtime = ts->tv_sec;
+	if (EXT2_DINODE_HASATTR(ip->i_e2fs, e2di_x_mtime)) {
+		ip->i_e2fs_x_mtime = (ts->tv_sec - (int32_t)ts->tv_sec) >> 32;
+		ip->i_e2fs_x_mtime &= EXT2_TIME_EPOCH_MASK;
+		ip->i_e2fs_x_mtime |= ts->tv_nsec << EXT2_TIME_EXTRA_BITS;
+	}
+}
+
+
+void
+ext2fs_set_ctime(struct inode *ip, struct timespec *ts)
+{
+	ip->i_e2fs_ctime = ts->tv_sec;
+	if (EXT2_DINODE_HASATTR(ip->i_e2fs, e2di_x_ctime)) {
+		ip->i_e2fs_x_ctime = (ts->tv_sec - (int32_t)ts->tv_sec) >> 32;
+		ip->i_e2fs_x_ctime &= EXT2_TIME_EPOCH_MASK;
+		ip->i_e2fs_x_ctime |= ts->tv_nsec << EXT2_TIME_EXTRA_BITS;
+	}
 }
 
 

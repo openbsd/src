@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_extern.h,v 1.40 2025/07/07 00:55:15 jsg Exp $	*/
+/*	$OpenBSD: ext2fs_extern.h,v 1.41 2026/12/02 13:43:19 martijn Exp $	*/
 /*	$NetBSD: ext2fs_extern.h,v 1.1 1997/06/11 09:33:55 bouyer Exp $	*/
 
 /*-
@@ -79,6 +79,12 @@ int	ext2fs_setsize(struct inode *, u_int64_t);
 int	ext2fs_update(struct inode *ip, int waitfor);
 int	ext2fs_truncate(struct inode *, off_t, int, struct ucred *);
 int	ext2fs_inactive(void *);
+void	ext2fs_atime(struct inode *, struct timespec *);
+void	ext2fs_mtime(struct inode *, struct timespec *);
+void	ext2fs_ctime(struct inode *, struct timespec *);
+void	ext2fs_set_atime(struct inode *, struct timespec *);
+void	ext2fs_set_mtime(struct inode *, struct timespec *);
+void	ext2fs_set_ctime(struct inode *, struct timespec *);
 
 /* ext2fs_lookup.c */
 int	ext2fs_readdir(void *);

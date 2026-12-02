@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_vnops.c,v 1.100 2026/12/01 16:06:55 millert Exp $	*/
+/*	$OpenBSD: ext2fs_vnops.c,v 1.101 2026/12/02 13:43:19 martijn Exp $	*/
 /*	$NetBSD: ext2fs_vnops.c,v 1.1 1997/06/11 09:34:09 bouyer Exp $	*/
 
 /*
@@ -179,12 +179,9 @@ ext2fs_getattr(void *v)
 	vap->va_rdev = (dev_t) letoh32(ip->i_e2din->e2di_rdev);
 	vap->va_size = ext2fs_size(ip);
 	/* On-disk seconds are signed, as Linux reads them: 1901-2038. */
-	vap->va_atime.tv_sec = (int32_t)ip->i_e2fs_atime;
-	vap->va_atime.tv_nsec = 0;
-	vap->va_mtime.tv_sec = (int32_t)ip->i_e2fs_mtime;
-	vap->va_mtime.tv_nsec = 0;
-	vap->va_ctime.tv_sec = (int32_t)ip->i_e2fs_ctime;
-	vap->va_ctime.tv_nsec = 0;
+	ext2fs_atime(ip, &vap->va_atime);
+	ext2fs_mtime(ip, &vap->va_mtime);
+	ext2fs_ctime(ip, &vap->va_ctime);
 	vap->va_flags = (ip->i_e2fs_flags & EXT2_APPEND) ? SF_APPEND : 0;
 	vap->va_flags |= (ip->i_e2fs_flags & EXT2_IMMUTABLE) ? SF_IMMUTABLE : 0;
 	vap->va_gen = ip->i_e2fs_gen;
@@ -297,9 +294,9 @@ ext2fs_setattr(void *v)
 		}
 		EXT2FS_ITIMES(ip);
 		if (vap->va_mtime.tv_nsec != VNOVAL)
-			ip->i_e2fs_mtime = vap->va_mtime.tv_sec;
+			ext2fs_set_mtime(ip, &vap->va_mtime);
 		if (vap->va_atime.tv_nsec != VNOVAL)
-			ip->i_e2fs_atime = vap->va_atime.tv_sec;
+			ext2fs_set_atime(ip, &vap->va_atime);
 		error = ext2fs_update(ip, 1);
 		if (error)
 			return (error);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_dinode.h,v 1.17 2014/07/31 17:37:52 pelikan Exp $	*/
+/*	$OpenBSD: ext2fs_dinode.h,v 1.18 2026/12/02 13:43:19 martijn Exp $	*/
 /*	$NetBSD: ext2fs_dinode.h,v 1.6 2000/01/26 16:21:33 bouyer Exp $	*/
 
 /*
@@ -140,6 +140,12 @@ struct ext2fs_dinode {
 #define EXT2_DINODE_SIZE(fs)	((fs)->e2fs.e2fs_rev > E2FS_REV0 ?  \
 				    (fs)->e2fs.e2fs_inode_size : \
 				    EXT2_REV0_DINODE_SIZE)
+#define EXT2_DINODE_HASATTR(fs, attr) (offsetof(struct ext2fs_dinode, attr) + \
+				    sizeof((struct ext2fs_dinode){}.attr) <= \
+				    EXT2_DINODE_SIZE(fs))
+#define EXT2_TIME_EXTRA_BITS	2
+#define EXT2_TIME_EPOCH_MASK	((1 << EXT2_TIME_EXTRA_BITS) - 1)
+#define EXT2_TIME_NSEC_MASK	(~0U << EXT2_TIME_EXTRA_BITS)
 
 /*
  * The e2di_blocks fields may be overlaid with other information for

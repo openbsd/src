@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_bswap.c,v 1.8 2014/07/31 17:37:52 pelikan Exp $	*/
+/*	$OpenBSD: ext2fs_bswap.c,v 1.9 2026/12/02 13:43:19 martijn Exp $	*/
 /*	$NetBSD: ext2fs_bswap.c,v 1.6 2000/07/24 00:23:10 mycroft Exp $	*/
 
 /*
@@ -132,6 +132,9 @@ e2fs_i_bswap(struct m_ext2fs *fs, struct ext2fs_dinode *old,
 	new->e2di_faddr		=	swap32(old->e2di_faddr);
 	new->e2di_nblock_hi	=	swap16(old->e2di_nblock_hi);
 	new->e2di_facl_hi	=	swap16(old->e2di_facl_hi);
+	new->e2di_x_ctime	=	swap32(old->e2di_x_ctime);
+	new->e2di_x_mtime	=	swap32(old->e2di_x_mtime);
+	new->e2di_x_atime	=	swap32(old->e2di_x_atime);
 	memcpy(&new->e2di_blocks[0], &old->e2di_blocks[0],
 		(NDADDR+NIADDR) * sizeof(int));
 
