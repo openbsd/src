@@ -1,4 +1,4 @@
-/* $OpenBSD: simplebus.c,v 1.25 2026/08/19 20:14:06 kettenis Exp $ */
+/* $OpenBSD: simplebus.c,v 1.26 2026/12/02 04:46:28 mglocker Exp $ */
 /*
  * Copyright (c) 2016 Patrick Wildt <patrick@blueri.se>
  *
@@ -58,10 +58,6 @@ simplebus_match(struct device *parent, void *cfdata, void *aux)
 
 	if (fa->fa_node == 0)
 		return (0);
-
-	/* Qualcomm GENI can mostly be treated as simple-bus. */
-	if (OF_is_compatible(fa->fa_node, "qcom,geni-se-qup"))
-		return (1);
 
 	if (!OF_is_compatible(fa->fa_node, "simple-bus"))
 		return (0);

@@ -1,4 +1,4 @@
-# $OpenBSD: GENERIC,v 1.319 2026/11/23 20:02:24 mglocker Exp $
+# $OpenBSD: GENERIC,v 1.320 2026/12/02 04:46:28 mglocker Exp $
 #
 # GENERIC machine description file
 #
@@ -357,6 +357,8 @@ qccpucp*	at fdt?
 qcdrm*		at fdt?
 qcdpc*		at fdt?
 qcdwusb*	at fdt?
+qcgcc*		at fdt? early 1
+qcgeniqup*	at fdt?
 qcgpio*		at acpi?
 qcgpio*		at fdt? early 1
 qciic*		at acpi?
@@ -611,6 +613,7 @@ wsmouse*	at imt? mux 0
 iasuskbd*	at ihidev?		# HID-over-I2C ASUS keyboard
 wskbd*		at iasuskbd? mux 1
 ipmi*		at iic?			# IPMI (SIIF)
+islchg*		at iic?			# ISL9241 Charger IC
 islrtc*		at iic?			# ISL1208 RTC
 maxrtc*		at iic?			# DS1307 RTC
 mcprtc*		at iic?			# MCP794XX RTC
@@ -629,6 +632,7 @@ tcpci*		at iic?			# USB Type-C controller
 tipd*		at iic?			# TPS6598x Type-C controller
 pijuice*	at iic?			# PiJuice HAT
 sambat*		at iic?			# Samsung SAM060B battery monitor
+sampdic*	at iic?			# Samsung S2MM006 PDIC
 samsabi*	at iic?			# Samsung Advance BIOS Interface
 hpec*		at iic?			# HP Embedded Controller
 
