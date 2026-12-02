@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcgpio_fdt.c,v 1.11 2026/11/10 17:43:46 phessler Exp $	*/
+/*	$OpenBSD: qcgpio_fdt.c,v 1.12 2026/12/02 04:35:45 mglocker Exp $	*/
 /*
  * Copyright (c) 2022 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -23,7 +23,17 @@
 
 #include <dev/ofw/openfirm.h>
 #include <dev/ofw/ofw_gpio.h>
+#include <dev/ofw/ofw_pinctrl.h>
 #include <dev/ofw/fdt.h>
+
+#define QCGPIO_FDT_DEBUG
+#ifdef QCGPIO_FDT_DEBUG
+int qcgpio_fdt_debug = 0;
+#define DPRINTF(l, x...)						\
+    do { if ((l) <= qcgpio_fdt_debug) printf(x); } while (0)
+#else
+#define DPRINTF(l, x...)
+#endif
 
 #ifdef SUSPEND
 extern int cpu_suspended;
@@ -32,6 +42,15 @@ extern int cpu_suspended;
 /* Registers. */
 #define TLMM_GPIO_CFG(pin)		(0x0000 + 0x1000 * (pin))
 #define  TLMM_GPIO_CFG_OUT_EN				(1 << 9)
+#define  TLMM_GPIO_CFG_FUNC_SEL_MASK			(0x7 << 2)
+#define  TLMM_GPIO_CFG_FUNC_SEL(n)			((n) << 2)
+#define  TLMM_GPIO_CFG_DRV_STRENGTH_MASK		(0x7 << 6)
+#define  TLMM_GPIO_CFG_DRV_STRENGTH(ma)			((((ma) / 2) - 1) << 6)
+#define  TLMM_GPIO_CFG_PULL_MASK			(0x3 << 0)
+#define  TLMM_GPIO_CFG_PULL_DISABLE			0
+#define  TLMM_GPIO_CFG_PULL_DOWN			1
+#define  TLMM_GPIO_CFG_PULL_KEEPER			2
+#define  TLMM_GPIO_CFG_PULL_UP				3
 #define TLMM_GPIO_IN_OUT(pin)		(0x0004 + 0x1000 * (pin))
 #define  TLMM_GPIO_IN_OUT_GPIO_IN			(1 << 0)
 #define  TLMM_GPIO_IN_OUT_GPIO_OUT			(1 << 1)
@@ -58,6 +77,23 @@ extern int cpu_suspended;
 #define HCLR4(sc, reg, bits)						\
 	HWRITE4((sc), (reg), HREAD4((sc), (reg)) & ~(bits))
 
+#define QCGPIO_FDT_NFUNC	8
+
+struct qcgpio_fdt_pin {
+	const char	*name;
+	int		 pin;
+	const char	*func[QCGPIO_FDT_NFUNC];
+};
+
+/*
+ * XXX: Only the pins needed so far.
+ * A pin that isn't listed is left as the firmware configured it.
+ */
+const struct qcgpio_fdt_pin qcgpio_fdt_x1e80100_pins[] = {
+	{ "gpio80", 80, { "gpio", "qup2_se4" } },
+	{ "gpio81", 81, { "gpio", "qup2_se4" } },
+};
+
 struct qcgpio_intrhand {
 	int (*ih_func)(void *);
 	void *ih_arg;
@@ -80,6 +116,9 @@ struct qcgpio_softc {
 
 	struct gpio_controller	sc_gc;
 	struct interrupt_controller sc_ic;
+
+	const struct qcgpio_fdt_pin	*sc_muxpins;
+	u_int				 sc_nmuxpins;
 };
 
 int	qcgpio_fdt_match(struct device *, void *, void *);
@@ -104,6 +143,11 @@ void	qcgpio_fdt_intr_enable(void *);
 void	qcgpio_fdt_intr_disable(void *);
 void	qcgpio_fdt_intr_barrier(void *);
 int	qcgpio_fdt_intr(void *);
+
+void	qcgpio_fdt_pinctrl_config_pin(struct qcgpio_softc *, const char *,
+	    const char *, int, int);
+void	qcgpio_fdt_pinctrl_config(struct qcgpio_softc *, int);
+int	qcgpio_fdt_pinctrl(uint32_t, void *);
 
 int
 qcgpio_fdt_match(struct device *parent, void *match, void *aux)
@@ -147,6 +191,14 @@ qcgpio_fdt_attach(struct device *parent, struct device *self, void *aux)
 		printf(": can't establish interrupt\n");
 		goto unmap;
 	}
+
+	if (OF_is_compatible(faa->fa_node, "qcom,x1e80100-tlmm")) {
+		sc->sc_muxpins = qcgpio_fdt_x1e80100_pins;
+		sc->sc_nmuxpins = nitems(qcgpio_fdt_x1e80100_pins);
+	}
+
+	if (sc->sc_nmuxpins > 0)
+		pinctrl_register(faa->fa_node, qcgpio_fdt_pinctrl, sc);
 
 	sc->sc_gc.gc_node = faa->fa_node;
 	sc->sc_gc.gc_cookie = sc;
@@ -413,4 +465,106 @@ qcgpio_fdt_intr(void *arg)
 	}
 
 	return handled;
+}
+
+void
+qcgpio_fdt_pinctrl_config_pin(struct qcgpio_softc *sc, const char *name,
+    const char *function, int bias, int drive)
+{
+	uint32_t reg;
+	int i, func;
+
+	for (i = 0; i < sc->sc_nmuxpins; i++) {
+		if (strcmp(name, sc->sc_muxpins[i].name) == 0)
+			break;
+	}
+	if (i == sc->sc_nmuxpins) {
+		DPRINTF(1, "%s: unknown pin %s\n", sc->sc_dev.dv_xname, name);
+		return;
+	}
+
+	reg = HREAD4(sc, TLMM_GPIO_CFG(sc->sc_muxpins[i].pin));
+
+	if (strlen(function) > 0) {
+		for (func = 0; func < QCGPIO_FDT_NFUNC; func++) {
+			if (sc->sc_muxpins[i].func[func] &&
+			    strcmp(function, sc->sc_muxpins[i].func[func]) == 0)
+				break;
+		}
+		if (func == QCGPIO_FDT_NFUNC) {
+			printf("%s: unknown function %s for %s\n",
+			    sc->sc_dev.dv_xname, function, name);
+			return;
+		}
+		reg &= ~TLMM_GPIO_CFG_FUNC_SEL_MASK;
+		reg |= TLMM_GPIO_CFG_FUNC_SEL(func);
+	}
+
+	reg &= ~TLMM_GPIO_CFG_PULL_MASK;
+	reg |= bias;
+
+	if (drive >= 2) {
+		reg &= ~TLMM_GPIO_CFG_DRV_STRENGTH_MASK;
+		reg |= TLMM_GPIO_CFG_DRV_STRENGTH(drive);
+	}
+
+	HWRITE4(sc, TLMM_GPIO_CFG(sc->sc_muxpins[i].pin), reg);
+}
+
+void
+qcgpio_fdt_pinctrl_config(struct qcgpio_softc *sc, int node)
+{
+	char function[32];
+	char *pins, *pin;
+	int bias, drive, len;
+
+	memset(function, 0, sizeof(function));
+	OF_getprop(node, "function", function, sizeof(function));
+	function[sizeof(function) - 1] = 0;
+
+	if (OF_getproplen(node, "bias-pull-up") == 0)
+		bias = TLMM_GPIO_CFG_PULL_UP;
+	else if (OF_getproplen(node, "bias-pull-down") == 0)
+		bias = TLMM_GPIO_CFG_PULL_DOWN;
+	else
+		bias = TLMM_GPIO_CFG_PULL_DISABLE;
+
+	drive = OF_getpropint(node, "drive-strength", 0);
+
+	len = OF_getproplen(node, "pins");
+	if (len <= 0)
+		return;
+
+	pins = malloc(len, M_TEMP, M_WAITOK);
+	OF_getprop(node, "pins", pins, len);
+
+	pin = pins;
+	while (pin < pins + len) {
+		qcgpio_fdt_pinctrl_config_pin(sc, pin, function, bias, drive);
+		pin += strlen(pin) + 1;
+	}
+
+	free(pins, M_TEMP, len);
+}
+
+int
+qcgpio_fdt_pinctrl(uint32_t phandle, void *cookie)
+{
+	struct qcgpio_softc *sc = cookie;
+	int node, child;
+
+	node = OF_getnodebyphandle(phandle);
+	if (node == 0)
+		return -1;
+
+	if (OF_getproplen(node, "pins") > 0) {
+		/* Single node. */
+		qcgpio_fdt_pinctrl_config(sc, node);
+	} else {
+		/* Grouping of multiple nodes. */
+		for (child = OF_child(node); child; child = OF_peer(child))
+			qcgpio_fdt_pinctrl_config(sc, child);
+	}
+
+	return 0;
 }
