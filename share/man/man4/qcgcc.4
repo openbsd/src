@@ -1,0 +1,54 @@
+.\"	$OpenBSD: qcgcc.4,v 1.1 2026/12/02 04:39:17 mglocker Exp $
+.\"
+.\" Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 2 2026 $
+.Dt QCGCC 4
+.Os
+.Sh NAME
+.Nm qcgcc
+.Nd Qualcomm Global Clock Controller
+.Sh SYNOPSIS
+.Cd "qcgcc* at fdt? early 1"
+.Sh DESCRIPTION
+The
+.Nm
+driver provides support for the Global Clock Controller
+.Pq GCC
+found on the Qualcomm Snapdragon X1E80100 SoC.
+The GCC gates the clocks supplied to the on-chip peripherals.
+Other drivers request them by name through the device tree.
+.Pp
+.Nm
+is minimal.
+Only the QUPV3 WRAP2 clocks are handled: the serial engine clock for i2c20
+and the two AHB clocks shared by its wrapper.
+The firmware leaves these off because it does not use that bus itself.
+All other clocks are ignored, and no rates are reported.
+.Sh SEE ALSO
+.Xr intro 4 ,
+.Xr qcgeniqup 4 ,
+.Xr qciic 4
+.Sh HISTORY
+The
+.Nm
+driver first appeared in
+.Ox 8.1 .
+.Sh AUTHORS
+.An -nosplit
+The
+.Nm
+driver was written by
+.An Marcus Glocker Aq Mt mglocker@openbsd.org .
