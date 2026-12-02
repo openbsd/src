@@ -1,4 +1,4 @@
-/*	$OpenBSD: mlkem.c,v 1.7 2026/01/16 18:27:22 tb Exp $ */
+/*	$OpenBSD: mlkem.c,v 1.8 2026/12/02 15:41:32 tb Exp $ */
 /*
  * Copyright (c) 2025, Bob Beck <beck@obtuse.com>
  *
@@ -263,7 +263,8 @@ MLKEM_decap(const MLKEM_private_key *private_key,
 	if ((s = calloc(1, MLKEM_SHARED_SECRET_LENGTH)) == NULL)
 		goto err;
 
-	mlkem_decap(private_key, ciphertext, ciphertext_len, s);
+	if (!mlkem_decap(private_key, ciphertext, ciphertext_len, s))
+		goto err;
 
 	*out_shared_secret = s;
 	*out_shared_secret_len = MLKEM_SHARED_SECRET_LENGTH;
