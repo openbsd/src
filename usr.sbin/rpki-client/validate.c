@@ -1,4 +1,4 @@
-/*	$OpenBSD: validate.c,v 1.99 2026/12/01 14:34:15 tb Exp $ */
+/*	$OpenBSD: validate.c,v 1.100 2026/12/02 09:51:25 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -149,23 +149,6 @@ valid_resources(const char *fn, struct auth *a, const struct cert *cert)
 	}
 
 	return 1;
-}
-
-/*
- * Validate our SPL: check that the asID is contained in the end-entity
- * certificate's resources.
- * Returns 1 if valid, 0 otherwise.
- */
-int
-valid_spl(const char *fn, struct cert *cert, struct spl *spl)
-{
-	if (as_check_covered(spl->asid, spl->asid, cert->ases,
-	    cert->num_ases) > 0)
-		return 1;
-
-	warnx("%s: SPL: uncovered ASID: %u", fn, spl->asid);
-
-	return 0;
 }
 
 /*

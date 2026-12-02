@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.337 2026/12/01 14:34:15 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.338 2026/12/02 09:51:25 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -866,7 +866,6 @@ int		 valid_rsc(const char *, struct cert *, struct rsc *);
 int		 valid_econtent_version(const char *, const ASN1_INTEGER *,
 		    uint64_t);
 int		 valid_uuid(const char *);
-int		 valid_spl(const char *, struct cert *, struct spl *);
 
 /* Working with CMS. */
 void		*signed_object_parse(struct cert **, const char *, enum rtype,

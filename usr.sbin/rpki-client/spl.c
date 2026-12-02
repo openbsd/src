@@ -1,4 +1,4 @@
-/*	$OpenBSD: spl.c,v 1.26 2026/11/23 10:01:53 tb Exp $ */
+/*	$OpenBSD: spl.c,v 1.27 2026/12/02 09:51:25 tb Exp $ */
 /*
  * Copyright (c) 2024 Job Snijders <job@fastly.com>
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
@@ -236,7 +236,12 @@ spl_validate(const char *fn, void *obj, struct cert *cert)
 {
 	struct spl *spl = obj;
 
-	spl->valid = valid_spl(fn, cert, spl);
+	/* Section 5, 3. is eContent ASID contained in cert's AS resources? */
+	if (as_check_covered(spl->asid, spl->asid, cert->ases,
+	    cert->num_ases) > 0)
+		spl->valid = 1;
+	else
+		warnx("%s: SPL: uncovered ASID: %u", fn, spl->asid);
 
 	/* return success for filemode and accounting in the main process */
 	return 1;
