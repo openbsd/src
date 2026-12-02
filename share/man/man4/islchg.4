@@ -1,0 +1,65 @@
+.\"	$OpenBSD: islchg.4,v 1.1 2026/12/02 04:41:50 mglocker Exp $
+.\"
+.\" Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 2 2026 $
+.Dt ISLCHG 4
+.Os
+.Sh NAME
+.Nm islchg
+.Nd Renesas ISL9241 battery charger
+.Sh SYNOPSIS
+.Cd "islchg* at iic?"
+.Sh DESCRIPTION
+The
+.Nm
+driver provides support for the Renesas ISL9241 buck-boost battery charger.
+.Pp
+The charge current is read from the smart battery on the same bus and
+programmed into the charger, along with the minimum system voltage and the
+adapter input current limit.
+A smart battery is required; if none responds on the bus,
+.Nm
+does not attach.
+The charge voltage ceiling is owned by the system firmware, which holds it
+below the voltage the battery asks for and reverts anything written there, so
+.Nm
+only reads that register.
+Charging therefore terminates at the firmware's ceiling rather than at the
+battery's rated charge voltage.
+Charging is also suspended while the battery is too warm.
+.Pp
+Charger settings and the battery temperature are exposed through the
+.Xr sysctl 8
+sensor framework.
+The voltage and current sensors report configured limits, not measured
+values.
+.Sh SEE ALSO
+.Xr iic 4 ,
+.Xr intro 4 ,
+.Xr sambat 4 ,
+.Xr sampdic 4 ,
+.Xr sysctl 8
+.Sh HISTORY
+The
+.Nm
+driver first appeared in
+.Ox 8.1 .
+.Sh AUTHORS
+.An -nosplit
+The
+.Nm
+driver was written by
+.An Marcus Glocker Aq Mt mglocker@openbsd.org .
