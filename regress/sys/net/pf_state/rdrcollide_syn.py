@@ -99,7 +99,7 @@ if newstateins - stateins != COLLIDE:
 	print("ERROR: expecting %d state insert failures, got %d." %
 	    (COLLIDE, newstateins - stateins))
 	exit(1)
-if newstkey - stkey >= COLLIDE:
+if newstkey - stkey >= COLLIDE / 2:
 	print("ERROR: %d state keys leaked by %d failed state inserts." %
 	    (newstkey - stkey, COLLIDE))
 	exit(1)
