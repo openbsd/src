@@ -1,4 +1,4 @@
-/*	$OpenBSD: savefile.c,v 1.19 2026/09/07 09:07:47 claudio Exp $	*/
+/*	$OpenBSD: savefile.c,v 1.20 2026/12/03 12:17:04 claudio Exp $	*/
 
 /*
  * Copyright (c) 1993, 1994, 1995, 1996, 1997
@@ -250,10 +250,6 @@ pcap_fopen_offline(FILE *fp, char *errbuf)
 	p->buffer = p->sf.base + BPF_ALIGNMENT - (linklen % BPF_ALIGNMENT);
 	p->sf.version_major = hdr.version_major;
 	p->sf.version_minor = hdr.version_minor;
-#ifdef PCAP_FDDIPAD
-	/* XXX padding only needed for kernel fcode */
-	pcap_fddipad = 0;
-#endif
 
 	return (p);
  bad:

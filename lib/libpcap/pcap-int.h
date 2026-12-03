@@ -1,4 +1,4 @@
-/*	$OpenBSD: pcap-int.h,v 1.16 2026/12/01 12:30:31 claudio Exp $	*/
+/*	$OpenBSD: pcap-int.h,v 1.17 2026/12/03 12:17:04 claudio Exp $	*/
 
 /*
  * Copyright (c) 1994, 1995, 1996
@@ -160,11 +160,4 @@ u_int	bpf_filter(const struct bpf_insn *, u_int, const u_char *, u_int,
 int	bpf_validate(struct bpf_insn *, u_int);
 __END_HIDDEN_DECLS
 
-/* Ultrix pads to make everything line up on a nice boundary */
-#if defined(ultrix) || defined(__alpha)
-#define       PCAP_FDDIPAD 3
-#endif
-
-/* XXX */
-extern int pcap_fddipad;
 #endif
