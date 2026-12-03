@@ -1,4 +1,4 @@
-/*	$OpenBSD: bitmap.c,v 1.5 2026/12/03 13:37:16 claudio Exp $	*/
+/*	$OpenBSD: bitmap.c,v 1.6 2026/12/03 18:54:12 claudio Exp $	*/
 /*
  * Copyright (c) 2025 Claudio Jeker <claudio@openbsd.org>
  *
@@ -189,27 +189,27 @@ int
 bitmap_id_get(struct bitmap *map, uint32_t *bid)
 {
 	uint64_t *ptr, m;
-	uint32_t elm, max;
+	uint32_t elm = 0, max;
 
 	bitmap_getset(map, &ptr, &max);
 
-	for (elm = 0; elm < max; elm++) {
-		m = ~ptr[elm];
-		if (elm == 0)
-			m &= ~0x1;	/* skip inline marker */
-		if (m == 0)
-			continue;
+	m = ~(ptr[elm] | 0x1);
+	if (m != 0)	/* skip inline marker */
+		goto done;
 
-		*bid = elm * BITMAP_BITS + ffsll(m) - 1;
-		if (bitmap_set(map, *bid) == -1)
-			return -1;
-		return 0;
+	for (elm = 1; elm < max; elm++) {
+		m = ~ptr[elm];
+		if (m != 0)
+			goto done;
 	}
 
-	*bid = max * BITMAP_BITS;
+	/* elm = max, set m = 1 so the code below does the right thing */
+	m = 1;
+
+ done:
+	*bid = elm * BITMAP_BITS + ffsll(m) - 1;
 	if (bitmap_set(map, *bid) == -1)
 		return -1;
-
 	return 0;
 }
 
