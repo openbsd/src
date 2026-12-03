@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_adjout.c,v 1.22 2026/07/15 11:59:27 claudio Exp $ */
+/*	$OpenBSD: rde_adjout.c,v 1.23 2026/12/03 13:58:14 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004, 2025 Claudio Jeker <claudio@openbsd.org>
@@ -744,6 +744,17 @@ adjout_prefix_link(struct pt_entry *pte, struct rde_peer *peer,
 		fatal(__func__);
 }
 
+static inline void
+adjout_prefix_destroy(struct adjout_prefix *p)
+{
+	/* destroy all references to other objects */
+	if (p->attrs != NULL)
+		adjout_attr_unref(p->attrs);
+	p->attrs = NULL;
+
+	bitmap_reset(&p->peermap);
+}
+
 /*
  * Unlink a prefix from the different parent objects.
  */
@@ -753,11 +764,7 @@ adjout_prefix_unlink(struct adjout_prefix *p, struct pt_entry *pte,
 {
 	bitmap_clear(&p->peermap, peer->adjout_bid);
 	if (bitmap_empty(&p->peermap)) {
-		/* destroy all references to other objects */
-		adjout_attr_unref(p->attrs);
-		p->attrs = NULL;
-
-		bitmap_reset(&p->peermap);
+		adjout_prefix_destroy(p);
 	}
 }
 
@@ -772,8 +779,7 @@ adjout_prefix_collect(struct pt_entry *pte)
 		for (; i + j < pte->adjoutlen; j++) {
 			if (pte->adjout[i + j].attrs != NULL)
 				break;
-			/* reset bitmap just to be sure */
-			bitmap_reset(&pte->adjout[i + j].peermap);
+			adjout_prefix_destroy(&pte->adjout[i + j]);
 		}
 		if (i + j == pte->adjoutlen)
 			break;
@@ -803,6 +809,23 @@ adjout_prefix_resize(struct pt_entry *pte)
 	memset(&new[avail], 0, sizeof(*new) * (newlen - avail));
 	pte->adjout = new;
 	pte->adjoutavail = newlen;
+}
+
+void
+adjout_prefix_free(struct pt_entry *pte)
+{
+	if (pte->adjoutlen != 0) {
+		uint32_t i;
+
+		log_warnx("freeing prefix with a busy adjout, this is bad");
+		for (i = 0; i < pte->adjoutlen; i++)
+			adjout_prefix_destroy(&pte->adjout[i]);
+		rdemem.adjout_prefix_cnt -= pte->adjoutlen;
+		pte->adjoutlen = 0;
+	}
+		
+	rdemem.adjout_prefix_size -= pte->adjoutavail * sizeof(pte->adjout[0]);
+	free(pte->adjout);
 }
 
 /*

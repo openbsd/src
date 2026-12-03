@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_prefix.c,v 1.64 2026/08/30 23:43:22 jsg Exp $ */
+/*	$OpenBSD: rde_prefix.c,v 1.65 2026/12/03 13:58:14 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Claudio Jeker <claudio@openbsd.org>
@@ -662,6 +662,8 @@ pt_alloc(struct pt_entry *op, size_t len)
 static void
 pt_free(struct pt_entry *pte)
 {
+	adjout_prefix_free(pte);
+
 	rdemem.pt_cnt[pte->aid]--;
 	rdemem.pt_size[pte->aid] -= pte->len;
 	free(pte);

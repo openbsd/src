@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.h,v 1.359 2026/07/20 13:25:49 claudio Exp $ */
+/*	$OpenBSD: rde.h,v 1.360 2026/12/03 13:58:14 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Claudio Jeker <claudio@openbsd.org> and
@@ -799,6 +799,7 @@ int		 adjout_prefix_dump_subtree(struct rde_peer *,
 		    uint32_t, void *),
 		    void (*)(void *, uint8_t), int (*)(void *));
 void		 adjout_prefix_collect(struct pt_entry *);
+void		 adjout_prefix_free(struct pt_entry *);
 void		 adjout_peer_init(struct rde_peer *);
 void		 adjout_peer_flush_pending(struct rde_peer *);
 void		 adjout_peer_free(struct rde_peer *);
