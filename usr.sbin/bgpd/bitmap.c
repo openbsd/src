@@ -1,4 +1,4 @@
-/*	$OpenBSD: bitmap.c,v 1.6 2026/12/03 18:54:12 claudio Exp $	*/
+/*	$OpenBSD: bitmap.c,v 1.7 2026/12/03 19:54:30 claudio Exp $	*/
 /*
  * Copyright (c) 2025 Claudio Jeker <claudio@openbsd.org>
  *
@@ -24,10 +24,11 @@
 #include "bgpd.h"
 
 #define BITMAP_BITS		64
+#define BITMAP_MARKER		0x1ULL
+#define BITMAP_SETPTR(x)	((uint64_t)(uintptr_t)(x) | BITMAP_MARKER)
+#define BITMAP_GETPTR(x)	(uint64_t *)((uintptr_t)(x) & ~BITMAP_MARKER)
 #define BITMAP_ALLOCSIZE	4
 #define BITMAP_ROUNDUP(x, y)	((((x) + (y))/(y)) * (y))
-#define BITMAP_SETPTR(x)	((uint64_t)(uintptr_t)(x) | 0x1)
-#define BITMAP_GETPTR(x)	(uint64_t *)((uintptr_t)(x) & ~0x1)
 
 size_t bitmap_size;
 uint64_t bitmap_cnt;
@@ -35,7 +36,7 @@ uint64_t bitmap_cnt;
 static inline void
 bitmap_getset(struct bitmap *map, uint64_t **ptr, uint32_t *max)
 {
-	if ((map->data[0] & 0x1) == 0) {
+	if ((map->data[0] & BITMAP_MARKER) == 0) {
 		*ptr = map->data;
 		*max = nitems(map->data);
 	} else {
@@ -50,7 +51,7 @@ bitmap_free(struct bitmap *map)
 	uint64_t *ptr;
 	uint32_t  max;
 
-	if (map->data[0] & 0x1) {
+	if (map->data[0] & BITMAP_MARKER) {
 		bitmap_getset(map, &ptr, &max);
 		bitmap_size -= max * sizeof(uint64_t);
 		bitmap_cnt--;
@@ -172,7 +173,7 @@ bitmap_empty(struct bitmap *map)
 
 	bitmap_getset(map, &ptr, &max);
 
-	if ((ptr[0] & ~0x1) != 0)	/* skip inline marker */
+	if ((ptr[0] & ~BITMAP_MARKER) != 0)	/* ignore the marker */
 		return 0;
 
 	for (elm = 1; elm < max; elm++) {
@@ -193,8 +194,8 @@ bitmap_id_get(struct bitmap *map, uint32_t *bid)
 
 	bitmap_getset(map, &ptr, &max);
 
-	m = ~(ptr[elm] | 0x1);
-	if (m != 0)	/* skip inline marker */
+	m = ~(ptr[elm] | BITMAP_MARKER);	/* ignore the marker */
+	if (m != 0)
 		goto done;
 
 	for (elm = 1; elm < max; elm++) {
