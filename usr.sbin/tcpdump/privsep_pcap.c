@@ -1,4 +1,4 @@
-/*	$OpenBSD: privsep_pcap.c,v 1.26 2025/11/13 20:46:39 deraadt Exp $ */
+/*	$OpenBSD: privsep_pcap.c,v 1.27 2026/12/03 12:32:27 claudio Exp $ */
 
 /*
  * Copyright (c) 2004 Can Erkin Acar
@@ -434,11 +434,7 @@ priv_pcap_offline(const char *fname, char *errbuf)
 	p->buffer = p->sf.base + BPF_ALIGNMENT - (linklen % BPF_ALIGNMENT);
 	p->sf.version_major = hdr.version_major;
 	p->sf.version_minor = hdr.version_minor;
-#ifdef PCAP_FDDIPAD
-	/* XXX what to do with this? */
-	/* XXX padding only needed for kernel fcode */
-	pcap_fddipad = 0;
-#endif
+
 	return (p);
 
  bad:
