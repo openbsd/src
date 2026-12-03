@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_file.c,v 1.87 2026/11/26 08:32:40 armani Exp $	*/
+/*	$OpenBSD: server_file.c,v 1.88 2026/12/03 19:25:39 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2017 Reyk Floeter <reyk@openbsd.org>
@@ -67,8 +67,9 @@ int
 server_file_access(struct httpd *env, struct client *clt,
     char *path, size_t len)
 {
-	struct http_descriptor	*desc = clt->clt_descreq;
-	struct server_config	*srv_conf = clt->clt_srv_conf;
+	struct server_request	*req = clt->clt_req;
+	struct http_descriptor	*desc = req->req_desc;
+	struct server_config	*srv_conf = req->req_srv_conf;
 	struct stat		 st;
 	struct kv		*r;
 	struct media_type	*media;
@@ -144,9 +145,10 @@ static int
 server_file_gzip_access(struct client *clt,
     const char *path, struct stat *st, int *fd)
 {
-	struct server_config	*srv_conf = clt->clt_srv_conf;
-	struct http_descriptor	*desc = clt->clt_descreq;
-	struct http_descriptor	*resp = clt->clt_descresp;
+	struct server_request	*req = clt->clt_req;
+	struct server_config	*srv_conf = req->req_srv_conf;
+	struct http_descriptor	*desc = req->req_desc;
+	struct http_descriptor	*resp = req->req_resp;
 	struct stat		 gzst;
 	int			 gzfd;
 	char			 gzpath[PATH_MAX];
@@ -197,8 +199,9 @@ int
 server_file_dir_access(struct httpd *env, struct client *clt,
     char *path, size_t len)
 {
-	struct http_descriptor	*desc = clt->clt_descreq;
-	struct server_config	*srv_conf = clt->clt_srv_conf;
+	struct server_request	*req = clt->clt_req;
+	struct http_descriptor	*desc = req->req_desc;
+	struct server_config	*srv_conf = req->req_srv_conf;
 	char			*newpath, *encodedpath;
 	int			 ret;
 
@@ -250,8 +253,9 @@ server_file_dir_access(struct httpd *env, struct client *clt,
 int
 server_file(struct httpd *env, struct client *clt)
 {
-	struct http_descriptor	*desc = clt->clt_descreq;
-	struct server_config	*srv_conf = clt->clt_srv_conf;
+	struct server_request	*req = clt->clt_req;
+	struct http_descriptor	*desc = req->req_desc;
+	struct server_config	*srv_conf = req->req_srv_conf;
 	char			 path[PATH_MAX];
 	const char		*stripped, *errstr = NULL;
 	int			 ret = 500;
@@ -296,7 +300,8 @@ server_file(struct httpd *env, struct client *clt)
 int
 server_file_method(struct client *clt)
 {
-	struct http_descriptor	*desc = clt->clt_descreq;
+	struct server_request	*req = clt->clt_req;
+	struct http_descriptor	*desc = req->req_desc;
 
 	switch (desc->http_method) {
 	case HTTP_METHOD_GET:
@@ -314,7 +319,8 @@ int
 server_file_request(struct httpd *env, struct client *clt,
     struct media_type *media, int fd, const struct stat *st)
 {
-	struct server_config	*srv_conf = clt->clt_srv_conf;
+	struct server_request	*req = clt->clt_req;
+	struct server_config	*srv_conf = req->req_srv_conf;
 	const char		*errstr = NULL;
 	int			 ret, code = 500;
 	size_t			 bufsiz;
@@ -324,7 +330,7 @@ server_file_request(struct httpd *env, struct client *clt,
 		goto abort;
 	}
 
-	if ((ret = server_file_modified_since(clt->clt_descreq,
+	if ((ret = server_file_modified_since(req->req_desc,
 	    &st->st_mtim)) != -1) {
 		/* send the header without a body */
 		if ((ret = server_response_http(clt, ret, media, -1,
@@ -347,26 +353,26 @@ server_file_request(struct httpd *env, struct client *clt,
 		break;
 	}
 
-	clt->clt_fd = fd;
-	if (clt->clt_srvbev != NULL)
-		bufferevent_free(clt->clt_srvbev);
+	req->req_fd = fd;
+	if (req->req_srvbev != NULL)
+		bufferevent_free(req->req_srvbev);
 
-	clt->clt_srvbev_throttled = 0;
-	clt->clt_srvbev = bufferevent_new(clt->clt_fd, server_file_read,
+	req->req_srvbev_throttled = 0;
+	req->req_srvbev = bufferevent_new(req->req_fd, server_file_read,
 	    server_write, server_file_error, clt);
-	if (clt->clt_srvbev == NULL) {
+	if (req->req_srvbev == NULL) {
 		errstr = "failed to allocate file buffer event";
 		goto fail;
 	}
 
 	/* Adjust read watermark to the optimal file io size */
 	bufsiz = MAXIMUM(st->st_blksize, 64 * 1024);
-	bufferevent_setwatermark(clt->clt_srvbev, EV_READ, 0,
+	bufferevent_setwatermark(req->req_srvbev, EV_READ, 0,
 	    bufsiz);
 
-	bufferevent_settimeout(clt->clt_srvbev,
+	bufferevent_settimeout(req->req_srvbev,
 	    srv_conf->timeout.tv_sec, srv_conf->timeout.tv_sec);
-	bufferevent_enable(clt->clt_srvbev, EV_READ);
+	bufferevent_enable(req->req_srvbev, EV_READ);
 	bufferevent_disable(clt->clt_bev, EV_READ);
 
  done:
@@ -389,10 +395,11 @@ int
 server_partial_file_request(struct httpd *env, struct client *clt,
     struct media_type *media, int fd, const struct stat *st, char *range_str)
 {
-	struct server_config	*srv_conf = clt->clt_srv_conf;
-	struct http_descriptor	*resp = clt->clt_descresp;
+	struct server_request	*req = clt->clt_req;
+	struct server_config	*srv_conf = req->req_srv_conf;
+	struct http_descriptor	*resp = req->req_resp;
 	struct media_type	 multipart_media;
-	struct range_data	*r = &clt->clt_ranges;
+	struct range_data	*r = &req->req_ranges;
 	struct range		*range;
 	off_t			 content_length = 0, range_length;
 	size_t			 bufsiz;
@@ -423,7 +430,7 @@ server_partial_file_request(struct httpd *env, struct client *clt,
 		content_length += range->end - range->start + 1;
 	} else {
 		/* Add boundary, all parts will be handled by the callback */
-		arc4random_buf(&clt->clt_boundary, sizeof(clt->clt_boundary));
+		arc4random_buf(&req->req_boundary, sizeof(req->req_boundary));
 
 		/* Calculate Content-Length of the complete multipart body */
 		for (i = 0; i < nranges; i++) {
@@ -434,7 +441,7 @@ server_partial_file_request(struct httpd *env, struct client *clt,
 			    "\r\n--%llu\r\n"
 			    "Content-Type: %s/%s\r\n"
 			    "Content-Range: bytes %lld-%lld/%lld\r\n\r\n",
-			    clt->clt_boundary,
+			    req->req_boundary,
 			    media->media_type, media->media_subtype,
 			    range->start, range->end, st->st_size)) < 0)
 				goto abort;
@@ -449,7 +456,7 @@ server_partial_file_request(struct httpd *env, struct client *clt,
 			content_length += ret + range_length;
 		}
 		if ((ret = snprintf(NULL, 0, "\r\n--%llu--\r\n",
-		    clt->clt_boundary)) < 0)
+		    req->req_boundary)) < 0)
 			goto abort;
 		if (content_length > LLONG_MAX - ret) {
 			errno = EOVERFLOW;
@@ -462,7 +469,7 @@ server_partial_file_request(struct httpd *env, struct client *clt,
 		    sizeof(multipart_media.media_type));
 		(void)snprintf(multipart_media.media_subtype,
 		    sizeof(multipart_media.media_subtype),
-		    "byteranges; boundary=%llu", clt->clt_boundary);
+		    "byteranges; boundary=%llu", req->req_boundary);
 		media = &multipart_media;
 	}
 
@@ -482,26 +489,26 @@ server_partial_file_request(struct httpd *env, struct client *clt,
 		break;
 	}
 
-	clt->clt_fd = fd;
-	if (clt->clt_srvbev != NULL)
-		bufferevent_free(clt->clt_srvbev);
+	req->req_fd = fd;
+	if (req->req_srvbev != NULL)
+		bufferevent_free(req->req_srvbev);
 
-	clt->clt_srvbev_throttled = 0;
-	clt->clt_srvbev = bufferevent_new(clt->clt_fd, server_read_httprange,
+	req->req_srvbev_throttled = 0;
+	req->req_srvbev = bufferevent_new(req->req_fd, server_read_httprange,
 	    server_write, server_file_error, clt);
-	if (clt->clt_srvbev == NULL) {
+	if (req->req_srvbev == NULL) {
 		errstr = "failed to allocate file buffer event";
 		goto fail;
 	}
 
 	/* Adjust read watermark to the optimal file io size */
 	bufsiz = MAXIMUM(st->st_blksize, 64 * 1024);
-	bufferevent_setwatermark(clt->clt_srvbev, EV_READ, 0,
+	bufferevent_setwatermark(req->req_srvbev, EV_READ, 0,
 	    bufsiz);
 
-	bufferevent_settimeout(clt->clt_srvbev,
+	bufferevent_settimeout(req->req_srvbev,
 	    srv_conf->timeout.tv_sec, srv_conf->timeout.tv_sec);
-	bufferevent_enable(clt->clt_srvbev, EV_READ);
+	bufferevent_enable(req->req_srvbev, EV_READ);
 	bufferevent_disable(clt->clt_bev, EV_READ);
 
  done:
@@ -535,10 +542,11 @@ int
 server_file_index(struct httpd *env, struct client *clt, int fd,
     struct stat *st)
 {
+	struct server_request	 *req = clt->clt_req;
 	char			  path[PATH_MAX];
 	char			  tmstr[21];
-	struct http_descriptor	 *desc = clt->clt_descreq;
-	struct server_config	 *srv_conf = clt->clt_srv_conf;
+	struct http_descriptor	 *desc = req->req_desc;
+	struct server_config	 *srv_conf = req->req_srv_conf;
 	struct dirent		**namelist, *dp;
 	int			  namesize, i, ret, skip;
 	int			  code = 500;
@@ -710,6 +718,7 @@ static void
 server_file_read(struct bufferevent *bev, void *arg)
 {
 	struct client		*clt = arg;
+	struct server_request	*req = clt->clt_req;
 	struct evbuffer		*src = EVBUFFER_INPUT(bev);
 
 	getmonotime(&clt->clt_tv_last);
@@ -726,8 +735,8 @@ server_file_read(struct bufferevent *bev, void *arg)
 	}
 
 	if (!server_resp_writable(clt)) {
-		bufferevent_disable(clt->clt_srvbev, EV_READ);
-		clt->clt_srvbev_throttled = 1;
+		bufferevent_disable(req->req_srvbev, EV_READ);
+		req->req_srvbev_throttled = 1;
 	}
 }
 
@@ -735,6 +744,7 @@ void
 server_file_error(struct bufferevent *bev, short error, void *arg)
 {
 	struct client		*clt = arg;
+	struct server_request	*req = clt->clt_req;
 	struct evbuffer		*src, *dst;
 
 	if (error & EVBUFFER_TIMEOUT) {
@@ -763,9 +773,9 @@ server_file_error(struct bufferevent *bev, short error, void *arg)
 
 		if (clt->clt_persist) {
 			/* Close input file and wait for next HTTP request */
-			if (clt->clt_fd != -1)
-				close(clt->clt_fd);
-			clt->clt_fd = -1;
+			if (req->req_fd != -1)
+				close(req->req_fd);
+			req->req_fd = -1;
 			clt->clt_toread = TOREAD_HTTP_HEADER;
 			server_reset_http(clt);
 			bufferevent_enable(clt->clt_bev, EV_READ|EV_WRITE);
@@ -825,9 +835,10 @@ server_file_modified_since(struct http_descriptor *desc,
 int
 parse_ranges(struct client *clt, char *str, off_t file_sz)
 {
+	struct server_request	*req = clt->clt_req;
 	int			 i = 0;
 	char			*p, *q;
-	struct range_data	*r = &clt->clt_ranges;
+	struct range_data	*r = &req->req_ranges;
 
 	memset(r, 0, sizeof(*r));
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.199 2026/12/01 17:50:10 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.200 2026/12/03 19:25:39 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -279,29 +279,45 @@ struct range_data {
 	off_t			 range_total;
 };
 
+/* One HTTP request and its response */
+struct server_request {
+	struct client		*req_clt;
+	struct server_config	*req_srv_conf;
+	struct str_match	 req_srv_match;
+	struct http_descriptor	*req_desc;
+	struct http_descriptor	*req_resp;
+	char			*req_remote_user;
+
+	/* file or FastCGI backend */
+	int			 req_fd;
+	struct bufferevent	*req_srvbev;
+	int			 req_srvbev_throttled;
+	struct evbuffer		*req_srvevb;
+	struct range_data	 req_ranges;
+	uint64_t		 req_boundary;
+	struct fcgi_data	 req_fcgi;
+	int			 req_chunk;
+	int			 req_fcgi_count;
+	const char		*req_fcgi_error;
+
+	/* response writer */
+	int			 req_resp_flags;
+};
+
 struct client {
 	uint32_t		 clt_id;
 	pid_t			 clt_pid;
 	struct server		*clt_srv;
-	struct server_config	*clt_srv_conf;
 	uint32_t		 clt_srv_id;
 	struct sockaddr_storage	 clt_srv_ss;
-	struct str_match	 clt_srv_match;
 
 	int			 clt_s;
 	in_port_t		 clt_port;
 	struct sockaddr_storage	 clt_ss;
 	struct bufferevent	*clt_bev;
 	struct event		 clt_ev;
-	struct http_descriptor	*clt_descreq;
-	struct http_descriptor	*clt_descresp;
 	int			 clt_sndbufsiz;
-	uint64_t		 clt_boundary;
-
-	int			 clt_fd;
 	struct tls		*clt_tls_ctx;
-	struct bufferevent	*clt_srvbev;
-	int			 clt_srvbev_throttled;
 
 	off_t			 clt_toread;
 	size_t			 clt_headerlen;
@@ -312,19 +328,12 @@ struct client {
 	int			 clt_done;
 	int			 clt_close_after_write;
 	char			*clt_close_msg;
-	int			 clt_chunk;
 	int			 clt_inflight;
-	int			 clt_fcgi_count;
-	struct range_data	 clt_ranges;
-	struct fcgi_data	 clt_fcgi;
-	const char		*clt_fcgi_error;
-	char			*clt_remote_user;
-	struct evbuffer		*clt_srvevb;
 
 	struct evbuffer		*clt_log;
 	struct timeval		 clt_tv_start;
 	struct timeval		 clt_tv_last;
-	int			 clt_resp_flags;
+	struct server_request	*clt_req;
 
 	SPLAY_ENTRY(client)	 clt_nodes;
 };
