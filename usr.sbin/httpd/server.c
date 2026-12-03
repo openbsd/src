@@ -1,4 +1,4 @@
-/*	$OpenBSD: server.c,v 1.150 2026/12/03 19:25:39 armani Exp $	*/
+/*	$OpenBSD: server.c,v 1.151 2026/12/03 19:34:04 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -1060,7 +1060,7 @@ server_error(struct bufferevent *bev, short error, void *arg)
 
 	if (error & EVBUFFER_TIMEOUT) {
 		if (!clt->clt_headersdone && clt->clt_line > 0)
-			server_abort_http(clt, 408, "timeout");
+			server_abort_http(clt->clt_req, 408, "timeout");
 		else
 			server_close(clt, "timeout");
 		return;

@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.200 2026/12/03 19:25:39 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.201 2026/12/03 19:34:04 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -707,9 +707,9 @@ SPLAY_PROTOTYPE(client_tree, client, clt_nodes, server_client_cmp);
 void			 server_http(void);
 int			 server_httpdesc_init(struct client *);
 void			 server_read_http(struct bufferevent *, void *);
-void			 server_abort_http(struct client *, unsigned int,
-    const char *);
-int			 server_http_access(struct client *,
+void			 server_abort_http(struct server_request *,
+    unsigned int, const char *);
+int			 server_http_access(struct server_request *,
     struct server_config *);
 void			 server_http_wipe_auth(struct http_descriptor *);
 int			 server_custom_headers(struct server_config *,
@@ -722,38 +722,43 @@ const char		*server_httperror_byid(unsigned int);
 void			 server_read_httpcontent(struct bufferevent *, void *);
 void			 server_read_httpchunks(struct bufferevent *, void *);
 void			 server_read_httprange(struct bufferevent *, void *);
-int			 server_writeheader_http(struct client *clt,
+int			 server_writeheader_http(struct server_request *req,
     struct kv *, void *);
-int			 server_headers(struct client *, void *,
-    int (*)(struct client *, struct kv *, void *), void *);
-int			 server_response_http(struct client *, unsigned int,
-    struct media_type *, off_t, time_t);
+int			 server_headers(struct server_request *, void *,
+    int (*)(struct server_request *, struct kv *, void *), void *);
+int			 server_response_http(struct server_request *,
+    unsigned int, struct media_type *, off_t, time_t);
 void			 server_reset_http(struct client *);
 void			 server_close_http(struct client *);
-int			 server_response(struct httpd *, struct client *);
+int			 server_response(struct httpd *,
+    struct server_request *);
 const char		*server_root_strip(const char *, int);
-struct server_config	*server_getlocation(struct client *, const char *);
+struct server_config	*server_getlocation(struct server_request *,
+    const char *);
 int			 server_locationaccesstest(struct server_config *,
     const char *);
 const char		*server_http_host(struct sockaddr_storage *, char *,
     size_t);
 char			*server_http_parsehost(char *, char *, size_t, int *);
 ssize_t			 server_http_time(time_t, char *, size_t);
-int			 server_log_http(struct client *, unsigned int, size_t);
-int			 server_resp_start(struct client *, unsigned int,
-    struct kvtree *, off_t, int);
-int			 server_resp_body(struct client *, const void *, size_t);
-int			 server_resp_body_buffer(struct client *, struct evbuffer *);
-int			 server_resp_end(struct client *);
-int			 server_resp_writable(struct client *);
+int			 server_log_http(struct server_request *, unsigned int,
+    size_t);
+int			 server_resp_start(struct server_request *,
+    unsigned int, struct kvtree *, off_t, int);
+int			 server_resp_body(struct server_request *, const void *,
+    size_t);
+int			 server_resp_body_buffer(struct server_request *,
+    struct evbuffer *);
+int			 server_resp_end(struct server_request *);
+int			 server_resp_writable(struct server_request *);
 
 /* server_file.c */
-int	 server_file(struct httpd *, struct client *);
+int	 server_file(struct httpd *, struct server_request *);
 void	 server_file_error(struct bufferevent *, short, void *);
 
 /* server_fcgi.c */
-int	 server_fcgi(struct httpd *, struct client *);
-int	 fcgi_add_stdin(struct client *, const char *, size_t);
+int	 server_fcgi(struct httpd *, struct server_request *);
+int	 fcgi_add_stdin(struct server_request *, const char *, size_t);
 
 /* httpd.c */
 void			 event_again(struct event *, int, short,
