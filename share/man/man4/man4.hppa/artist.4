@@ -1,0 +1,52 @@
+.\"	$OpenBSD: artist.4,v 1.1 2026/12/03 16:43:33 miod Exp $
+.\"
+.\" Copyright (c) 2026, Miodrag Vallat.
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 3 2026 $
+.Dt SUMMITFB 4 hppa
+.Os
+.Sh NAME
+.Nm artist
+.Nd Artist and Visualize-EG (Graffiti) families frame buffer
+.Sh SYNOPSIS
+.Cd "artist*    at sti?"
+.Cd "wsdisplay* at artist?"
+.Sh DESCRIPTION
+.Nm
+is an alternative driver to the usual
+.Xr sti 4
+driver, providing a better-featured text console, as well as unaccelerated
+8-bit X11 support, for the
+.Dq Artist
+frame buffers found onboard series 712,
+as well as the
+.Dq Graffiti
+frame buffers found onboard B-class and some C-class models,
+as well as
+.Xr gsc 4
+and
+.Xr pci 4
+expansion cards.
+.Pp
+The
+.Nm
+driver does not provide direct device driver entry points, but instead provides
+a
+.Xr wsdisplay 4
+interface.
+.Sh SEE ALSO
+.Xr intro 4 ,
+.Xr sti 4 ,
+.Xr wsdisplay 4
