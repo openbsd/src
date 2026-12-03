@@ -37,13 +37,13 @@ class_##_name##_destructor(_type *p)				\
 	    class_##_type##_constructor
 
 #define _guard(_type) \
-	class_##_type##_t _guard_p __cleanup(class_##_type##_destructor) = \
+	class_##_type##_t _guard_##_type##_p __cleanup(class_##_type##_destructor) = \
 	    class_##_type##_constructor
 #define guard(_type) _guard(_type)
 
 #define _scoped_guard(_type, _varname, _args...)			\
         int _varname = 1;						\
-        for (class_##_type##_t _guard_p __cleanup(class_##_type##_destructor) = \
+        for (class_##_type##_t _guard_##_type##_p __cleanup(class_##_type##_destructor) = \
 	    class_##_type##_constructor(_args); _varname;_varname--)
 
 #ifndef __COUNTER__
