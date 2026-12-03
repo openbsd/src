@@ -1,4 +1,4 @@
-/*	$OpenBSD: encoding.c,v 1.18 2026/11/26 10:08:00 tb Exp $ */
+/*	$OpenBSD: encoding.c,v 1.19 2026/12/03 09:02:17 tb Exp $ */
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
  *
@@ -66,7 +66,7 @@ load_file(const char *name, size_t *len)
 	*len = size;
 	return buf;
 
-err:
+ err:
 	saved_errno = errno;
 	close(fd);
 	free(buf);
