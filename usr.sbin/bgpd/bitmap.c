@@ -1,4 +1,4 @@
-/*	$OpenBSD: bitmap.c,v 1.4 2026/05/11 12:14:38 claudio Exp $	*/
+/*	$OpenBSD: bitmap.c,v 1.5 2026/12/03 13:37:16 claudio Exp $	*/
 /*
  * Copyright (c) 2025 Claudio Jeker <claudio@openbsd.org>
  *
@@ -167,16 +167,16 @@ bitmap_clear(struct bitmap *map, uint32_t bid)
 int
 bitmap_empty(struct bitmap *map)
 {
-	uint64_t *ptr, m;
+	uint64_t *ptr;
 	uint32_t elm, max;
 
 	bitmap_getset(map, &ptr, &max);
 
-	for (elm = 0; elm < max; elm++) {
-		m = ptr[elm];
-		if (elm == 0)
-			m &= ~0x1;	/* skip inline marker */
-		if (m != 0)
+	if ((ptr[0] & ~0x1) != 0)	/* skip inline marker */
+		return 0;
+
+	for (elm = 1; elm < max; elm++) {
+		if (ptr[elm] != 0)
 			return 0;
 	}
 	return 1;
