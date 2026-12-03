@@ -1668,6 +1668,7 @@
 ./usr/share/man/man4/hppa/power.4
 ./usr/share/man/man4/hppa/runway.4
 ./usr/share/man/man4/hppa/ssio.4
+./usr/share/man/man4/hppa/summitfb.4
 ./usr/share/man/man4/hppa/uturn.4
 ./usr/share/man/man4/hppa/wax.4
 ./usr/share/man/man4/hsq.4
@@ -1760,6 +1761,7 @@
 ./usr/share/man/man4/isa.4
 ./usr/share/man/man4/isagpio.4
 ./usr/share/man/man4/isapnp.4
+./usr/share/man/man4/islchg.4
 ./usr/share/man/man4/islrtc.4
 ./usr/share/man/man4/ispi.4
 ./usr/share/man/man4/it.4
@@ -2014,6 +2016,8 @@
 ./usr/share/man/man4/qcdpc.4
 ./usr/share/man/man4/qcdrm.4
 ./usr/share/man/man4/qcdwusb.4
+./usr/share/man/man4/qcgcc.4
+./usr/share/man/man4/qcgeniqup.4
 ./usr/share/man/man4/qcgpio.4
 ./usr/share/man/man4/qciic.4
 ./usr/share/man/man4/qcpdc.4
@@ -2101,6 +2105,7 @@
 ./usr/share/man/man4/rum.4
 ./usr/share/man/man4/run.4
 ./usr/share/man/man4/sambat.4
+./usr/share/man/man4/sampdic.4
 ./usr/share/man/man4/samsabi.4
 ./usr/share/man/man4/sbus.4
 ./usr/share/man/man4/schsio.4
