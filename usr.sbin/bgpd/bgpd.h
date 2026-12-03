@@ -1,4 +1,4 @@
-/*	$OpenBSD: bgpd.h,v 1.551 2026/11/23 12:31:49 claudio Exp $ */
+/*	$OpenBSD: bgpd.h,v 1.552 2026/12/03 07:29:04 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -1745,11 +1745,11 @@ int	trie_add(struct trie_head *, struct bgpd_addr *, uint8_t, uint8_t,
 	    uint8_t);
 int	trie_roa_add(struct trie_head *, struct roa *);
 void	trie_free(struct trie_head *);
-int	trie_match(struct trie_head *, struct bgpd_addr *, uint8_t, int);
-int	trie_roa_check(struct trie_head *, struct bgpd_addr *, uint8_t,
+int	trie_match(const struct trie_head *, struct bgpd_addr *, uint8_t, int);
+int	trie_roa_check(const struct trie_head *, struct bgpd_addr *, uint8_t,
 	    uint32_t);
-void	trie_dump(struct trie_head *);
-int	trie_equal(struct trie_head *, struct trie_head *);
+void	trie_dump(const struct trie_head *);
+int	trie_equal(const struct trie_head *, const struct trie_head *);
 
 /* util.c */
 const char	*log_addr(const struct bgpd_addr *);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_trie.c,v 1.18 2025/03/10 14:11:38 claudio Exp $ */
+/*	$OpenBSD: rde_trie.c,v 1.19 2026/12/03 07:29:04 claudio Exp $ */
 
 /*
  * Copyright (c) 2018 Claudio Jeker <claudio@openbsd.org>
@@ -473,7 +473,7 @@ trie_free(struct trie_head *th)
 }
 
 static int
-trie_match_v4(struct trie_head *th, struct in_addr *prefix, uint8_t plen,
+trie_match_v4(const struct trie_head *th, struct in_addr *prefix, uint8_t plen,
     int orlonger)
 {
 	struct tentry_v4 *n;
@@ -514,7 +514,7 @@ trie_match_v4(struct trie_head *th, struct in_addr *prefix, uint8_t plen,
 }
 
 static int
-trie_match_v6(struct trie_head *th, struct in6_addr *prefix, uint8_t plen,
+trie_match_v6(const struct trie_head *th, struct in6_addr *prefix, uint8_t plen,
     int orlonger)
 {
 	struct tentry_v6 *n;
@@ -555,7 +555,7 @@ trie_match_v6(struct trie_head *th, struct in6_addr *prefix, uint8_t plen,
 
 /* find first matching element in the trie for prefix "prefix/plen" */
 int
-trie_match(struct trie_head *th, struct bgpd_addr *prefix, uint8_t plen,
+trie_match(const struct trie_head *th, struct bgpd_addr *prefix, uint8_t plen,
     int orlonger)
 {
 	switch (prefix->aid) {
@@ -570,8 +570,8 @@ trie_match(struct trie_head *th, struct bgpd_addr *prefix, uint8_t plen,
 }
 
 static int
-trie_roa_check_v4(struct trie_head *th, struct in_addr *prefix, uint8_t plen,
-    uint32_t as)
+trie_roa_check_v4(const struct trie_head *th, struct in_addr *prefix,
+    uint8_t plen, uint32_t as)
 {
 	struct tentry_v4 *n;
 	struct roa_set *rs;
@@ -618,8 +618,8 @@ trie_roa_check_v4(struct trie_head *th, struct in_addr *prefix, uint8_t plen,
 }
 
 static int
-trie_roa_check_v6(struct trie_head *th, struct in6_addr *prefix, uint8_t plen,
-    uint32_t as)
+trie_roa_check_v6(const struct trie_head *th, struct in6_addr *prefix,
+    uint8_t plen, uint32_t as)
 {
 	struct tentry_v6 *n;
 	struct roa_set *rs;
@@ -672,8 +672,8 @@ trie_roa_check_v6(struct trie_head *th, struct in6_addr *prefix, uint8_t plen,
  * the prefix is covered by the ROA.
  */
 int
-trie_roa_check(struct trie_head *th, struct bgpd_addr *prefix, uint8_t plen,
-    uint32_t as)
+trie_roa_check(const struct trie_head *th, struct bgpd_addr *prefix,
+    uint8_t plen, uint32_t as)
 {
 	/* valid, invalid, unknown */
 	switch (prefix->aid) {
@@ -688,7 +688,7 @@ trie_roa_check(struct trie_head *th, struct bgpd_addr *prefix, uint8_t plen,
 }
 
 static int
-trie_equal_v4(struct tentry_v4 *a, struct tentry_v4 *b)
+trie_equal_v4(const struct tentry_v4 *a, const struct tentry_v4 *b)
 {
 	if (a == NULL && b == NULL)
 		return 1;
@@ -712,7 +712,7 @@ trie_equal_v4(struct tentry_v4 *a, struct tentry_v4 *b)
 }
 
 static int
-trie_equal_v6(struct tentry_v6 *a, struct tentry_v6 *b)
+trie_equal_v6(const struct tentry_v6 *a, const struct tentry_v6 *b)
 {
 	if (a == NULL && b == NULL)
 		return 1;
@@ -737,7 +737,7 @@ trie_equal_v6(struct tentry_v6 *a, struct tentry_v6 *b)
 
 /* Compare two tries and return 1 if they are the same else 0. */
 int
-trie_equal(struct trie_head *a, struct trie_head *b)
+trie_equal(const struct trie_head *a, const struct trie_head *b)
 {
 	if (a->match_default_v4 != b->match_default_v4 ||
 	    a->match_default_v6 != b->match_default_v6)
@@ -751,7 +751,7 @@ trie_equal(struct trie_head *a, struct trie_head *b)
 
 /* debugging functions for printing the trie */
 static void
-trie_dump_v4(struct tentry_v4 *n)
+trie_dump_v4(const struct tentry_v4 *n)
 {
 	if (n == NULL)
 		return;
@@ -766,7 +766,7 @@ trie_dump_v4(struct tentry_v4 *n)
 }
 
 static void
-trie_dump_v6(struct tentry_v6 *n)
+trie_dump_v6(const struct tentry_v6 *n)
 {
 	char buf[48];
 	unsigned int i;
@@ -788,7 +788,7 @@ trie_dump_v6(struct tentry_v6 *n)
 }
 
 void
-trie_dump(struct trie_head *th)
+trie_dump(const struct trie_head *th)
 {
 	if (th->match_default_v4)
 		fprintf(stderr, "0.0.0.0/0 plenmask 0\n");
