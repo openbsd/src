@@ -1,4 +1,4 @@
-/* $OpenBSD: fuse_vnops.c,v 1.80 2026/11/09 08:34:28 kirill Exp $ */
+/* $OpenBSD: fuse_vnops.c,v 1.81 2026/12/03 08:07:12 armani Exp $ */
 /*
  * Copyright (c) 2012-2013 Sylvestre Gallon <ccna.syl@gmail.com>
  *
@@ -27,9 +27,9 @@
 #include <sys/namei.h>
 #include <sys/pool.h>
 #include <sys/proc.h>
-#include <sys/specdev.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <sys/unistd.h>
 #include <sys/vnode.h>
 #include <sys/lock.h>
 #include <sys/fusebuf.h>
@@ -67,6 +67,7 @@ int	fusefs_unlock(void *);
 int	fusefs_islocked(void *);
 int	fusefs_advlock(void *);
 int	fusefs_fsync(void *);
+int	fusefs_pathconf(void *);
 
 /* Prototypes for fusefs kqfilter */
 int	filt_fusefsread(struct knote *, long);
@@ -106,7 +107,7 @@ const struct vops fusefs_vops = {
 	.vop_strategy	= fusefs_strategy,
 	.vop_print	= fusefs_print,
 	.vop_islocked	= fusefs_islocked,
-	.vop_pathconf	= spec_pathconf,
+	.vop_pathconf	= fusefs_pathconf,
 	.vop_advlock	= fusefs_advlock,
 	.vop_bwrite	= NULL,
 };
@@ -131,6 +132,45 @@ const struct filterops fusefsvnode_filtops = {
 	.f_detach	= filt_fusefsdetach,
 	.f_event	= filt_fusefsvnode,
 };
+
+int
+fusefs_pathconf(void *v)
+{
+	struct vop_pathconf_args *ap = v;
+	int error = 0;
+
+	switch (ap->a_name) {
+	case _PC_LINK_MAX:
+		*ap->a_retval = LINK_MAX;
+		break;
+	case _PC_NAME_MAX:
+		*ap->a_retval = NAME_MAX;
+		break;
+	case _PC_CHOWN_RESTRICTED:
+		*ap->a_retval = 1;
+		break;
+	case _PC_NO_TRUNC:
+		*ap->a_retval = 1;
+		break;
+	case _PC_FILESIZEBITS:
+		*ap->a_retval = 64;
+		break;
+	case _PC_SYMLINK_MAX:
+		*ap->a_retval = MAXPATHLEN;
+		break;
+	case _PC_2_SYMLINKS:
+		*ap->a_retval = 1;
+		break;
+	case _PC_TIMESTAMP_RESOLUTION:
+		*ap->a_retval = 1;
+		break;
+	default:
+		error = EINVAL;
+		break;
+	}
+
+	return (error);
+}
 
 int
 fusefs_kqfilter(void *v)
