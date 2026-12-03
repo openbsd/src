@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcgpio_fdt.c,v 1.12 2026/12/02 04:35:45 mglocker Exp $	*/
+/*	$OpenBSD: qcgpio_fdt.c,v 1.13 2026/12/03 12:12:50 mglocker Exp $	*/
 /*
  * Copyright (c) 2022 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -522,10 +522,12 @@ qcgpio_fdt_pinctrl_config(struct qcgpio_softc *sc, int node)
 	OF_getprop(node, "function", function, sizeof(function));
 	function[sizeof(function) - 1] = 0;
 
-	if (OF_getproplen(node, "bias-pull-up") == 0)
+	if (OF_getpropbool(node, "bias-pull-up"))
 		bias = TLMM_GPIO_CFG_PULL_UP;
-	else if (OF_getproplen(node, "bias-pull-down") == 0)
+	else if (OF_getpropbool(node, "bias-pull-down"))
 		bias = TLMM_GPIO_CFG_PULL_DOWN;
+	else if (OF_getpropbool(node, "bias-bus-hold"))
+		bias = TLMM_GPIO_CFG_PULL_KEEPER;
 	else
 		bias = TLMM_GPIO_CFG_PULL_DISABLE;
 
