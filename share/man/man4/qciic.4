@@ -1,4 +1,4 @@
-.\"	$OpenBSD: qciic.4,v 1.1 2022/11/10 12:36:38 patrick Exp $
+.\"	$OpenBSD: qciic.4,v 1.2 2026/12/03 13:00:11 mglocker Exp $
 .\"
 .\" Copyright (c) 2016 Jonathan Gray <jsg@openbsd.org>
 .\" Copyright (c) 2022 Mark Kettenis <kettenis@openbsd.org>
@@ -15,7 +15,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: November 10 2022 $
+.Dd $Mdocdate: December 3 2026 $
 .Dt QCIIC 4
 .Os
 .Sh NAME
@@ -23,6 +23,7 @@
 .Nd Qualcomm Snapdragon GENI I2C controller
 .Sh SYNOPSIS
 .Cd "qciic* at acpi?"
+.Cd "qciic* at fdt?"
 .Cd "iic* at qciic?"
 .Sh DESCRIPTION
 The
@@ -33,7 +34,8 @@ SoCs for use with the
 framework.
 .Sh SEE ALSO
 .Xr acpi 4 ,
-.Xr iic 4
+.Xr iic 4 ,
+.Xr qcgeniqup 4
 .Sh HISTORY
 The
 .Nm
