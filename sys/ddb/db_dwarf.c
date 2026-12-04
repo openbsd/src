@@ -1,4 +1,4 @@
-/*	$OpenBSD: db_dwarf.c,v 1.7 2017/10/27 08:40:15 mpi Exp $	 */
+/*	$OpenBSD: db_dwarf.c,v 1.8 2026/12/04 00:23:43 sobrado Exp $	 */
 /*
  * Copyright (c) 2014 Matthew Dempsky <matthew@dempsky.org>
  *
@@ -429,7 +429,7 @@ main(int argc, char *argv[])
 
 	int ch;
 	bool showdir = true;
-	while ((ch = getopt(argc, argv, "e:s")) != EOF) {
+	while ((ch = getopt(argc, argv, "e:s")) != -1) {
 		switch (ch) {
 		case 'e':
 			filename = optarg;
