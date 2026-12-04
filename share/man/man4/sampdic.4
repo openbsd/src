@@ -1,4 +1,4 @@
-.\"	$OpenBSD: sampdic.4,v 1.1 2026/12/02 04:42:39 mglocker Exp $
+.\"	$OpenBSD: sampdic.4,v 1.2 2026/12/04 15:51:46 mglocker Exp $
 .\"
 .\" Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 2 2026 $
+.Dd $Mdocdate: December 4 2026 $
 .Dt SAMPDIC 4
 .Os
 .Sh NAME
@@ -30,19 +30,27 @@ Circuit
 .Pq PDIC ,
 a USB Type-C port controller found on Samsung laptops.
 One controller is present per USB-C port.
-It detects cable attachment, negotiates a USB Power Delivery contract
-with an attached power source, and switches the negotiated bus voltage
-through to the charger.
+It detects cable attachment and the negotiated power role.
+When a power source is attached,
+.Nm
+negotiates a USB Power Delivery contract and switches the negotiated bus
+voltage through to the charger.
+When a device is attached instead,
+.Nm
+enables the provider path, so the device receives bus power and attaches
+to the USB controller.
 .Pp
 .Nm
-handles the power path only;
-USB data and alternate modes are not supported.
+handles the power path only.
+It does not switch the USB data lines, and alternate modes are not
+supported.
 .Pp
 The negotiated contract is exposed through the
 .Xr sysctl 8
 sensor framework.
 The voltage and current sensors report what the power source has agreed
-to supply, not what is being drawn.
+to supply, not what is being drawn, and are only valid while a power
+source is attached.
 .Sh SEE ALSO
 .Xr iic 4 ,
 .Xr intro 4 ,
