@@ -1,4 +1,4 @@
-/* $OpenBSD: tasn_utl.c,v 1.20 2026/07/31 00:50:52 kenjiro Exp $ */
+/* $OpenBSD: tasn_utl.c,v 1.21 2026/12/04 19:44:49 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project 2000.
  */
@@ -184,12 +184,11 @@ asn1_enc_save(ASN1_VALUE **pval, CBS *cbs, const ASN1_ITEM *it)
 
 	asn1_enc_clear(aenc);
 
+	/* asn1_enc_restore() returns the length through an int. */
+	if (CBS_len(cbs) > INT_MAX)
+		return 0;
 	if (!CBS_stow(cbs, &data, &data_len))
 		return 0;
-	if (data_len > LONG_MAX) {
-		freezero(data, data_len);
-		return 0;
-	}
 
 	aenc->enc = data;
 	aenc->len = (long)data_len;
@@ -209,6 +208,9 @@ asn1_enc_restore(int *out_len, unsigned char **out, ASN1_VALUE **pval,
 
 	if (aenc->modified)
 		return 0;
+
+	if (aenc->len > INT_MAX)
+		return -1;
 
 	if (out != NULL) {
 		memcpy(*out, aenc->enc, aenc->len);
