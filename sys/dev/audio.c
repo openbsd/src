@@ -1,4 +1,4 @@
-/*	$OpenBSD: audio.c,v 1.214 2026/11/13 06:08:30 ratchov Exp $	*/
+/*	$OpenBSD: audio.c,v 1.215 2026/12/04 08:21:58 ratchov Exp $	*/
 /*
  * Copyright (c) 2015 Alexandre Ratchov <alex@caoua.org>
  *
@@ -346,7 +346,7 @@ audio_buf_rgetblk(struct audio_buf *buf, size_t *rsize)
 {
 	size_t count;
 
-	count = buf->ulen - buf->start;
+	count = buf->klen - buf->start;
 	if (count > buf->used)
 		count = buf->used;
 	*rsize = count;
