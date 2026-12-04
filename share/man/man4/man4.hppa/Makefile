@@ -1,6 +1,6 @@
-#	$OpenBSD: Makefile,v 1.32 2026/12/03 16:43:33 miod Exp $
+#	$OpenBSD: Makefile,v 1.33 2026/12/04 17:48:06 miod Exp $
 
-MAN=	artist.4 asp.4 astro.4 cpu.4 dino.4 elroy.4
+MAN=	artist.4 asp.4 astro.4 cpu.4 dino.4 elroy.4 fgl.4
 MAN+=	gecko.4 gsc.4 gsckbc.4
 MAN+=	harmony.4 ie.4 intro.4 io.4 lasi.4 lcd.4 mem.4 mongoose.4 pdc.4
 MAN+=	phantomas.4 power.4 runway.4 ssio.4 summitfb.4 uturn.4 wax.4

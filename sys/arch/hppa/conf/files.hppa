@@ -1,4 +1,4 @@
-#	$OpenBSD: files.hppa,v 1.103 2026/12/03 16:43:33 miod Exp $
+#	$OpenBSD: files.hppa,v 1.104 2026/12/04 17:48:06 miod Exp $
 #
 # hppa-specific configuration info
 
@@ -189,6 +189,10 @@ file	arch/hppa/dev/sti_pci_machdep.c		sti_pci
 device	artist: wsemuldisplaydev, rasops8
 attach	artist at sti
 file	arch/hppa/dev/artist.c			artist
+
+device	fgl: wsemuldisplaydev, rasops8
+attach	fgl at sti
+file	arch/hppa/dev/fgl.c			fgl
 
 device	summitfb: wsemuldisplaydev, rasops8
 attach	summitfb at sti

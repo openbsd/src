@@ -1,0 +1,70 @@
+.\"	$OpenBSD: fgl.4,v 1.1 2026/12/04 17:48:06 miod Exp $
+.\"
+.\" Copyright (c) 2026, Miodrag Vallat.
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 4 2026 $
+.Dt ARTIST 4 hppa
+.Os
+.Sh NAME
+.Nm fgl
+.Nd FireGL-UX frame buffer
+.Sh SYNOPSIS
+.Cd "fgl*       at sti?"
+.Cd "wsdisplay* at fgl?"
+.Sh DESCRIPTION
+.Nm
+is an alternative driver to the usual
+.Xr stifb 4
+driver, providing a better-featured text console, as well as unaccelerated
+X11 support, for the
+FireGL-UX
+frame buffer.
+.Pp
+The
+.Nm
+driver does not provide direct device driver entry points, but instead provides
+a
+.Xr wsdisplay 4
+interface.
+.Sh SEE ALSO
+.Xr intro 4 ,
+.Xr stifb 4 ,
+.Xr wsdisplay 4
+.Sh BUGS
+The
+.Nm
+driver currently lacks acceleration features, which makes vertical scrolling
+quite slow.
+Because of this, it defaults to a 1024x768 display resolution, and 8-bit
+depth under X11.
+It is possible to use a 1280x1024 resolution by setting
+.Ar flags
+to
+.Ar 1
+(via
+.Xr config 8
+or
+.Xr boot_config 8 ).
+Similarly, it is possible to use 32-bit depth under X11 by setting
+.Ar flags
+to
+.Ar 2 .
+A value of
+.Ar 3
+will select both the higher resolution, and 32-bit depth.
+.Pp
+Due to the lack of public documentation on this hardware, it is not known how
+to get EDID information from the monitor in order to pick the most suitable
+video mode.
