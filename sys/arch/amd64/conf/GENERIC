@@ -1,4 +1,4 @@
-#	$OpenBSD: GENERIC,v 1.544 2026/10/19 04:40:41 gnezdo Exp $
+#	$OpenBSD: GENERIC,v 1.545 2026/12/04 13:05:43 renaud Exp $
 #
 # For further information on compiling OpenBSD kernels, see the config(8)
 # man page.
@@ -18,7 +18,6 @@ option		USER_PCICONF	# user-space PCI configuration
 option		APERTURE	# in-kernel aperture driver for XFree86
 option		MTRR		# CPU memory range attributes control
 
-option		NTFS		# NTFS support
 option		SUSPEND
 option		HIBERNATE
 option		AMDSEV
