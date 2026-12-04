@@ -1,4 +1,4 @@
-/*	$OpenBSD: cert.c,v 1.257 2026/11/26 09:01:52 tb Exp $ */
+/*	$OpenBSD: cert.c,v 1.258 2026/12/04 15:00:56 job Exp $ */
 /*
  * Copyright (c) 2022,2025 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2021 Job Snijders <job@openbsd.org>
@@ -455,11 +455,8 @@ cert_check_spki(const char *fn, struct cert *cert)
 				goto out;
 			break;
 		}
-		if (!experimental) {
-			warnx("%s: RFC 7935, 3.1 SPKI not RSAPublicKey", fn);
-			goto out;
-		}
-		/* FALLTHROUGH */
+		warnx("%s: RFC 7935, 3.1 SPKI not RSAPublicKey", fn);
+		goto out;
 	case CERT_PURPOSE_BGPSEC_ROUTER:
 		if (OBJ_obj2nid(aobj) == NID_X9_62_id_ecPublicKey) {
 			if (ptype != V_ASN1_OBJECT) {

@@ -1,4 +1,4 @@
-/*	$OpenBSD: rpki-der.c,v 1.5 2026/11/19 09:38:35 tb Exp $ */
+/*	$OpenBSD: rpki-der.c,v 1.6 2026/12/04 15:00:56 job Exp $ */
 
 /*
  * Copyright (c) 2026 Theo Buehler <tb@openbsd.org>
@@ -101,13 +101,6 @@ cbs_is_rfc7935_signatureAlgorithm_value(CBS *cbs)
 	 */
 	if (cbs_oid_value_matches_nid(&oid, NID_sha256WithRSAEncryption))
 		return !param_present || CBS_len(&param) == 0;
-
-	if (!experimental)
-		return 0;
-
-	/* RFC 5758, 3.2: encoding MUST omit parameters. */
-	if (cbs_oid_value_matches_nid(&oid, NID_ecdsa_with_SHA256))
-		return !param_present;
 
 	return 0;
 }
