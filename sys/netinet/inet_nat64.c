@@ -1,4 +1,4 @@
-/*	$OpenBSD: inet_nat64.c,v 1.3 2025/07/08 00:47:41 jsg Exp $	*/
+/*	$OpenBSD: inet_nat64.c,v 1.4 2026/12/04 00:20:16 sobrado Exp $	*/
 /*	$vantronix: inet_nat64.c,v 1.2 2011/02/28 14:57:58 mike Exp $	*/
 
 /*
@@ -146,7 +146,7 @@ inet_nat64_inet6(const void *src, void *dst, const void *pfx, u_int8_t pfxlen)
 		return (0);
 	}
 
-	/* octet 8 is reserved and must be set to zero */
+	/* octet 8 is reserved and must be set to zero, see RFC 6052 */
 	d->u8[8] = 0;
 
 	/* fill the other octets with the source and skip octet 8 */
