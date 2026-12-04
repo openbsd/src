@@ -1,4 +1,4 @@
-/*	$OpenBSD: stireg.h,v 1.18 2026/11/19 19:01:03 miod Exp $	*/
+/*	$OpenBSD: stireg.h,v 1.19 2026/12/04 16:41:20 miod Exp $	*/
 
 /*
  * Copyright (c) 2000 Michael Shalayeff
@@ -119,16 +119,23 @@ struct	sti_dd {
 	u_int8_t	dd_grrev;	/* 0x06 global rom revision */
 	u_int8_t	dd_lrrev;	/* 0x07 local rom revision */
 	u_int32_t	dd_grid[2];	/* 0x08 graphics id */
-#define	STI_DD_CRX		0x26D1482A	/* single-head CRX */
-#define	STI_DD_GRX		0x26D1488C	/* gray-scale GRX */
-#define	STI_DD_CRX24		0x26D148EE	/* CRX+ */
+#define	STI_DD_CRX		0x26D1482A	/* Elk 1280x1024 CRX */
+#define	STI_DD_GRX		0x26D1488C	/* Elk grey-scale */
+#define	STI_DD_CRX24		0x26D148EE	/* Piranha CRX+ */
+#define	STI_DD_382C		0x27134C8E	/* 382 on-board mid-res */
 #define	STI_DD_EVRX		0x27134C9F	/* 425e on-board */
 #define	STI_DD_3X2V		0x27134CB4	/* 382 on-board */
+#define	STI_DD_TVRX		0x27480DEF	/* TVRX (gto/falcon) */
+#define	STI_DD_CRX_LR		0x27482101	/* Elk 1024x768 */
+#define	STI_DD_CRX_LR_DB	0x27849CA4	/* Elk 1024x768 double buffer */
+#define	STI_DD_CRX48Z		0x27A4A402	/* Stinger */
 #define	STI_DD_TIMBER		0x27F12392	/* on-board 710, older 715 */
 #define	STI_DD_DUAL_CRX		0x27FCCB6D	/* dual-head CRX */
 #define	STI_DD_ARTIST		0x2B4DED6D	/* on-board 712/715, also GSC */
-#define	STI_DD_HCRX		0x2BCB015A
-#define	STI_DD_EG		0x2D08C0A7	/* Visualize EG */
+#define	STI_DD_HCRX		0x2BCB015A	/* Hyperdrive HCRX */
+#define	STI_DD_EG		0x2D08C0A7	/* Visualize EG (Graffiti) */
+#define	STI_DD_THUNDER		0x2F23E5FC	/* Visualize 48 */
+#define	STI_DD_THUNDER2		0x2F8D570E	/* Visualize 48 XP */
 #define	STI_DD_SUMMIT		0x2FC1066B	/* Visualize FX2, FX4, FX6 */
 #define	STI_DD_PINNACLE		0x35ACDA16	/* Visualize FXe */
 #define	STI_DD_LEGO		0x35ACDA30	/* Visualize FX5, FX10 */
