@@ -1,4 +1,4 @@
-/*	$OpenBSD: x509.c,v 1.144 2026/12/04 15:00:56 job Exp $ */
+/*	$OpenBSD: x509.c,v 1.145 2026/12/04 15:03:10 job Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
@@ -159,21 +159,18 @@ x509_pubkey_get_ski(X509_PUBKEY *pubkey, const char *fn)
 	}
 	X509_ALGOR_get0(&aobj, &ptype, &pval, alg);
 
-	if (OBJ_obj2nid(aobj) == NID_rsaEncryption) {
-		if (ptype != V_ASN1_NULL || pval != NULL) {
-			warnx("%s: RFC 4055, 1.2, rsaEncryption "
-			    "parameters not NULL", fn);
-			return NULL;
-		}
-
-		goto done;
+	if (OBJ_obj2nid(aobj) != NID_rsaEncryption) {
+		OBJ_obj2txt(buf, sizeof(buf), aobj, 0);
+		warnx("%s: unsupported public key type %s", fn, buf);
+		return NULL;
 	}
 
-	OBJ_obj2txt(buf, sizeof(buf), aobj, 0);
-	warnx("%s: unsupported public key type %s", fn, buf);
-	return NULL;
+	if (ptype != V_ASN1_NULL || pval != NULL) {
+		warnx("%s: RFC 4055, 1.2, rsaEncryption parameters not NULL",
+		    fn);
+		return NULL;
+	}
 
- done:
 	if (!EVP_Digest(der, der_len, md, &md_len, EVP_sha1(), NULL)) {
 		warnx("%s: EVP_Digest failed", fn);
 		return NULL;
