@@ -1,4 +1,4 @@
-/* 	$OpenBSD: tests.c,v 1.9 2026/12/05 06:27:06 djm Exp $ */
+/* 	$OpenBSD: tests.c,v 1.10 2026/12/05 23:47:47 djm Exp $ */
 /*
  * Regress test for sshbuf.h buffer API
  *
@@ -114,6 +114,10 @@ tests(void)
 
 	TEST_START("check ECDSA-SK signature");
 	check_sig("ecdsa_sk.pub", "ecdsa_sk.sig", msg, namespace);
+	TEST_DONE();
+
+	TEST_START("check ECDSA384-SK signature");
+	check_sig("ecdsa384_sk.pub", "ecdsa384_sk.sig", msg, namespace);
 	TEST_DONE();
 
 	TEST_START("check ED25519-SK signature");
