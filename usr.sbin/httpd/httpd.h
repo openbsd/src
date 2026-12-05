@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.201 2026/12/03 19:34:04 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.202 2026/12/05 09:47:17 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -284,6 +284,7 @@ struct server_request {
 	struct client		*req_clt;
 	struct server_config	*req_srv_conf;
 	struct str_match	 req_srv_match;
+	struct str_match	 req_loc_match;
 	struct http_descriptor	*req_desc;
 	struct http_descriptor	*req_resp;
 	char			*req_remote_user;

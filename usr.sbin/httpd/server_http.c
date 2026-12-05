@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.181 2026/12/03 19:34:04 armani Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.182 2026/12/05 09:47:17 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -861,6 +861,7 @@ server_reset_http(struct client *clt)
 	clt->clt_bev->readcb = server_read_http;
 	req->req_srv_conf = &srv->srv_conf;
 	str_match_free(&req->req_srv_match);
+	str_match_free(&req->req_loc_match);
 }
 
 ssize_t
@@ -1210,6 +1211,7 @@ server_close_http(struct client *clt)
 	req->req_remote_user = NULL;
 
 	str_match_free(&req->req_srv_match);
+	str_match_free(&req->req_loc_match);
 }
 
 char *
@@ -1223,13 +1225,16 @@ server_expand_http(struct server_request *req, const char *val, char *buf,
 	const char		*errstr = NULL, *p;
 	size_t			 size;
 	int			 n, ret;
+	struct str_match	*m;
 
 	if (strlcpy(buf, val, len) >= len)
 		return (NULL);
 
+	m = (srv_conf->flags & SRVFLAG_LOCATION_MATCH) ?
+	    &req->req_loc_match : &req->req_srv_match;
+
 	/* Find previously matched substrings by index */
-	for (p = val; req->req_srv_match.sm_nmatch &&
-	    (p = strstr(p, "%")) != NULL; p++) {
+	for (p = val; m->sm_nmatch && (p = strstr(p, "%")) != NULL; p++) {
 		if (!isdigit((unsigned char)*(p + 1)))
 			continue;
 
@@ -1238,13 +1243,17 @@ server_expand_http(struct server_request *req, const char *val, char *buf,
 		if (size >= sizeof(ibuf))
 			return (NULL);
 		(void)strlcpy(ibuf, p, size);
-		n = strtonum(ibuf + 1, 0,
-		    req->req_srv_match.sm_nmatch - 1, &errstr);
+		n = strtonum(ibuf + 1, 0, m->sm_nmatch - 1, &errstr);
+		/*
+		 * XXX Not a valid capture index, keep it as is.
+		 * "%" is ambiguous with percent-encoding: "%2F" is expanded
+		 * if there are two captures.
+		 */
 		if (errstr != NULL)
-			return (NULL);
+			continue;
 
 		/* Expand variable with matched value */
-		if ((str = url_encode(req->req_srv_match.sm_match[n])) == NULL)
+		if ((str = url_encode(m->sm_match[n])) == NULL)
 			return (NULL);
 		ret = expand_string(buf, len, ibuf, str);
 		free(str);
@@ -1389,7 +1398,6 @@ server_by_host_header(struct server_request *req, char *hostval)
 	char			 hostname[HOST_NAME_MAX + 1];
 	struct server		*srv = clt->clt_srv;
 	struct server_config	*srv_conf;
-	struct str_find		 sm;
 	const char		*errstr = NULL;
 	int			 portval = -1, ret;
 
@@ -1406,11 +1414,12 @@ server_by_host_header(struct server_request *req, char *hostval)
 			    ntohs(srv_conf->port), hostval, hostname);
 		}
 #endif
+		errstr = NULL;
 		if (srv_conf->flags & SRVFLAG_LOCATION)
 			continue;
 		else if (srv_conf->flags & SRVFLAG_SERVER_MATCH) {
-			ret = str_find(hostname, srv_conf->name, &sm, 1,
-			    &errstr) > 0 ? 0 : -1;
+			ret = str_match(hostname, srv_conf->name,
+			    &req->req_srv_match, &errstr);
 		} else {
 			ret = fnmatch(srv_conf->name, hostname, FNM_CASEFOLD);
 		}
@@ -1419,6 +1428,8 @@ server_by_host_header(struct server_request *req, char *hostval)
 			/* Found */
 			return srv_conf;
 		}
+		/* Not selected, drop its captures */
+		str_match_free(&req->req_srv_match);
 	}
 	/* No match, keep the default server */
 	return (req->req_srv_conf);
@@ -1712,6 +1723,9 @@ server_getlocation(struct server_request *req, const char *path)
 	const char		*errstr = NULL;
 	int			 ret;
 
+	/* Drop captures of the previously selected location */
+	str_match_free(&req->req_loc_match);
+
 	/* Now search for the location */
 	TAILQ_FOREACH(location, &srv->srv_hosts, entry) {
 #ifdef DEBUG
@@ -1724,8 +1738,9 @@ server_getlocation(struct server_request *req, const char *path)
 		    location->parent_id == srv_conf->parent_id) {
 			errstr = NULL;
 			if (location->flags & SRVFLAG_LOCATION_MATCH) {
+				str_match_free(&req->req_loc_match);
 				ret = str_match(path, location->location,
-				    &req->req_srv_match, &errstr);
+				    &req->req_loc_match, &errstr);
 			} else {
 				ret = fnmatch(location->location,
 				    path, FNM_CASEFOLD);
@@ -1734,9 +1749,10 @@ server_getlocation(struct server_request *req, const char *path)
 				if ((ret = server_locationaccesstest(location,
 				    path)) == -1)
 					return (NULL);
-
-				if (ret)
+				if (ret) {
+					str_match_free(&req->req_loc_match);
 					continue;
+				}
 				/* Replace host configuration */
 				req->req_srv_conf = srv_conf = location;
 				break;

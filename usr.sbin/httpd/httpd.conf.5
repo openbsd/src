@@ -1,4 +1,4 @@
-.\"	$OpenBSD: httpd.conf.5,v 1.137 2026/10/02 04:47:07 rsadowski Exp $
+.\"	$OpenBSD: httpd.conf.5,v 1.138 2026/12/05 09:47:17 rsadowski Exp $
 .\"
 .\" Copyright (c) 2014, 2015 Reyk Floeter <reyk@openbsd.org>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: October 2 2026 $
+.Dd $Mdocdate: December 5 2026 $
 .Dt HTTPD.CONF 5
 .Os
 .Sh NAME
@@ -321,6 +321,15 @@ The capture index
 of a string that was captured by the enclosing
 .Ic location match
 option.
+Outside of a
+.Ic location match ,
+it is captured by the
+.Ic server match
+or
+.Ic alias match
+option that selected the server.
+If the pattern has no captures, %1 is the whole match.
+A number that is not a valid capture index is kept as is.
 .El
 .It Ic connection Ar option
 Set the specified options and limits for HTTP connections.
