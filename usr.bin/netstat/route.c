@@ -1,4 +1,4 @@
-/*	$OpenBSD: route.c,v 1.114 2026/11/04 08:59:48 claudio Exp $	*/
+/*	$OpenBSD: route.c,v 1.115 2026/12/05 18:22:13 gnezdo Exp $	*/
 /*	$NetBSD: route.c,v 1.15 1996/05/07 02:55:06 thorpej Exp $	*/
 
 /*
@@ -35,7 +35,6 @@
 #include <sys/socket.h>
 #include <sys/refcnt.h>
 #include <sys/rwlock.h>
-#include <sys/srp.h>
 
 #include <net/if.h>
 #include <net/if_types.h>

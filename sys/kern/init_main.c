@@ -1,4 +1,4 @@
-/*	$OpenBSD: init_main.c,v 1.332 2026/11/08 08:42:55 miod Exp $	*/
+/*	$OpenBSD: init_main.c,v 1.333 2026/12/05 18:22:13 gnezdo Exp $	*/
 /*	$NetBSD: init_main.c,v 1.84.4.1 1996/06/02 09:08:06 mrg Exp $	*/
 
 /*
@@ -213,9 +213,6 @@ main(void *framep)
 
 	/* Initialize sockets. */
 	soinit();
-
-	/* Initialize SRP subsystem. */
-	srp_startup();
 
 	/* Initialize SMR subsystem. */
 	smr_startup();

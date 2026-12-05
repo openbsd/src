@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.39 2024/11/28 18:54:36 gkoehler Exp $	*/
+/*	$OpenBSD: cpu.h,v 1.40 2026/12/05 18:22:13 gnezdo Exp $	*/
 
 /*
  * Copyright (c) 2020 Mark Kettenis <kettenis@openbsd.org>
@@ -50,7 +50,6 @@
 #include <sys/clockintr.h>
 #include <sys/device.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 
 struct cpu_info {
 	struct device	*ci_dev;
@@ -87,7 +86,6 @@ struct cpu_info {
 	uint32_t	ci_randseed;
 
 #ifdef MULTIPROCESSOR
-	struct srp_hazard ci_srp_hazards[SRP_HAZARD_NUM];
 	void		*ci_initstack_end;
 	void		*ci_ipi;
 	int		ci_ipi_reason;

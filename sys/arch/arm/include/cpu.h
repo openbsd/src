@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.69 2026/11/05 17:12:38 miod Exp $	*/
+/*	$OpenBSD: cpu.h,v 1.70 2026/12/05 18:22:13 gnezdo Exp $	*/
 /*	$NetBSD: cpu.h,v 1.34 2003/06/23 11:01:08 martin Exp $	*/
 
 /*
@@ -150,7 +150,6 @@ void	arm32_vector_init(vaddr_t, int);
 #include <sys/clockintr.h>
 #include <sys/device.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 
 struct cpu_info {
 	struct device		*ci_dev; /* Device corresponding to this CPU */
@@ -185,7 +184,6 @@ struct cpu_info {
 	uint32_t		ci_cpu_supply;
 
 #ifdef MULTIPROCESSOR
-	struct srp_hazard	ci_srp_hazards[SRP_HAZARD_NUM];
 	volatile int		ci_flags;
 	uint32_t		ci_ttbr0;
 	vaddr_t			ci_pl1_stkend;

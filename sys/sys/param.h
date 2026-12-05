@@ -1,4 +1,4 @@
-/*	$OpenBSD: param.h,v 1.147 2026/07/16 06:21:08 deraadt Exp $	*/
+/*	$OpenBSD: param.h,v 1.148 2026/12/05 18:22:13 gnezdo Exp $	*/
 
 /*-
  * Copyright (c) 1982, 1986, 1989, 1993
@@ -77,7 +77,6 @@
 #include <sys/resource.h>
 #include <sys/ucred.h>
 #include <sys/uio.h>
-#include <sys/srp.h>
 #endif
 
 /* Signals. */

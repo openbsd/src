@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_compat.h,v 1.17 2025/07/10 05:28:13 dlg Exp $	*/
+/*	$OpenBSD: kern_compat.h,v 1.18 2026/12/05 18:22:13 gnezdo Exp $	*/
 
 #ifndef _KERN_COMPAT_H_
 #define _KERN_COMPAT_H_
@@ -27,7 +27,6 @@
 #include <string.h>
 
 #include "smr_compat.h"
-#include "srp_compat.h"
 
 #define membar_producer() __sync_synchronize()
 

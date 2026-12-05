@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.28 2026/07/07 12:12:44 kettenis Exp $	*/
+/*	$OpenBSD: cpu.h,v 1.29 2026/12/05 18:22:13 gnezdo Exp $	*/
 
 /*
  * Copyright (c) 2019 Mike Larkin <mlarkin@openbsd.org>
@@ -75,7 +75,6 @@ void cpu_identify_cleanup(void);
 #include <sys/clockintr.h>
 #include <sys/device.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 #include <uvm/uvm_percpu.h>
 
 struct cpu_info {
@@ -112,7 +111,6 @@ struct cpu_info {
 	uint32_t		ci_cpu_supply;
 
 #ifdef MULTIPROCESSOR
-	struct srp_hazard	ci_srp_hazards[SRP_HAZARD_NUM];
 #define	__HAVE_UVM_PERCPU
 	struct uvm_pmr_cache	ci_uvm;
 	volatile int		ci_flags;

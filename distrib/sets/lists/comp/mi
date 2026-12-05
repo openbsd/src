@@ -1398,7 +1398,6 @@
 ./usr/include/sys/sockio.h
 ./usr/include/sys/softintr.h
 ./usr/include/sys/specdev.h
-./usr/include/sys/srp.h
 ./usr/include/sys/stacktrace.h
 ./usr/include/sys/stat.h
 ./usr/include/sys/statvfs.h
@@ -3077,7 +3076,6 @@
 ./usr/share/man/man9/RBT_INIT.9
 ./usr/share/man/man9/SMR_LIST_INIT.9
 ./usr/share/man/man9/SMR_PTR_GET.9
-./usr/share/man/man9/SRPL_EMPTY_LOCKED.9
 ./usr/share/man/man9/SipHash24.9
 ./usr/share/man/man9/VOP_LOOKUP.9
 ./usr/share/man/man9/aml_evalnode.9
@@ -3205,8 +3203,6 @@
 ./usr/share/man/man9/socreate.9
 ./usr/share/man/man9/sosplice.9
 ./usr/share/man/man9/spl.9
-./usr/share/man/man9/srp_enter.9
-./usr/share/man/man9/srpl_rc_init.9
 ./usr/share/man/man9/startuphook_establish.9
 ./usr/share/man/man9/stoeplitz_to_key.9
 ./usr/share/man/man9/strcmp.9

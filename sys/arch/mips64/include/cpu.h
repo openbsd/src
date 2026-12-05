@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.151 2025/06/06 00:07:58 deraadt Exp $	*/
+/*	$OpenBSD: cpu.h,v 1.152 2026/12/05 18:22:13 gnezdo Exp $	*/
 
 /*-
  * Copyright (c) 1992, 1993
@@ -110,7 +110,6 @@
 #include <sys/device.h>
 #include <machine/intr.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 #include <uvm/uvm_percpu.h>
 
 struct cpu_hwinfo {
@@ -144,7 +143,6 @@ struct cpu_info {
 			ci_hw;
 
 #if defined(MULTIPROCESSOR)
-	struct srp_hazard ci_srp_hazards[SRP_HAZARD_NUM];
 #define __HAVE_UVM_PERCPU
 	struct uvm_pmr_cache	ci_uvm;
 #endif

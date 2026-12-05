@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtable.c,v 1.98 2026/11/26 09:20:12 claudio Exp $ */
+/*	$OpenBSD: rtable.c,v 1.99 2026/12/05 18:22:13 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2014-2016 Martin Pieuchot
@@ -26,7 +26,6 @@
 #include <sys/queue.h>
 #include <sys/domain.h>
 #include <sys/smr.h>
-#include <sys/srp.h>
 #include <sys/smr.h>
 #endif
 

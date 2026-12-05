@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.107 2024/10/23 18:45:34 miod Exp $	*/
+/*	$OpenBSD: cpu.h,v 1.108 2026/12/05 18:22:13 gnezdo Exp $	*/
 
 /*
  * Copyright (c) 2000-2004 Michael Shalayeff
@@ -71,7 +71,6 @@
 #include <sys/device.h>
 #include <sys/queue.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 
 #include <machine/mutex.h>
 
@@ -91,10 +90,6 @@ struct cpu_info {
 	struct proc	*ci_curproc;
 	paddr_t		ci_fpu_state;		/* Process FPU state. */
 	paddr_t		ci_stack;
-
-#if defined(MULTIPROCESSOR)
-	struct srp_hazard ci_srp_hazards[SRP_HAZARD_NUM];
-#endif
 
 	register_t	ci_psw;			/* Processor Status Word. */
 	volatile int	ci_cpl;

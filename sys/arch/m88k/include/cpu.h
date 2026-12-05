@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.85 2026/07/15 18:44:08 miod Exp $ */
+/*	$OpenBSD: cpu.h,v 1.86 2026/12/05 18:22:13 gnezdo Exp $ */
 /*
  * Copyright (c) 1996 Nivas Madhur
  * Copyright (c) 1992, 1993
@@ -69,7 +69,6 @@
 #include <sys/clockintr.h>
 #include <sys/queue.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 #include <uvm/uvm_percpu.h>
 
 #if defined(MULTIPROCESSOR)
@@ -169,7 +168,6 @@ struct cpu_info {
 	void		(*ci_softipi_cb)(void);	/* 88110 softipi callback */
 
 #if defined(MULTIPROCESSOR)
-	struct srp_hazard ci_srp_hazards[SRP_HAZARD_NUM];
 #define	__HAVE_UVM_PERCPU
 	struct uvm_pmr_cache ci_uvm;		/* [o] page cache */
 #endif

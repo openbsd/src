@@ -50,13 +50,11 @@
 #include <sys/rwlock.h>
 #undef _KERNEL
 
-#include "srp_compat.h"
 #include "smr_compat.h"
 
 #include <sys/socket.h>
 #include <sys/domain.h>
 #include <sys/queue.h>
-#include <sys/srp.h>
 
 #include <net/rtable.h>
 #define _KERNEL

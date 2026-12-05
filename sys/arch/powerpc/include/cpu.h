@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.h,v 1.80 2025/04/07 15:43:00 gkoehler Exp $	*/
+/*	$OpenBSD: cpu.h,v 1.81 2026/12/05 18:22:13 gnezdo Exp $	*/
 /*	$NetBSD: cpu.h,v 1.1 1996/09/30 16:34:21 ws Exp $	*/
 
 /*
@@ -39,7 +39,6 @@
 #include <sys/clockintr.h>
 #include <sys/device.h>
 #include <sys/sched.h>
-#include <sys/srp.h>
 
 struct cpu_info {
 	struct device *ci_dev;		/* our device */
@@ -60,10 +59,6 @@ struct cpu_info {
 
 	volatile int	ci_flags;
 #define	CI_FLAGS_SLEEPING		2
-
-#if defined(MULTIPROCESSOR)
-	struct srp_hazard ci_srp_hazards[SRP_HAZARD_NUM];
-#endif
 
 	int ci_idepth;
 	char *ci_intstk;

@@ -1,4 +1,4 @@
-/*	$OpenBSD: main.c,v 1.10 2026/11/04 09:00:55 claudio Exp $ */
+/*	$OpenBSD: main.c,v 1.11 2026/12/05 18:22:13 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2015 Martin Pieuchot
@@ -16,7 +16,6 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#include "srp_compat.h"
 
 #include <sys/socket.h>
 #include <sys/rwlock.h>
