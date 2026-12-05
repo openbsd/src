@@ -1,4 +1,4 @@
-/* $OpenBSD: sshd-session.c,v 1.32 2026/12/05 00:42:45 djm Exp $ */
+/* $OpenBSD: sshd-session.c,v 1.33 2026/12/05 23:46:51 djm Exp $ */
 /*
  * SSH2 implementation:
  * Privilege Separation:
@@ -414,6 +414,7 @@ get_hostkey_by_type(int type, int nid, int need_private, struct ssh *ssh)
 		case KEY_ECDSA_CERT:
 		case KEY_ED25519_CERT:
 		case KEY_ECDSA_SK_CERT:
+		case KEY_ECDSA_P384_SK_CERT:
 		case KEY_ED25519_SK_CERT:
 		case KEY_MLDSA44_ED25519_CERT:
 		case KEY_MLDSA87_P384_CERT:
@@ -430,8 +431,10 @@ get_hostkey_by_type(int type, int nid, int need_private, struct ssh *ssh)
 		switch (type) {
 		case KEY_ECDSA:
 		case KEY_ECDSA_SK:
+		case KEY_ECDSA_P384_SK:
 		case KEY_ECDSA_CERT:
 		case KEY_ECDSA_SK_CERT:
+		case KEY_ECDSA_P384_SK_CERT:
 			if (key->ecdsa_nid != nid)
 				continue;
 			/* FALLTHROUGH */
