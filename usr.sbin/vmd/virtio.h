@@ -1,4 +1,4 @@
-/*	$OpenBSD: virtio.h,v 1.68 2026/10/07 23:06:26 mlarkin Exp $	*/
+/*	$OpenBSD: virtio.h,v 1.69 2026/12/05 02:02:12 dv Exp $	*/
 
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
@@ -112,6 +112,10 @@
 #define DESC_WRITABLE(/* struct vring_desc */ x)	\
 	(((x)->flags & VRING_DESC_F_WRITE) ? 1 : 0)
 
+/* Forward declarations. */
+struct virtio_dev;
+struct virtio_desc_chain;
+
 struct virtio_pci_common_cap {
 	union {
 		struct pci_cap pci;
@@ -224,6 +228,10 @@ struct virtio_vq_info {
 	uint16_t q_msix_vector;
 
 	uint8_t vq_enabled;
+
+	/* Device-specific logic for processing guest provided descriptors. */
+	int (*handler)(struct virtio_dev *, struct virtio_desc_chain *,
+	    uint32_t *);
 };
 
 /*
@@ -348,6 +356,11 @@ struct ioinfo {
 	off_t offset;
 };
 
+struct virtio_desc_chain {
+	uint16_t		len;
+	struct vring_desc	desc[VIRTIO_QUEUE_SIZE_MAX];
+};
+
 struct virtio_dev {
 	uint16_t device_id;			/* Virtio device id [r] */
 	union {
@@ -408,6 +421,7 @@ int virtio_pci_io(int, uint16_t, uint32_t *, uint8_t *, void *, uint8_t);
 void virtio_assert_irq(struct virtio_dev *, int, uint16_t);
 void virtio_deassert_irq(struct virtio_dev *, int);
 uint32_t virtio_io_cfg(struct virtio_dev *, int, uint8_t, uint32_t, uint8_t);
+int virtio_notifyq(struct virtio_dev *, uint16_t);
 
 void virtio_update_qs(struct virtio_dev *);
 void virtio_update_qa(struct virtio_dev *);

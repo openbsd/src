@@ -1,4 +1,4 @@
-/*	$OpenBSD: virtio.c,v 1.156 2026/10/24 08:09:15 jan Exp $	*/
+/*	$OpenBSD: virtio.c,v 1.157 2026/12/05 02:02:12 dv Exp $	*/
 
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
@@ -109,7 +109,11 @@ static int virtio_io_dispatch(int, uint16_t, uint32_t *, uint8_t *, void *,
 static int virtio_io_isr(int, uint16_t, uint32_t *, uint8_t *, void *, uint8_t);
 static int virtio_io_notify(int, uint16_t, uint32_t *, uint8_t *, void *,
     uint8_t);
-static int viornd_notifyq(struct virtio_dev *, uint16_t);
+static int viornd_handler(struct virtio_dev *, struct virtio_desc_chain *,
+    uint32_t *);
+
+static int virtio_get_chain(const struct vring_desc *, uint16_t, uint32_t,
+    struct virtio_desc_chain *);
 
 static void vmmci_ack(struct virtio_dev *, unsigned int);
 
@@ -356,111 +360,55 @@ virtio_update_qa(struct virtio_dev *dev)
 }
 
 static int
-viornd_notifyq(struct virtio_dev *dev, uint16_t idx)
+viornd_handler(struct virtio_dev *dev, struct virtio_desc_chain *chain,
+    uint32_t *len)
 {
-	size_t off, sz;
-	int ret = 0;
-	uint16_t dxx, flags, next, pending, uidx;
-	char *vr, *rnd_data;
-	struct vring_desc *desc = NULL, *table;
-	struct vring_avail *avail = NULL;
-	struct vring_used *used = NULL;
-	struct virtio_vq_info *vq_info = NULL;
+	off_t off;
+	size_t i, sz;
+	uint8_t *buf;
+	struct vring_desc *desc;
 
-	if (dev->device_id != PCI_PRODUCT_VIRTIO_ENTROPY)
-		fatalx("%s: device is not an entropy device", __func__);
+	/* Validate the chain and transfer size. */
+	sz = 0;
+	for (i = 0; i < chain->len; i++) {
+		desc = &chain->desc[i];
+		if (!(desc->flags & VRING_DESC_F_WRITE))
+			return (-1);
 
-	if (idx >= dev->num_queues) {
-		log_warnx("%s: invalid virtqueue index", __func__);
-		return (0);
-	}
-	vq_info = &dev->vq[idx];
-
-	if (!vq_info->vq_enabled) {
-		log_warnx("%s: virtqueue not enabled", __func__);
-		return (0);
+		/* Cap total entropy transfers. */
+		if (desc->len > MAXPHYS - sz)
+			return (-1);
+		sz += desc->len;
 	}
 
-	vr = vq_info->q_hva;
-	if (vr == NULL || vq_info->q_avail_hva == NULL ||
-	    vq_info->q_used_hva == NULL)
-		fatalx("%s: null vring", __func__);
-
-	table = (struct vring_desc *)(vr);
-	avail = vq_info->q_avail_hva;
-	used = vq_info->q_used_hva;
-
-	pending = (uint16_t)(avail->idx - vq_info->last_avail);
-	if (pending > vq_info->qs) {
-		log_warnx("%s: invalid available ring index", __func__);
-		goto reset;
+	if (sz == 0) {
+		/* Devices must supply at least 1 random byte (v1.2, 5.4.6.2) */
+		*len = 0;
+		return (-1);
 	}
 
-	while (vq_info->last_avail != avail->idx) {
-		dxx = avail->ring[vq_info->last_avail & vq_info->mask];
-		if (!virtio_desc_chain_valid(vq_info, table, dxx)) {
-			log_warnx("%s: invalid descriptor chain", __func__);
-			goto reset;
+	buf = malloc(sz);
+	if (buf == NULL) {
+		log_warn("%s: unable to allocate %zu bytes", __func__, sz);
+		return (-1);
+	}
+	arc4random_buf(buf, sz);
+
+	/* Perform the transfer. */
+	off = 0;
+	for (i = 0; i < chain->len; i++) {
+		desc = &chain->desc[i];
+		if (write_mem(desc->addr, buf + off, desc->len)) {
+			free(buf);
+			*len = off;
+			return (-1);
 		}
-
-		sz = 0;
-		desc = &table[dxx];
-		for (;;) {
-			flags = le16toh(desc->flags);
-			if (!DESC_WRITABLE(desc) || desc->len > MAXPHYS - sz) {
-				log_warnx("%s: invalid descriptor", __func__);
-				goto reset;
-			}
-			sz += desc->len;
-			if ((flags & VRING_DESC_F_NEXT) == 0)
-				break;
-			next = le16toh(desc->next);
-			desc = &table[next];
-		}
-
-		rnd_data = malloc(sz == 0 ? 1 : sz);
-		if (rnd_data == NULL)
-			fatal("memory allocation error for viornd data");
-		arc4random_buf(rnd_data, sz);
-
-		off = 0;
-		desc = &table[dxx];
-		for (;;) {
-			flags = le16toh(desc->flags);
-			if (write_mem(desc->addr, rnd_data + off, desc->len)) {
-				log_warnx("viornd: can't write random data @ 0x%llx",
-				    desc->addr);
-				free(rnd_data);
-				goto reset;
-			}
-			off += desc->len;
-			if ((flags & VRING_DESC_F_NEXT) == 0)
-				break;
-			next = le16toh(desc->next);
-			desc = &table[next];
-		}
-		free(rnd_data);
-
-		uidx = used->idx & vq_info->mask;
-		used->ring[uidx].id = dxx;
-		used->ring[uidx].len = sz;
-		__sync_synchronize();
-		used->idx++;
-		vq_info->last_avail++;
-		ret = 1;
+		off += desc->len;
 	}
+	free(buf);
+	*len = sz;
 
-	if (ret && !(avail->flags & VRING_AVAIL_F_NO_INTERRUPT))
-		viornd.isr = 1;
-	else
-		ret = 0;
-
-	return (ret);
-
-reset:
-	dev->status |= DEVICE_NEEDS_RESET;
-	dev->isr |= VIRTIO_CONFIG_ISR_CONFIG_CHANGE;
-	return (1);
+	return (0);
 }
 
 static int
@@ -879,7 +827,7 @@ static int
 virtio_io_notify(int dir, uint16_t reg, uint32_t *data, uint8_t *intr,
     void *arg, uint8_t sz)
 {
-	int raise_intr = 0;
+	int raise_intr = 0, rv;
 	struct virtio_dev *dev = (struct virtio_dev *)arg;
 	uint16_t vq_idx = (uint16_t)(0x0000ffff & *data);
 
@@ -907,7 +855,15 @@ virtio_io_notify(int dir, uint16_t reg, uint32_t *data, uint8_t *intr,
 
 	switch (dev->device_id) {
 	case PCI_PRODUCT_VIRTIO_ENTROPY:
-		raise_intr = viornd_notifyq(dev, vq_idx);
+		rv = virtio_notifyq(dev, vq_idx);
+		if (rv == 1)
+			dev->isr |= 1;
+		else if (rv == -1) {
+			dev->status |= DEVICE_NEEDS_RESET;
+			dev->isr |= VIRTIO_CONFIG_ISR_CONFIG_CHANGE;
+			vq_idx = VIODEV_QUEUE_CONFIG;
+		}
+		raise_intr = (rv == 0 ? 0 : 1);
 		break;
 	case PCI_PRODUCT_VIRTIO_VMMCI:
 		/* Does not use a virtqueue. */
@@ -1364,6 +1320,7 @@ virtio_init(struct vmd_vm *vm, int child_cdrom,
 	}
 	virtio_dev_init(vm, &viornd, id, VIORND_QUEUE_SIZE_DEFAULT,
 	    VIRTIO_RND_QUEUES, VIRTIO_F_VERSION_1);
+	viornd.vq[0].handler = viornd_handler;
 
 	bar_id = pci_add_bar(id, PCI_MAPREG_TYPE_IO, virtio_io_dispatch,
 	    &viornd);
@@ -1800,6 +1757,8 @@ virtio_dev_launch(struct vmd_vm *vm, struct virtio_dev *dev)
 		bzero(&dev_copy.async_iev, sizeof(dev_copy.async_iev));
 		bzero(&dev_copy.sync_iev, sizeof(dev_copy.sync_iev));
 		bzero(&dev_copy.dev_next, sizeof(dev_copy.dev_next));
+		for (i = 0; i < nitems(dev_copy.vq); i++)
+			dev_copy.vq[i].handler = NULL;
 		sz = atomicio(vwrite, sync_fds[0], &dev_copy, sizeof(dev_copy));
 		if (sz != sizeof(dev_copy)) {
 			log_warnx("%s: failed to send device", __func__);
@@ -2268,4 +2227,121 @@ vionet_hostmac_read(struct imsg *imsg, struct vionet_dev *dev)
 {
 	if (imsg_get_data(imsg, dev->hostmac, sizeof(dev->hostmac)))
 		fatal("%s", __func__);
+}
+
+int
+virtio_notifyq(struct virtio_dev *dev, uint16_t vq_idx)
+{
+	struct virtio_desc_chain chain;
+	struct virtio_vq_info *vq_info;
+	struct vring_desc *table;
+	struct vring_avail *avail;
+	struct vring_used *used;
+	uint16_t pending;
+	int notify = 0;
+
+	if (vq_idx >= dev->num_queues) {
+		log_debug("invalid virtqueue index %u", vq_idx);
+		return (0);
+	}
+
+	vq_info = &dev->vq[vq_idx];
+	if (!vq_info->vq_enabled) {
+		log_debug("virtqueue not enabled");
+		return (0);
+	}
+
+	/* TODO: is vq_info locked? could this mutate? */
+	if (vq_info->q_hva == NULL || vq_info->q_avail_hva == NULL ||
+	    vq_info->q_used_hva == NULL)
+		fatalx("%s: null vring", __func__);
+
+	table = (struct vring_desc *)(vq_info->q_hva);
+	avail = vq_info->q_avail_hva;
+	used = vq_info->q_used_hva;
+
+	/*
+	 * Only process currently pending entries, even if more arrive
+	 * while processing.
+	 */
+	pending = (uint16_t)(avail->idx - vq_info->last_avail);
+	if (pending > vq_info->qs) {
+		log_debug("invalid available ring index");
+		return (-1);
+	}
+
+	/* XXX fence avail->idx? */
+
+	for (; pending != 0; pending--) {
+		uint16_t idx, used_idx;
+		uint32_t len;
+
+		idx = avail->ring[vq_info->last_avail & vq_info->mask];
+		used_idx = used->idx & vq_info->mask;
+
+		if (virtio_get_chain(table, idx, vq_info->qs, &chain) != 0)
+			return (-1);
+
+		if (vq_info->handler(dev, &chain, &len) != 0) {
+			/* Something went wrong. */
+			return (-1);
+		}
+
+		used->ring[used_idx].id = idx;
+		used->ring[used_idx].len = len;
+		__sync_synchronize();
+		used->idx++;
+		vq_info->last_avail++;
+		notify = 1;
+	}
+
+	if (!notify)
+		return (0);
+
+	/*
+	 * Publish used->idx before checking interrupt suppression. A
+	 * driver that enables interrupts and rechecks used->idx must
+	 * either see the completion or receive an interrupt.
+	 */
+	__sync_synchronize();
+	return (!(avail->flags & VRING_AVAIL_F_NO_INTERRUPT));
+}
+
+static int
+virtio_get_chain(const struct vring_desc *table, uint16_t head,
+    uint32_t qsize, struct virtio_desc_chain *chain)
+{
+	uint16_t idx, n;
+
+	if (table == NULL || chain == NULL || head >= qsize)
+		return (-1);
+	if (qsize > VIRTIO_QUEUE_SIZE_MAX)
+		return (-1);
+
+	for (n = 0, idx = head; n < qsize; n++) {
+		struct vring_desc *desc = &chain->desc[n];
+		memcpy(desc, &table[idx], sizeof(*desc));
+
+		desc->flags = le16toh(desc->flags);
+		desc->next = le16toh(desc->next);
+
+		/* Reject unsupported indirect descriptors. */
+		if (desc->flags & VRING_DESC_F_INDIRECT)
+			return (-1);
+
+		if (!(desc->flags & VRING_DESC_F_NEXT))
+			break;
+
+		/* A "next" descriptor when at queue size indicates a cycle. */
+		if (n + 1 == qsize)
+			return (-1);
+
+		/* "next" must be within bounds of the table. */
+		if (desc->next >= qsize)
+			return (-1);
+		idx = desc->next;
+	}
+
+	chain->len = n + 1;
+	return (0);
 }

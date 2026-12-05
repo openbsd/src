@@ -1,4 +1,4 @@
-/*	$OpenBSD: vioblk.c,v 1.39 2026/11/09 19:34:04 hshoexer Exp $	*/
+/*	$OpenBSD: vioblk.c,v 1.40 2026/12/05 02:02:12 dv Exp $	*/
 
 /*
  * Copyright (c) 2023 Dave Voutila <dv@openbsd.org>
@@ -38,12 +38,13 @@ struct iovec io_v[VIRTIO_QUEUE_SIZE_MAX];
 
 static const char *disk_type(enum vm_disk_fmt);
 static uint32_t vioblk_read(struct virtio_dev *, struct viodev_msg *, int *);
-static int vioblk_write(struct virtio_dev *, struct viodev_msg *);
+static void vioblk_write(struct virtio_dev *, struct viodev_msg *);
 static uint32_t vioblk_dev_read(struct virtio_dev *, struct viodev_msg *);
 
-static int vioblk_notifyq(struct virtio_dev *, uint16_t);
-static ssize_t vioblk_io(struct vioblk_dev *, struct virtio_vq_info *, int,
-    uint64_t, struct vring_desc *, struct vring_desc **);
+static int vioblk_handler(struct virtio_dev *, struct virtio_desc_chain *,
+    uint32_t *);
+static ssize_t vioblk_io(struct vioblk_dev *, struct iovec *, int, uint64_t,
+    int);
 
 static void dev_dispatch_vm(int, short, void *);
 static void handle_sync_io(int, short, void *);
@@ -153,6 +154,9 @@ vioblk_main(int fd, int vm_fd)
 	log_debug("%s: initialized vioblk%d with %s image (capacity=%lld)",
 	    __func__, vioblk->idx, disk_type(type), vioblk->capacity);
 
+	/* Wire up virtqueue handler. */
+	dev.vq[0].handler = vioblk_handler;
+
 	/* Initialize libevent so we can start wiring event handlers. */
 	event_init();
 
@@ -243,156 +247,138 @@ vioblk_cmd_name(uint32_t type)
 }
 
 /*
- * Process virtqueue notifications. If an unrecoverable error occurs, puts
- * device into a "needs reset" state.
+ * Process a block request.
  *
- * Returns 1 if an we need to assert an IRQ.
+ * Sets *len to the number of bytes written from the start of the first
+ * writable buffer supplied to the device. (*len may be zero when no data
+ * was transferrable to the guest memory even while writing a status byte.)
+ *
+ * Returns 0 on success, -1 on error indicating the device needs a reset.
  */
 static int
-vioblk_notifyq(struct virtio_dev *dev, uint16_t vq_idx)
+vioblk_handler(struct virtio_dev *dev, struct virtio_desc_chain *chain,
+    uint32_t *len)
 {
-	uint32_t cmd_len;
-	uint16_t idx, cmd_desc_idx;
-	uint8_t ds;
+	uint8_t *status;
 	ssize_t sz;
-	int is_write, notify = 0;
-	char *vr;
-	size_t i;
-	struct vring_desc *table, *desc;
-	struct vring_avail *avail;
-	struct vring_used *used;
-	struct virtio_blk_req_hdr *cmd;
-	struct virtio_vq_info *vq_info;
+	int is_write;
+	size_t i, iov_len, iov_sz;
+	struct iovec *iov;
+	struct vring_desc *desc;
+	struct virtio_blk_req_hdr cmd;
 	struct vioblk_dev *vioblk = &dev->vioblk;
 
-	/* Invalid queue? */
-	if (vq_idx >= dev->num_queues)
-		return (0);
+	*len = 0;
 
-	vq_info = &dev->vq[vq_idx];
-	idx = vq_info->last_avail;
-	vr = vq_info->q_hva;
-	if (vr == NULL || vq_info->q_avail_hva == NULL ||
-	    vq_info->q_used_hva == NULL)
-		fatalx("%s: null vring", __func__);
-
-	/* Locate the independently mapped split virtqueue areas. */
-	table = (struct vring_desc *)(vr);
-	avail = vq_info->q_avail_hva;
-	used = vq_info->q_used_hva;
-
-	while (idx != avail->idx) {
-		/* Retrieve Command descriptor. */
-		cmd_desc_idx = avail->ring[idx & vq_info->mask];
-		if (cmd_desc_idx >= vq_info->qs) {
-			log_warnx("%s: invalid head descriptor index",
-			    __func__);
-			goto reset;
-		}
-		if (!virtio_desc_chain_valid(vq_info, table, cmd_desc_idx)) {
-			log_warnx("%s: invalid descriptor chain", __func__);
-			goto reset;
-		}
-		desc = &table[cmd_desc_idx];
-		cmd_len = desc->len;
-
-		/*
-		 * Validate Command descriptor. It should be chained to another
-		 * descriptor and not be itself writable.
-		 */
-		if ((desc->flags & VRING_DESC_F_NEXT) == 0) {
-			log_warnx("%s: unchained cmd descriptor", __func__);
-			goto reset;
-		}
-		if (DESC_WRITABLE(desc)) {
-			log_warnx("%s: invalid cmd descriptor state", __func__);
-			goto reset;
-		}
-
-		/* Retrieve the vioblk command request. */
-		cmd = hvaddr_mem(desc->addr, sizeof(*cmd));
-		if (cmd == NULL)
-			goto reset;
-
-		/* Advance to the 2nd descriptor. */
-		desc = &table[desc->next & vq_info->mask];
-
-		/* Process each available command & chain. */
-		switch (cmd->type) {
-		case VIRTIO_BLK_T_IN:
-		case VIRTIO_BLK_T_OUT:
-			/* Read (IN) & Write (OUT) */
-			is_write = (cmd->type == VIRTIO_BLK_T_OUT) ? 1 : 0;
-			sz = vioblk_io(vioblk, vq_info, is_write,
-			    cmd->sector, table, &desc);
-			if (sz == -1)
-				ds = VIRTIO_BLK_S_IOERR;
-			else
-				ds = VIRTIO_BLK_S_OK;
-			break;
-		case VIRTIO_BLK_T_GET_ID:
-			/*
-			 * We don't support this command yet. While it's not
-			 * officially part of the virtio spec (will be in v1.2)
-			 * there's no feature to negotiate. Linux drivers will
-			 * often send this command regardless.
-			 */
-			ds = VIRTIO_BLK_S_UNSUPP;
-			break;
-		default:
-			log_warnx("%s: unsupported vioblk command %d", __func__,
-			    cmd->type);
-			ds = VIRTIO_BLK_S_UNSUPP;
-			break;
-		}
-
-		/* Advance to the end of the chain, if needed. */
-		i = 0;
-		while (desc->flags & VRING_DESC_F_NEXT) {
-			desc = &table[desc->next & vq_info->mask];
-			if (++i >= vq_info->qs) {
-				/*
-				 * If we encounter an infinite/looping chain,
-				 * not much we can do but say we need a reset.
-				 */
-				log_warnx("%s: descriptor chain overflow",
-				    __func__);
-				goto reset;
-			}
-		}
-
-		/* Provide the status of our command processing. */
-		if (!DESC_WRITABLE(desc)) {
-			log_warnx("%s: status descriptor unwritable", __func__);
-			goto reset;
-		}
-		/* Overkill as ds is 1 byte, but validates gpa. */
-		if (write_mem(desc->addr, &ds, sizeof(ds)))
-			log_warnx("%s: can't write device status data "
-			    "@ 0x%llx",__func__, desc->addr);
-
-		dev->isr |= 1;
-		notify = 1;
-
-		used->ring[used->idx & vq_info->mask].id = cmd_desc_idx;
-		used->ring[used->idx & vq_info->mask].len = cmd_len;
-
-		__sync_synchronize();
-		used->idx++;
-		idx++;
+	/* At minimum, virtio block uses 2 descriptors: command & status. */
+	if (chain->len < 2) {
+		log_warnx("descriptor chain too short");
+		return (-1);
 	}
 
-	vq_info->last_avail = idx;
-	return (notify);
+	/* The last descriptor must always be writable and at least 1 byte. */
+	desc = &chain->desc[chain->len - 1];
+	if (!(desc->flags & VRING_DESC_F_WRITE) || desc->len == 0)
+		return (-1);
+	status = hvaddr_mem(desc->addr, sizeof(*status));
+	if (status == NULL)
+		return (-1);
 
-reset:
-	/*
-	 * When setting the "needs reset" flag, the driver is notified
-	 * via a configuration change interrupt.
-	 */
-	dev->status |= DEVICE_NEEDS_RESET;
-	dev->isr |= VIRTIO_CONFIG_ISR_CONFIG_CHANGE;
-	return (1);
+	/* Extract the command from the first descriptor. */
+	desc = &chain->desc[0];
+	if (desc->flags & VRING_DESC_F_WRITE) {
+		log_warnx("invalid cmd descriptor flags");
+		return (-1);
+	}
+	if (desc->len != sizeof(cmd)) {
+		log_warnx("invalid cmd descriptor size");
+		return (-1);
+	}
+	if (read_mem(desc->addr, &cmd, sizeof(cmd)))
+		return (-1);
+
+	/* Process the command. */
+	switch (cmd.type) {
+	case VIRTIO_BLK_T_IN:
+	case VIRTIO_BLK_T_OUT:
+		/* Read (IN) & Write (OUT) */
+		is_write = (cmd.type == VIRTIO_BLK_T_OUT) ? 1 : 0;
+		if (chain->len < 3) {
+			log_warnx("descriptor chain too short for '%s' command",
+			    is_write ? "out" : "in");
+			return (-1);
+		}
+
+		/*
+		 * Convert the data descriptors to an iovec, skipping the
+		 * command descriptor and ignoring the status descriptor at
+		 * the end of the chain. */
+		iov_sz = 0;
+		iov_len = 0;
+		for (i = 1; i < chain->len - 1; i++) {
+			desc = &chain->desc[i];
+			iov = &io_v[i - 1];
+
+			/* OUT need readable descriptors, IN need writable. */
+			if ((is_write && (desc->flags & VRING_DESC_F_WRITE)) ||
+			    (!is_write && !(desc->flags & VRING_DESC_F_WRITE)))
+			{
+				log_warnx("invalid data descriptor flags");
+				return (-1);
+			}
+
+			iov->iov_len = (size_t)desc->len;
+			iov->iov_base = hvaddr_mem(desc->addr, desc->len);
+			if (iov->iov_base == NULL) {
+				log_warn("invalid descriptor address");
+				return (-1);
+			}
+			iov_sz += iov->iov_len;
+			iov_len++;
+		}
+
+		/* Reject reads that violate virtio sizing. */
+		if (!is_write && iov_sz >= UINT32_MAX)
+			return (-1);
+
+		sz = vioblk_io(vioblk, io_v, iov_len, cmd.sector, is_write);
+		if (sz >= 0 && (size_t)sz == iov_sz) {
+			*status = VIRTIO_BLK_S_OK;
+			*len = is_write ? 1 : sz + 1;
+		} else if (sz >= 0) {
+			/* Under-read or under-write. */
+			*status = VIRTIO_BLK_S_IOERR;
+			*len = is_write ? 1 : sz;
+		} else {
+			*status = VIRTIO_BLK_S_IOERR;
+			*len = is_write ? 1 : 0;
+		}
+		break;
+	case VIRTIO_BLK_T_GET_ID:
+		/* Fallthrough */
+	default:
+		/*
+		 * Assume guest is writing data unless we see a writable
+		 * data descriptor. Technically, all data descriptors
+		 * should be either readable or writable, but since this
+		 * is an unsupported command we will ignore that issue.
+		 */
+		is_write = 1;
+		if (chain->len > 2) {
+			for (i = 1; i < chain->len - 1; i++) {
+				desc = &chain->desc[i];
+				if (desc->flags & VRING_DESC_F_WRITE) {
+					is_write = 0;
+					break;
+				}
+			}
+		}
+		*status = VIRTIO_BLK_S_UNSUPP;
+		*len = is_write ? 1 : 0;
+		break;
+	}
+
+	return (0);
 }
 
 static void
@@ -520,10 +506,7 @@ handle_sync_io(int fd, short event, void *arg)
 			break;
 		case VIODEV_MSG_IO_WRITE:
 			/* Write IO: no reply needed, but maybe an irq assert */
-			if (vioblk_write(dev, &msg))
-				virtio_assert_irq(dev, 0,
-				    (dev->isr & VIRTIO_CONFIG_ISR_CONFIG_CHANGE) ?
-				    VIODEV_QUEUE_CONFIG : (uint16_t)msg.data);
+			vioblk_write(dev, &msg);
 			break;
 		case VIODEV_MSG_SHUTDOWN:
 			event_del(&dev->sync_iev.ev);
@@ -536,13 +519,13 @@ handle_sync_io(int fd, short event, void *arg)
 	imsg_event_add(iev);
 }
 
-static int
+static void
 vioblk_write(struct virtio_dev *dev, struct viodev_msg *msg)
 {
+	int rv;
 	uint32_t data = msg->data;
-	uint16_t reg = msg->reg;
+	uint16_t reg = msg->reg, vq_idx;
 	uint8_t sz = msg->io_sz;
-	int intr = 0;
 
 	switch (reg & 0xFF00) {
 	case VIO1_CFG_BAR_OFFSET:
@@ -552,7 +535,16 @@ vioblk_write(struct virtio_dev *dev, struct viodev_msg *msg)
 		/* Ignore all writes to device configuration registers. */
 		break;
 	case VIO1_NOTIFY_BAR_OFFSET:
-		intr = vioblk_notifyq(dev, (uint16_t)(msg->data));
+		vq_idx = (uint16_t)msg->data;
+		rv = virtio_notifyq(dev, vq_idx);
+		if (rv == 1) {
+			dev->isr |= 1;
+			virtio_assert_irq(dev, 0, vq_idx);
+		} else if (rv == -1) {
+			dev->status |= DEVICE_NEEDS_RESET;
+			dev->isr |= VIRTIO_CONFIG_ISR_CONFIG_CHANGE;
+			virtio_assert_irq(dev, 0, VIODEV_QUEUE_CONFIG);
+		}
 		break;
 	case VIO1_ISR_BAR_OFFSET:
 		/* Ignore writes to ISR. */
@@ -560,8 +552,6 @@ vioblk_write(struct virtio_dev *dev, struct viodev_msg *msg)
 	default:
 		log_debug("%s: no handler for reg 0x%04x", __func__, reg);
 	}
-
-	return (intr);
 }
 
 static uint32_t
@@ -642,55 +632,22 @@ vioblk_dev_read(struct virtio_dev *dev, struct viodev_msg *msg)
 }
 
 /*
- * Emulate read/write io. Walks the descriptor chain, collecting io work and
- * then emulates the read or write.
+ * Emulate io based on the type of disk backend (raw or qcow2).
  *
- * On success, returns bytes read/written.
- * On error, returns -1 and descriptor (desc) remains at its current position.
+ * Returns the number of bytes transferred, which may be less than
+ * requested, or -1 on error.
  */
 static ssize_t
-vioblk_io(struct vioblk_dev *dev, struct virtio_vq_info *vq_info, int is_write,
-    uint64_t sector, struct vring_desc *desc_tbl, struct vring_desc **desc)
+vioblk_io(struct vioblk_dev *dev, struct iovec *iov, int iovcnt,
+    uint64_t sector, int is_write)
 {
-	struct iovec *iov = NULL;
 	off_t offset;
-	ssize_t sz = 0;
-	size_t io_idx = 0;		/* Index into iovec workqueue. */
-	size_t xfer_sz = 0;		/* Total accumulated io bytes. */
+	size_t xfer_sz;
+	ssize_t sz;
 
-	do {
-		iov = &io_v[io_idx];
-
-		/*
-		 * Reads require writable descriptors. Writes require
-		 * non-writeable descriptors.
-		 */
-		if ((!is_write) ^ DESC_WRITABLE(*desc)) {
-			log_warnx("%s: invalid descriptor for %s command",
-			    __func__, is_write ? "write" : "read");
-			return (-1);
-		}
-
-		/* Collect the IO segment information. */
-		iov->iov_len = (size_t)(*desc)->len;
-		iov->iov_base = hvaddr_mem((*desc)->addr, iov->iov_len);
-		if (iov->iov_base == NULL)
-			return (-1);
-
-		/* Move our counters. */
-		xfer_sz += iov->iov_len;
-		io_idx++;
-
-		/* Guard against infinite chains */
-		if (io_idx >= nitems(io_v)) {
-			log_warnx("%s: descriptor table "
-			    "invalid", __func__);
-			return (-1);
-		}
-
-		/* Advance to the next descriptor. */
-		*desc = &desc_tbl[(*desc)->next & vq_info->mask];
-	} while ((*desc)->flags & VRING_DESC_F_NEXT);
+	xfer_sz = 0;
+	for (int i = 0; i < iovcnt; i++)
+		xfer_sz += iov[i].iov_len;
 
 	if (sector > dev->capacity ||
 	    xfer_sz > (dev->capacity - sector) * VIRTIO_BLK_SECTOR_SIZE) {
@@ -713,14 +670,13 @@ vioblk_io(struct vioblk_dev *dev, struct virtio_vq_info *vq_info, int is_write,
 
 	/* Emulate the Read or Write operation. */
 	if (is_write)
-		sz = dev->file.pwritev(dev->file.p, io_v, io_idx, offset);
+		sz = dev->file.pwritev(dev->file.p, iov, iovcnt, offset);
 	else
-		sz = dev->file.preadv(dev->file.p, io_v, io_idx, offset);
+		sz = dev->file.preadv(dev->file.p, iov, iovcnt, offset);
 	if (sz != (ssize_t)xfer_sz) {
 		log_warnx("%s: %s failure at offset 0x%llx, xfer_sz=%zu, "
 		    "sz=%ld", __func__, (is_write ? "write" : "read"), offset,
 		    xfer_sz, sz);
-		return (-1);
 	}
 
 	return (sz);
