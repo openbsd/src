@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile.inc,v 1.10 2024/02/03 15:58:34 beck Exp $
+# $OpenBSD: Makefile.inc,v 1.11 2026/12/05 15:15:26 tb Exp $
 
 .PATH:			${.CURDIR}/..
 
@@ -50,6 +50,8 @@ CLEANFILES +=		127.0.0.1.{crt,key} \
 ca.crt fake-ca.crt:
 	openssl req -batch -new \
 	    -subj /L=OpenBSD/O=tls-regress/OU=ca/CN=root/ \
+	    -addext 'basicConstraints = CA:TRUE' \
+	    -addext 'keyUsage = keyCertSign,cRLSign' \
 	    -nodes -newkey rsa -keyout ${@:R}.key -x509 -out $@
 
 client.req server.req:
