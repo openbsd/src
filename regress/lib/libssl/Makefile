@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.58 2025/02/01 12:27:11 jsing Exp $
+#	$OpenBSD: Makefile,v 1.59 2026/12/05 09:20:47 tb Exp $
 
 SUBDIR += api
 SUBDIR += asn1
@@ -27,7 +27,8 @@ SUBDIR += verify
 
 # Things that take a long time should go below here. 
 SUBDIR += openssl-ruby
-SUBDIR += rust-openssl
+# broken by v1 certs and rust-dev
+#SUBDIR += rust-openssl
 SUBDIR += tlsfuzzer
 SUBDIR += interop
 
