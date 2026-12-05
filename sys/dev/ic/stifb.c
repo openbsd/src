@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.4 2026/12/03 16:45:59 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.5 2026/12/05 15:40:34 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -57,7 +57,6 @@ struct stifb_softc {
 	struct sti_font		 sc_curfont;
 	struct sti_cfg		 sc_cfg;
 	struct sti_ecfg		 sc_ecfg;
-	u_int8_t		 name[STI_DEVNAME_LEN];
 
 	const void		*sc_romfont;	/* ROM font copy in memory... */
 	u_int			 sc_fontmaxcol;/* ...or in off-screen area */
@@ -67,8 +66,6 @@ struct stifb_softc {
 				 sc_gcmap[STI_NCMAP],
 				 sc_bcmap[STI_NCMAP];
 
-	u_int16_t		 fbheight, fbwidth;
-	u_int16_t		 oheight, owidth;	/* offscreen size */
 	bus_addr_t		 fbaddr;
 	bus_size_t		 fblen;
 
@@ -164,7 +161,8 @@ int32_t	stifb_gvid(void *, uint32_t, uint32_t *);
 int	stifb_screen_setup_internal(struct sti_rom *, struct sti_cfg *,
 	    struct sti_ecfg *, struct sti_inqconfout *,
 	    struct sti_einqconfout *);
-int	stifb_screen_setup(struct stifb_softc *, bus_space_handle_t, int,
+int	stifb_screen_setup(struct stifb_softc *, bus_space_handle_t,
+	    struct sti_inqconfout *, struct sti_einqconfout *, int,
 	    const char *);
 
 int	ngle_default_putcmap(struct stifb_softc *, u_int, u_int);
@@ -437,14 +435,13 @@ fail:
 }
 
 int
-stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
+stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh,
+    struct sti_inqconfout *inq, struct sti_einqconfout *einq, int flags,
     const char *devname)
 {
 	struct sti_rom *rom = sc->sc_rom;
 	bus_space_tag_t memt = rom->memt;
 	struct sti_dd *dd = &rom->rom_dd;
-	struct sti_inqconfout inq;
-	struct sti_einqconfout einq;
 	int error, i;
 	u_int fontindex = 0;
 
@@ -452,22 +449,12 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 	sc->fblen = rom->sizes[1];
 
 	if ((error = stifb_screen_setup_internal(rom,
-	    &sc->sc_cfg, &sc->sc_ecfg, &inq, &einq)) != 0)
+	    &sc->sc_cfg, &sc->sc_ecfg, inq, einq)) != 0)
 		return (error);
 
 	/* update sc_cfg in case we had to rectify the geometry above */
-	sc->sc_cfg.oscr_width = inq.owidth;
-	sc->sc_cfg.oscr_height = inq.oheight;
-
-	/*
-	 * Save a few fields to report in dmesg later.
-	 */
-	sc->fbheight = inq.fbheight;
-	sc->fbwidth = inq.fbwidth;
-	sc->oheight = inq.oheight;
-	sc->owidth = inq.owidth;
-	bcopy(inq.name, sc->name, sizeof(sc->name));
-	sc->sc_bpp = inq.bppu;
+	sc->sc_cfg.oscr_width = inq->owidth;
+	sc->sc_cfg.oscr_height = inq->oheight;
 
 	if ((error = stifb_init(rom, &sc->sc_cfg, STI_TEXTMODE | flags))) {
 		printf(": can not initialize (%d)\n", error);
@@ -476,9 +463,9 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 #ifdef STIDEBUG
 	printf("%s: conf: bpp=%d planes=%d attr=%b\n"
 	    "  crt=0x%x:0x%x:0x%x hw=0x%x:0x%x:0x%x\n%s",
-	    devname, inq.bpp, inq.planes, inq.attributes, STI_INQCONF_BITS,
-	    einq.crt_config[0], einq.crt_config[1], einq.crt_config[2],
-	    einq.crt_hw[0], einq.crt_hw[1], einq.crt_hw[2], devname);
+	    devname, inq->bpp, inq->planes, inq->attributes, STI_INQCONF_BITS,
+	    einq->crt_config[0], einq->crt_config[1], einq->crt_config[2],
+	    einq->crt_hw[0], einq->crt_hw[1], einq->crt_hw[2], devname);
 #endif
 
 	/*
@@ -526,7 +513,7 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 #endif
 	}
 
-	if ((error = stifb_fetchfonts(sc, romh, &inq, dd->dd_fntaddr, fontindex,
+	if ((error = stifb_fetchfonts(sc, romh, inq, dd->dd_fntaddr, fontindex,
 	    devname)) != 0) {
 		printf(": cannot fetch fonts (%d)\n", error);
 		goto fail;
@@ -542,8 +529,8 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh, int flags,
 	 */
 
 	strlcpy(sc->sc_wsd.name, "std", sizeof(sc->sc_wsd.name));
-	sc->sc_wsd.ncols = inq.width / sc->sc_curfont.width;
-	sc->sc_wsd.nrows = inq.height / sc->sc_curfont.height;
+	sc->sc_wsd.ncols = inq->width / sc->sc_curfont.width;
+	sc->sc_wsd.nrows = inq->height / sc->sc_curfont.height;
 	sc->sc_wsd.textops = &stifb_emulops;
 	sc->sc_wsd.fontwidth = sc->sc_curfont.width;
 	sc->sc_wsd.fontheight = sc->sc_curfont.height;
@@ -1501,6 +1488,8 @@ stifb_attach(struct device *parent, struct device *self, void *aux)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)self;
 	struct sti_attach_args *saa = (struct sti_attach_args *)aux;
+	struct sti_inqconfout inq;
+	struct sti_einqconfout einq;
 	struct sti_font *fp;
 	int flags = saa->console ?  0 : STI_CLEARSCR;
 	struct wsemuldisplaydev_attach_args waa = {};
@@ -1509,12 +1498,18 @@ stifb_attach(struct device *parent, struct device *self, void *aux)
 	if (sti_code_setup(saa->rom, saa->rom->memt, saa->romh,
 	    self->dv_xname) != 0)
 		return;
-	if (stifb_screen_setup(sc, saa->romh, flags, self->dv_xname) != 0)
+	if (stifb_screen_setup(sc, saa->romh, &inq, &einq, flags,
+	    self->dv_xname) != 0)
 		return;
 
-	printf(": %s, %dx%d frame buffer, %dx%dx%d display\n",
-	    sc->name, sc->fbwidth, sc->fbheight,
-	    sc->sc_cfg.scr_width, sc->sc_cfg.scr_height, sc->sc_bpp);
+	printf(": %s, %dx%dx%d frame buffer",
+	    inq.name, inq.fbwidth, inq.fbheight, inq.bppu);
+	if (inq.fbwidth != inq.width || inq.fbheight != inq.height ||
+	    inq.bppu != inq.bpp)
+		printf(", %dx%dx%d display", inq.width, inq.height, inq.bpp);
+	printf("\n");
+
+	sc->sc_bpp = inq.bppu;
 
 	fp = &sc->sc_curfont;
 	printf("%s: %dx%d font type %d, %d bpc, charset %d-%d\n",
