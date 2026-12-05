@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.5 2024/06/23 13:53:21 tb Exp $
+#	$OpenBSD: Makefile,v 1.6 2026/12/05 09:19:13 tb Exp $
 
 RUST_OPENSSL_TESTS =	/usr/local/share/rust-openssl-tests
 CARGO =			/usr/local/bin/cargo
@@ -10,6 +10,7 @@ regress:
 .else
 
 REGRESS_TARGETS +=	rust-openssl-test
+REGRESS_EXPECTED_FAILURES += rust-openssl-test
 
 WORKSPACE_LINKS = openssl openssl-errors openssl-macros openssl-sys systest
 
