@@ -1,4 +1,4 @@
-/* 	$OpenBSD: test_sshkey.c,v 1.37 2026/12/05 23:47:47 djm Exp $ */
+/* 	$OpenBSD: test_sshkey.c,v 1.38 2026/12/06 00:10:07 djm Exp $ */
 /*
  * Regress test for sshkey.h key management API
  *
@@ -759,7 +759,6 @@ sshkey_tests(void)
 	sshbuf_free(b);
 	TEST_DONE();
 
-#ifdef ENABLE_SK
 	TEST_START("ECDSA384-SK properties and helpers");
 	k1 = sshkey_new(KEY_ECDSA_P384_SK);
 	ASSERT_PTR_NE(k1, NULL);
@@ -879,7 +878,6 @@ sshkey_tests(void)
 	sshkey_free(k2);
 	k1 = k2 = NULL;
 	TEST_DONE();
-#endif /* ENABLE_SK */
 }
 
 void
