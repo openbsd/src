@@ -1,4 +1,4 @@
-/* $OpenBSD: sshkey.c,v 1.171 2026/12/06 00:23:40 djm Exp $ */
+/* $OpenBSD: sshkey.c,v 1.172 2026/12/06 01:24:14 djm Exp $ */
 /*
  * Copyright (c) 2000, 2001 Markus Friedl.  All rights reserved.
  * Copyright (c) 2008 Alexander von Gernler.  All rights reserved.
@@ -262,8 +262,8 @@ key_type_is_ecdsa_variant(int type)
 	switch (type) {
 	case KEY_ECDSA:
 	case KEY_ECDSA_CERT:
-	case KEY_ECDSA_SK:
-	case KEY_ECDSA_SK_CERT:
+	case KEY_ECDSA_P256_SK:
+	case KEY_ECDSA_P256_SK_CERT:
 	case KEY_ECDSA_P384_SK:
 	case KEY_ECDSA_P384_SK_CERT:
 		return 1;
@@ -305,7 +305,7 @@ sshkey_match_keyname_to_sigalgs(const char *keyname, const char *sigalgs)
 		    sigalgs, 0) == 1 ||
 		    match_pattern_list("rsa-sha2-512-cert-v01@openssh.com",
 		    sigalgs, 0) == 1;
-	} else if (sshkey_type_plain(ktype) == KEY_ECDSA_SK ||
+	} else if (sshkey_type_plain(ktype) == KEY_ECDSA_P256_SK ||
 	    sshkey_type_plain(ktype) == KEY_ECDSA_P384_SK) {
 		/* Match both the native and WebAuthn names for this key type. */
 		for (i = 0; keyimpls[i] != NULL; i++) {
@@ -419,7 +419,7 @@ sshkey_is_sk(const struct sshkey *k)
 	if (k == NULL)
 		return 0;
 	switch (sshkey_type_plain(k->type)) {
-	case KEY_ECDSA_SK:
+	case KEY_ECDSA_P256_SK:
 	case KEY_ECDSA_P384_SK:
 	case KEY_ED25519_SK:
 		return 1;
@@ -437,8 +437,8 @@ sshkey_type_plain(int type)
 		return KEY_RSA;
 	case KEY_ECDSA_CERT:
 		return KEY_ECDSA;
-	case KEY_ECDSA_SK_CERT:
-		return KEY_ECDSA_SK;
+	case KEY_ECDSA_P256_SK_CERT:
+		return KEY_ECDSA_P256_SK;
 	case KEY_ECDSA_P384_SK_CERT:
 		return KEY_ECDSA_P384_SK;
 	case KEY_ED25519_CERT:
@@ -463,8 +463,8 @@ sshkey_type_certified(int type)
 		return KEY_RSA_CERT;
 	case KEY_ECDSA:
 		return KEY_ECDSA_CERT;
-	case KEY_ECDSA_SK:
-		return KEY_ECDSA_SK_CERT;
+	case KEY_ECDSA_P256_SK:
+		return KEY_ECDSA_P256_SK_CERT;
 	case KEY_ECDSA_P384_SK:
 		return KEY_ECDSA_P384_SK_CERT;
 	case KEY_ED25519:
@@ -3424,7 +3424,7 @@ sshkey_private_to_fileblob(struct sshkey *key, struct sshbuf *blob,
 #endif /* WITH_OPENSSL */
 	case KEY_ED25519_SK:
 #ifdef WITH_OPENSSL
-	case KEY_ECDSA_SK:
+	case KEY_ECDSA_P256_SK:
 	case KEY_ECDSA_P384_SK:
 #endif /* WITH_OPENSSL */
 	case KEY_MLDSA44_ED25519:
