@@ -1,4 +1,4 @@
-/*	$OpenBSD: fetchname.c,v 1.5 2026/11/12 14:39:28 op Exp $	*/
+/*	$OpenBSD: fetchname.c,v 1.6 2026/12/06 13:31:44 op Exp $	*/
 
 /*
  * Copyright (c) 2026 Kirill A. Korinsky <kirill@korins.ky>
@@ -68,7 +68,7 @@ static const struct example examples[] = {
 	{ "dir/file.c \tDATE\n", 0, "dir/file.c " },
 	{ " \t\n\r\v\fdir/file.c", 0, "dir/file.c" },
 	{ "\tdir/my file.c\n", 0, "dir/my" },
-	{ " \t\n\r\v\f", 0, "" },
+	{ " \t\n\r\v\f", 0, NULL },
 	{ "", 0, NULL },
 	{ NULL, 0, NULL },
 	{ "/dev/null\tDATE\n", 0, NULL },
@@ -81,18 +81,18 @@ static const struct example examples[] = {
 	{ "file.c", 9, "file.c" },
 	{ "a///b/c", 1, "b/c" },
 	{ "a///b/c", 0, "a///b/c" },
-	{ "/a/b", 1, "a/b" },
-	{ "/a/b", 0, "/a/b" },
-	{ "../a/b", 0, "../a/b" },
-	{ "../a/b", 1, "a/b" },
-	{ "a/", 1, "a/" },
-	{ "a/\tDATE", 1, "a/" },
-	{ "a/ DATE", 1, "a/" },
+	{ "/a/b", 1, NULL },
+	{ "/a/b", 0, NULL },
+	{ "../a/b", 0, NULL },
+	{ "../a/b", 1, NULL },
+	{ "a/", 1, NULL },
+	{ "a/\tDATE", 1, NULL },
+	{ "a/ DATE", 1, NULL },
 	{ "x/dev/null", 1, "dev/null" },
 	{ ".", 0, "." },
 	{ "./test.c", 123, "test.c" },
 	{ "test.c/child.c", 123, "child.c" },
-	{ "/a/b", 123, "b" },
+	{ "/a/b", 123, NULL },
 };
 
 int
