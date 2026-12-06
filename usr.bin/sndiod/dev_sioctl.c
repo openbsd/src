@@ -1,4 +1,4 @@
-/*	$OpenBSD: dev_sioctl.c,v 1.13 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: dev_sioctl.c,v 1.14 2026/12/06 11:11:40 ratchov Exp $	*/
 /*
  * Copyright (c) 2014-2020 Alexandre Ratchov <alex@caoua.org>
  *
@@ -51,7 +51,6 @@ void
 dev_sioctl_ondesc(void *arg, struct sioctl_desc *desc, int val)
 {
 	struct dev *d = arg;
-	char *group, group_buf[CTL_NAMEMAX];
 
 	if (desc == NULL) {
 		dev_ctlsync(d);
@@ -60,17 +59,11 @@ dev_sioctl_ondesc(void *arg, struct sioctl_desc *desc, int val)
 
 	ctl_del(CTL_HW, d, &desc->addr);
 
-	if (desc->group[0] == 0)
-		group = d->name;
-	else {
-		if (xsnprintf(group_buf, CTL_NAMEMAX, "%s/%s",
-			d->name, desc->group) >= CTL_NAMEMAX)
-			return;
-		group = group_buf;
-	}
+	if (desc->group[0] != 0)
+		return;
 
 	ctl_new(CTL_HW, d, &desc->addr,
-	    desc->type, desc->display, group,
+	    desc->type, desc->display, d->name,
 	    desc->node0.name, desc->node0.unit, desc->func,
 	    desc->node1.name, desc->node1.unit, desc->maxval, val);
 }
