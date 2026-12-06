@@ -1,4 +1,4 @@
-/*	$Id: keyproc.c,v 1.20 2026/02/23 10:27:49 sthen Exp $ */
+/*	$Id: keyproc.c,v 1.21 2026/12/06 06:16:57 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -83,7 +83,7 @@ keyproc(int netsock, struct domain_c *domain)
 	void		*pp;
 	EVP_PKEY	*pkey = NULL;
 	X509_REQ	*x = NULL;
-	int		 len, rc = 0, cc, nid, newkey = 0, first;
+	int		 len, rc = 0, cc, nid, key_stat, first;
 	mode_t		 prev;
 	STACK_OF(X509_EXTENSION) *exts = NULL;
 	struct altname_c	 *ac;
@@ -95,10 +95,11 @@ keyproc(int netsock, struct domain_c *domain)
 	 * Set our umask to be maximally restrictive.
 	 */
 
+	key_stat = KEY_READY;
 	prev = umask((S_IWUSR | S_IXUSR) | S_IRWXG | S_IRWXO);
 	if ((f = fopen(keyfile, "r")) == NULL && errno == ENOENT) {
 		f = fopen(keyfile, "wx");
-		newkey = 1;
+		key_stat = KEY_NEW;
 	}
 	umask(prev);
 
@@ -116,7 +117,7 @@ keyproc(int netsock, struct domain_c *domain)
 		goto out;
 	}
 
-	if (newkey) {
+	if (key_stat == KEY_NEW) {
 		switch (domain->keytype) {
 		case KT_ECDSA:
 			if ((pkey = ec_key_create(f, keyfile)) == NULL)
@@ -248,7 +249,7 @@ keyproc(int netsock, struct domain_c *domain)
 	 * into the exit case anyway.
 	 */
 
-	if (writeop(netsock, COMM_KEY_STAT, KEY_READY) < 0)
+	if (writeop(netsock, COMM_KEY_STAT, key_stat) < 0)
 		goto out;
 	if (writestr(netsock, COMM_CERT, der64) < 0)
 		goto out;

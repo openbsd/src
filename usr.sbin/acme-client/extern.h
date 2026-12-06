@@ -1,4 +1,4 @@
-/*	$Id: extern.h,v 1.25 2026/09/07 01:55:44 jsg Exp $ */
+/*	$Id: extern.h,v 1.26 2026/12/06 06:16:57 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -54,6 +54,7 @@ enum	chngop {
 enum	keyop {
 	KEY_STOP = 0,
 	KEY_READY,
+	KEY_NEW,
 	KEY__MAX
 };
 

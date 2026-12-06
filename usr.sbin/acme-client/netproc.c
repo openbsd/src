@@ -1,4 +1,4 @@
-/*	$Id: netproc.c,v 1.49 2026/09/09 06:11:43 tb Exp $ */
+/*	$Id: netproc.c,v 1.50 2026/12/06 06:16:57 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -759,7 +759,7 @@ netproc(int kfd, int afd, int Cfd, int cfd, int dfd, int rfd,
 	struct capaths	 paths;
 	struct order	 order;
 	struct chng	*chngs = NULL;
-	long		 lval;
+	long		 lval, key_stat, revoke_resp;
 
 	memset(&paths, 0, sizeof(struct capaths));
 	memset(&c, 0, sizeof(struct conn));
@@ -798,24 +798,24 @@ netproc(int kfd, int afd, int Cfd, int cfd, int dfd, int rfd,
 		goto out;
 	}
 
-	if ((lval = readop(kfd, COMM_KEY_STAT)) == 0) {
+	if ((key_stat = readop(kfd, COMM_KEY_STAT)) == 0) {
 		rc = 1;
 		goto out;
-	} else if (lval != KEY_READY) {
+	} else if (key_stat != KEY_READY && key_stat != KEY_NEW) {
 		warnx("unknown operation from keyproc");
 		goto out;
 	}
 
-	if ((lval = readop(rfd, COMM_REVOKE_RESP)) == 0) {
+	if ((revoke_resp = readop(rfd, COMM_REVOKE_RESP)) == 0) {
 		rc = 1;
 		goto out;
-	} else if (lval != REVOKE_EXP && lval != REVOKE_OK) {
+	} else if (revoke_resp != REVOKE_EXP && revoke_resp != REVOKE_OK) {
 		warnx("unknown operation from revokeproc");
 		goto out;
 	}
 
 	/* If our certificate is up-to-date, return now. */
-	if (lval == REVOKE_OK) {
+	if (revoke_resp == REVOKE_OK && key_stat == KEY_READY) {
 		rc = 1;
 		goto out;
 	}
