@@ -1,4 +1,4 @@
-/*	$OpenBSD: lka.c,v 1.254 2026/11/06 12:09:26 op Exp $	*/
+/*	$OpenBSD: lka.c,v 1.255 2026/12/06 13:56:13 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Pierre-Yves Ritschard <pyr@openbsd.org>
@@ -93,7 +93,6 @@ lka_imsg(struct mproc *p, struct imsg *imsg)
 
 	case IMSG_GETADDRINFO:
 	case IMSG_GETNAMEINFO:
-	case IMSG_RES_QUERY:
 		resolver_dispatch_request(p, imsg);
 		return;
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: util.c,v 1.163 2026/06/18 10:50:47 martijn Exp $	*/
+/*	$OpenBSD: util.c,v 1.164 2026/12/06 13:56:13 op Exp $	*/
 
 /*
  * Copyright (c) 2000,2001 Markus Friedl.  All rights reserved.
@@ -883,7 +883,6 @@ imsg_to_str(int type)
 	CASE(IMSG_GETADDRINFO);
 	CASE(IMSG_GETADDRINFO_END);
 	CASE(IMSG_GETNAMEINFO);
-	CASE(IMSG_RES_QUERY);
 
 	CASE(IMSG_SETUP_KEY);
 	CASE(IMSG_SETUP_PEER);

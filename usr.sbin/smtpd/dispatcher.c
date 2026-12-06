@@ -1,4 +1,4 @@
-/*	$OpenBSD: dispatcher.c,v 1.7 2022/02/18 16:57:36 millert Exp $	*/
+/*	$OpenBSD: dispatcher.c,v 1.8 2026/12/06 13:56:13 op Exp $	*/
 
 /*
  * Copyright (c) 2014 Gilles Chehade <gilles@poolp.org>
@@ -43,7 +43,6 @@ dispatcher_imsg(struct mproc *p, struct imsg *imsg)
 	case IMSG_GETADDRINFO:
 	case IMSG_GETADDRINFO_END:
 	case IMSG_GETNAMEINFO:
-	case IMSG_RES_QUERY:
 		resolver_dispatch_result(p, imsg);
 		return;
 
