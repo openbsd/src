@@ -1,4 +1,4 @@
-#	$OpenBSD: rc,v 1.596 2026/09/21 02:52:29 afresh1 Exp $
+#	$OpenBSD: rc,v 1.597 2026/12/06 15:31:24 visa Exp $
 
 # System startup script run by init on autoboot or after single-user.
 # Output and error are redirected to console by init, and the console is the
@@ -147,7 +147,7 @@ make_keys() {
 
 	if [[ ! -f $_iked_key ]]; then
 		echo -n "openssl: generating iked ECDSA keys... "
-		if openssl ecparam -genkey -name prime256v1 -out $_iked_key >/dev/null 2>&1 &&
+		if openssl ecparam -genkey -name secp384r1 -out $_iked_key >/dev/null 2>&1 &&
 			chmod 600 $_iked_key &&
 			openssl ec -out $_iked_pub -in $_iked_key \
 			    -pubout >/dev/null 2>&1; then
