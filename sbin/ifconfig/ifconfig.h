@@ -1,4 +1,4 @@
-/*	$OpenBSD: ifconfig.h,v 1.9 2025/11/21 04:44:26 dlg Exp $	*/
+/*	$OpenBSD: ifconfig.h,v 1.10 2026/12/06 14:55:02 stsp Exp $	*/
 
 /*
  * Copyright (c) 2009 Claudio Jeker <claudio@openbsd.org>
@@ -88,3 +88,6 @@ void bridge_status(void);
 int bridge_rule(int, char **, int);
 
 int if_sff_info(int);
+
+int sae_get_pt(const char *, size_t, const uint8_t *, size_t,
+    uint8_t *, size_t);

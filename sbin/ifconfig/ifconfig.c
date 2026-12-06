@@ -1,4 +1,4 @@
-/*	$OpenBSD: ifconfig.c,v 1.486 2026/12/01 12:03:49 stsp Exp $	*/
+/*	$OpenBSD: ifconfig.c,v 1.487 2026/12/06 14:55:02 stsp Exp $	*/
 /*	$NetBSD: ifconfig.c,v 1.40 1997/10/01 02:19:43 enami Exp $	*/
 
 /*
@@ -184,6 +184,7 @@ struct ieee80211_join join;
 struct ieee80211_wpaparams wpa;
 struct ieee80211_wpaparams wpacur;
 struct ieee80211_wpapsk psk;
+struct ieee80211_wpasae sae;
 
 const	char *lacpmodeactive = "active";
 const	char *lacpmodepassive = "passive";
@@ -1863,6 +1864,10 @@ process_wpa_commands(void)
 		(void)strlcpy(psk.i_name, ifname, sizeof(psk.i_name));
 		if (ioctl(sock, SIOCS80211WPAPSK, (caddr_t)&psk) == -1)
 			err(1, "%s: SIOCS80211WPAPSK", psk.i_name);
+
+		(void)strlcpy(sae.i_name, ifname, sizeof(sae.i_name));
+		if (ioctl(sock, SIOCS80211WPASAE, (caddr_t)&sae) == -1)
+			warn("%s: SIOCS80211WPASAE", sae.i_name);
 	}
 
 	if (actions & A_WPAPARAMS) {
@@ -2115,6 +2120,8 @@ setifwpaprotos(const char *val, int d)
 			rval |= IEEE80211_WPA_PROTO_WPA1;
 		else if (strcasecmp(str, "wpa2") == 0)
 			rval |= IEEE80211_WPA_PROTO_WPA2;
+		else if (strcasecmp(str, "wpa3") == 0)
+			rval |= IEEE80211_WPA_PROTO_WPA3;
 		else
 			errx(1, "wpaprotos: unknown protocol: %s", str);
 		str = strtok(NULL, ",");
@@ -2159,6 +2166,8 @@ setifwpaakms(const char *val, int d)
 			rval |= IEEE80211_WPA_AKM_PSK;
 		else if (strcasecmp(str, "sha256-psk") == 0)
 			rval |= IEEE80211_WPA_AKM_SHA256_PSK;
+		else if (strcasecmp(str, "sae") == 0)
+			rval |= IEEE80211_WPA_AKM_SAE;
 		else if (strcasecmp(str, "802.1x") == 0)
 			rval |= IEEE80211_WPA_AKM_8021X;
 		else if (strcasecmp(str, "sha256-802.1x") == 0)
@@ -2173,11 +2182,21 @@ setifwpaakms(const char *val, int d)
 		errx(1, "wpaakms: no AKMs specified");
 
 	if (actions & A_JOIN) {
+		if ((rval & IEEE80211_WPA_AKM_SAE) &&
+		    join.i_wpaparams.i_protos != 0  &&
+		    (join.i_wpaparams.i_protos & IEEE80211_WPA_PROTO_WPA3) == 0)
+			warn("wpaakms: AKM \"sae\" requires wpaprotos wpa3");
+
 		join.i_wpaparams.i_akms = rval;
 		join.i_wpaparams.i_enabled = 1;
 		join.i_flags |= IEEE80211_JOIN_WPA;
 		return;
 	}
+
+	if ((rval & IEEE80211_WPA_AKM_SAE) &&
+	    wpa.i_protos != 0  &&
+	    (wpa.i_protos & IEEE80211_WPA_PROTO_WPA3) == 0)
+		warn("wpaakms: AKM \"sae\" requires wpaprotos wpa3");
 
 	setifwpa(NULL, 1);
 	wpa.i_akms = rval;
@@ -2263,6 +2282,8 @@ setifwpakey(const char *val, int d)
 	int passlen;
 
 	memset(&psk, 0, sizeof(psk));
+	memset(&sae, 0, sizeof(sae));
+
 	if ((actions & A_JOIN) == 0) 
 		setifwpa(NULL, d == -1 ? 0 : 1);
 	if (d != -1) {
@@ -2302,17 +2323,26 @@ setifwpakey(const char *val, int d)
 			if (pkcs5_pbkdf2(val, passlen, nwid.i_nwid, nwid.i_len,
 			    psk.i_psk, sizeof(psk.i_psk), 4096) != 0)
 				errx(1, "wpakey: passphrase hashing failed");
+#ifndef SMALL
+			if (sae_get_pt(val, passlen, nwid.i_nwid, nwid.i_len,
+			    sae.i_pt, sizeof(sae.i_pt)) != 0)
+				errx(1, "wpakey: passphrase hashing failed");
+			sae.i_enabled = 1;
+#endif
 		}
 		psk.i_enabled = 1;
 	} else
 		psk.i_enabled = 0;
 
 	if (actions & A_JOIN) {
-		join.i_wpaparams.i_enabled = psk.i_enabled;
+		join.i_wpaparams.i_enabled = (psk.i_enabled || sae.i_enabled);
 		join.i_flags |= IEEE80211_JOIN_WPA;
 		if (join.i_wpaparams.i_enabled) {
 			memcpy(&join.i_wpapsk, &psk, sizeof(join.i_wpapsk));
 			join.i_flags |= IEEE80211_JOIN_WPAPSK;
+
+			memcpy(&join.i_wpasae, &sae, sizeof(join.i_wpasae));
+			join.i_flags |= IEEE80211_JOIN_WPASAE;
 		}
 		return;
 	}
@@ -2437,7 +2467,7 @@ print_cipherset(u_int32_t cipherset)
 void
 print_rsnprotocol(u_int proto, u_int akm)
 {
-	if (proto & IEEE80211_WPA_PROTO_WPA2) {
+	if (proto & (IEEE80211_WPA_PROTO_WPA2 | IEEE80211_WPA_PROTO_WPA3)) {
 		if (akm & IEEE80211_WPA_AKM_SAE) {
 			if (akm == IEEE80211_WPA_AKM_SAE)
 				fputs(",wpa3", stdout);
@@ -2468,12 +2498,13 @@ print_assoc_failures(uint32_t assoc_fail)
 void
 ieee80211_status(void)
 {
-	int len, inwid, ijoin, inwkey, ipsk, ichan, ipwr;
+	int len, inwid, ijoin, inwkey, ipsk, isae, ichan, ipwr;
 	int ibssid, iwpa, assocfail = 0;
 	struct ieee80211_nwid nwid;
 	struct ieee80211_join join;
 	struct ieee80211_nwkey nwkey;
 	struct ieee80211_wpapsk psk;
+	struct ieee80211_wpasae sae;
 	struct ieee80211_power power;
 	struct ieee80211chanreq channel;
 	struct ieee80211_bssid bssid;
@@ -2500,6 +2531,10 @@ ieee80211_status(void)
 	strlcpy(psk.i_name, ifname, sizeof(psk.i_name));
 	ipsk = ioctl(sock, SIOCG80211WPAPSK, (caddr_t)&psk);
 
+	memset(&sae, 0, sizeof(sae));
+	strlcpy(sae.i_name, ifname, sizeof(sae.i_name));
+	isae = ioctl(sock, SIOCG80211WPASAE, (caddr_t)&sae);
+
 	memset(&power, 0, sizeof(power));
 	strlcpy(power.i_name, ifname, sizeof(power.i_name));
 	ipwr = ioctl(sock, SIOCG80211POWER, &power);
@@ -2518,7 +2553,7 @@ ieee80211_status(void)
 
 	/* check if any ieee80211 option is active */
 	if (inwid == 0 || ijoin == 0 || inwkey == 0 || ipsk == 0 ||
-	    ipwr == 0 || ichan == 0 || ibssid == 0 || iwpa == 0)
+	    isae == 0 || ipwr == 0 || ichan == 0 || ibssid == 0 || iwpa == 0)
 		fputs("\tieee80211:", stdout);
 	else
 		return;
@@ -2561,7 +2596,7 @@ ieee80211_status(void)
 	if (inwkey == 0 && nwkey.i_wepon > IEEE80211_NWKEY_OPEN)
 		fputs(" nwkey", stdout);
 
-	if (ipsk == 0 && psk.i_enabled)
+	if ((ipsk == 0 && psk.i_enabled) || (isae == 0 && sae.i_enabled))
 		fputs(" wpakey", stdout);
 	if (iwpa == 0 && wpa.i_enabled) {
 		const char *sep;
@@ -2571,8 +2606,12 @@ ieee80211_status(void)
 			fputs("wpa1", stdout);
 			sep = ",";
 		}
-		if (wpa.i_protos & IEEE80211_WPA_PROTO_WPA2)
+		if (wpa.i_protos & IEEE80211_WPA_PROTO_WPA2) {
 			printf("%swpa2", sep);
+			sep = ",";
+		}
+		if (wpa.i_protos & IEEE80211_WPA_PROTO_WPA3)
+			printf("%swpa3", sep);
 
 		fputs(" wpaakms ", stdout); sep = "";
 		if (wpa.i_akms & IEEE80211_WPA_AKM_PSK) {
@@ -2581,6 +2620,10 @@ ieee80211_status(void)
 		}
 		if (wpa.i_akms & IEEE80211_WPA_AKM_SHA256_PSK) {
 			printf("%ssha256-psk", sep);
+			sep = ",";
+		}
+		if (wpa.i_akms & IEEE80211_WPA_AKM_SAE) {
+			printf("%ssae", sep);
 			sep = ",";
 		}
 		if (wpa.i_akms & IEEE80211_WPA_AKM_8021X) {
@@ -2694,8 +2737,12 @@ join_status(void)
 					printf("wpa1");
 					sep = ",";
 				}
-				if (wpa->i_protos & IEEE80211_WPA_PROTO_WPA2)
+				if (wpa->i_protos & IEEE80211_WPA_PROTO_WPA2) {
 					printf("%swpa2", sep);
+					sep = ",";
+				}
+				if (wpa->i_protos & IEEE80211_WPA_PROTO_WPA3)
+					printf("%swpa3", sep);
 
 				printf(" wpaakms "); sep = "";
 				if (wpa->i_akms & IEEE80211_WPA_AKM_PSK) {
@@ -2705,6 +2752,10 @@ join_status(void)
 				if (wpa->i_akms &
 				    IEEE80211_WPA_AKM_SHA256_PSK) {
 					printf("%ssha256-psk", sep);
+					sep = ",";
+				}
+				if (wpa->i_akms & IEEE80211_WPA_AKM_SAE) {
+					printf("%ssae", sep);
 					sep = ",";
 				}
 				if (wpa->i_akms & IEEE80211_WPA_AKM_8021X) {
