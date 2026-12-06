@@ -1,5 +1,5 @@
 #
-#	$OpenBSD: weekly,v 1.30 2020/02/12 20:51:49 jung Exp $
+#	$OpenBSD: weekly,v 1.31 2026/12/06 14:04:53 deraadt Exp $
 #
 # For local additions, create the file /etc/weekly.local.
 # To get section headers, use the function next_part in weekly.local.
@@ -42,6 +42,9 @@ run_script() {
 
 start_part "Running weekly.local:"
 run_script "weekly.local"
+
+next_part "Updating system databases from external sources"
+dbupdate
 
 next_part "Rebuilding locate database:"
 if [ -f /var/db/locate.database ]; then
