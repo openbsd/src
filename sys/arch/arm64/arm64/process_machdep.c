@@ -1,4 +1,4 @@
-/* $OpenBSD: process_machdep.c,v 1.11 2025/07/31 16:09:59 kettenis Exp $ */
+/* $OpenBSD: process_machdep.c,v 1.12 2026/12/06 20:30:25 kettenis Exp $ */
 /*
  * Copyright (c) 2014 Patrick Wildt <patrick@blueri.se>
  *
@@ -70,7 +70,11 @@ process_read_regs(struct proc *p, struct reg *regs)
 int
 process_read_fpregs(struct proc *p, struct fpreg *regs)
 {
-	if (p->p_addr->u_pcb.pcb_flags & PCB_FPU)
+	/*
+	 * The FPU state of a process that is not running was saved when
+	 * it was switched out; only curproc can have live state.
+	 */
+	if (p == curproc && (p->p_addr->u_pcb.pcb_flags & PCB_FPU))
 		fpu_save(p);
 
 	if (p->p_addr->u_pcb.pcb_flags & PCB_FPU)
@@ -105,7 +109,8 @@ process_write_fpregs(struct proc *p, struct fpreg *regs)
 	p->p_addr->u_pcb.pcb_flags |= PCB_FPU;
 
 	/* drop FPU state */
-	fpu_drop();
+	if (p == curproc)
+		fpu_drop();
 
 	return(0);
 }
