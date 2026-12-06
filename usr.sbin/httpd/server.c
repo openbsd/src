@@ -1,4 +1,4 @@
-/*	$OpenBSD: server.c,v 1.151 2026/12/03 19:34:04 armani Exp $	*/
+/*	$OpenBSD: server.c,v 1.152 2026/12/06 18:45:45 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -1020,36 +1020,6 @@ server_write(struct bufferevent *bev, void *arg)
  done:
 	(*bev->errorcb)(bev, EVBUFFER_WRITE, bev->cbarg);
 	return;
-}
-
-void
-server_read(struct bufferevent *bev, void *arg)
-{
-	struct client		*clt = arg;
-	struct server_request	*req = clt->clt_req;
-	struct evbuffer		*src = EVBUFFER_INPUT(bev);
-
-	getmonotime(&clt->clt_tv_last);
-
-	if (!EVBUFFER_LENGTH(src))
-		return;
-	if (server_bufferevent_write_buffer(clt, src) == -1)
-		goto fail;
-	if (clt->clt_done)
-		goto done;
-
-	if (EVBUFFER_LENGTH(EVBUFFER_OUTPUT(clt->clt_bev)) > (size_t)
-	    SERVER_MAX_PREFETCH * clt->clt_sndbufsiz) {
-		bufferevent_disable(req->req_srvbev, EV_READ);
-		req->req_srvbev_throttled = 1;
-	}
-
-	return;
- done:
-	(*bev->errorcb)(bev, EVBUFFER_READ, bev->cbarg);
-	return;
- fail:
-	server_close(clt, strerror(errno));
 }
 
 void

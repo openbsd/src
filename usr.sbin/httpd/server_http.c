@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.182 2026/12/05 09:47:17 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.183 2026/12/06 18:45:45 armani Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -481,16 +481,6 @@ server_read_http(struct bufferevent *bev, void *arg)
 		}
 
 		switch (desc->http_method) {
-		case HTTP_METHOD_CONNECT:
-			/* No body allowed */
-			if (clt->clt_toread > 0 || desc->http_chunked) {
-				server_abort_http(req, 400, "malformed");
-				return;
-			}
-			/* Data stream */
-			clt->clt_toread = TOREAD_UNLIMITED;
-			bev->readcb = server_read;
-			break;
 		case HTTP_METHOD_GET:
 		case HTTP_METHOD_HEAD:
 		/* WebDAV methods */
@@ -541,6 +531,8 @@ server_read_http(struct bufferevent *bev, void *arg)
 				/* 7. of RFC 9112 Section 6.3 */
 				clt->clt_toread = 0;
 			break;
+		/* httpd is not a forward proxy */
+		case HTTP_METHOD_CONNECT:
 		case HTTP_METHOD_TRACE:
 		default:
 			server_abort_http(req, 405, "method not allowed");

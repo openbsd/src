@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.202 2026/12/05 09:47:17 rsadowski Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.203 2026/12/06 18:45:45 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -678,7 +678,6 @@ in_port_t		 server_socket_getport(struct sockaddr_storage *);
 int			 server_socket_connect(struct sockaddr_storage *,
     in_port_t, struct server_config *);
 void			 server_write(struct bufferevent *, void *);
-void			 server_read(struct bufferevent *, void *);
 void			 server_error(struct bufferevent *, short, void *);
 void			 server_log(struct client *, const char *);
 void			 server_sendlog(struct server_config *, int,
