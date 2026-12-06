@@ -1,4 +1,4 @@
-/* $OpenBSD: if_aq_pci.c,v 1.40 2026/10/26 19:37:43 kettenis Exp $ */
+/* $OpenBSD: if_aq_pci.c,v 1.41 2026/12/06 03:41:28 jmatthew Exp $ */
 /*	$NetBSD: if_aq.c,v 1.27 2021/06/16 00:21:18 riastradh Exp $	*/
 
 /*
@@ -1020,6 +1020,8 @@ struct aq_softc {
 
 	struct ether_addr	sc_enaddr;
 	struct mutex		sc_mpi_mutex;
+
+	struct timeout		sc_linkstate_poll;
 };
 
 const struct pci_matchid aq_devices[] = {
@@ -1156,6 +1158,7 @@ void	aq_start(struct ifqueue *);
 void	aq_ifmedia_status(struct ifnet *, struct ifmediareq *);
 int	aq_ifmedia_change(struct ifnet *);
 void	aq_update_link_status(struct aq_softc *);
+void	aq_linkstate_poll(void *);
 int	aq_get_sffpage(struct aq_softc *, struct if_sffpage *);
 
 int	aq1_fw_reboot(struct aq_softc *);
@@ -1528,6 +1531,11 @@ aq_attach(struct device *parent, struct device *self, void *aux)
 	AQ_WRITE_REG_BIT(sc, RX_DMA_INT_DESC_WRWB_EN_REG,
 	    RX_DMA_INT_DESC_MODERATE_EN, 1);
 
+	if (aqp->aq_hwtype == HWTYPE_AQ2) {
+		timeout_set(&sc->sc_linkstate_poll, aq_linkstate_poll, sc);
+		timeout_add_sec(&sc->sc_linkstate_poll, 1);
+	}
+
 	aq_enable_intr(sc, 1, 0);
 	printf("\n");
 }
@@ -1544,6 +1552,8 @@ aq_detach(struct device *self, int flags)
 		aq_down(sc);
 
 	aq_enable_intr(sc, 0, 0);
+
+	timeout_del(&sc->sc_linkstate_poll);
 
 	for (i = 0; i < sc->sc_nqueues; i++) {
 		aq = &sc->sc_queues[i];
@@ -3841,6 +3851,14 @@ aq_update_link_status(struct aq_softc *sc)
 			if_link_state_change(ifp);
 		}
 	}
+}
+
+void
+aq_linkstate_poll(void *xsc)
+{
+	struct aq_softc *sc = xsc;
+	aq_update_link_status(sc);
+	timeout_add_sec(&sc->sc_linkstate_poll, 1);
 }
 
 int
