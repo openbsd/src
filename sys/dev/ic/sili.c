@@ -1,4 +1,4 @@
-/*	$OpenBSD: sili.c,v 1.62 2024/09/04 07:54:52 mglocker Exp $ */
+/*	$OpenBSD: sili.c,v 1.63 2026/12/06 17:17:10 deraadt Exp $ */
 
 /*
  * Copyright (c) 2007 David Gwynne <dlg@openbsd.org>
@@ -1368,7 +1368,7 @@ sili_ata_probe(void *xsc, int port, int lun)
 		return (port_type);
 
 	/* allocate port resources */
-	if (sili_ccb_alloc(sp) != 0)
+	if (sp->sp_ccbs == NULL && sili_ccb_alloc(sp) != 0)
 		return (ATA_PORT_T_NONE);
 
 	/* do PMP probe now that we can talk to the device */
