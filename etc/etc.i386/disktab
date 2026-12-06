@@ -1,9 +1,9 @@
-#	$OpenBSD: disktab,v 1.37 2026/06/25 19:55:44 deraadt Exp $
+#	$OpenBSD: disktab,v 1.38 2026/12/06 21:09:37 deraadt Exp $
 
 mini34|gzip bsd.rd disk image 4.34375MB:\
-	:dt=rdroot:se#512:nt#1:ns#64:nc#132:\
-	:pa#8384:oa#64:ba#8192:fa#1024:ta=4.2BSD: \
-	:pc#8448:oc#0:
+	:dt=rdroot:se#512:nt#1:ns#64:nc#135:\
+	:pa#8576:oa#64:ba#8192:fa#1024:ta=4.2BSD: \
+	:pc#8640:oc#0:
 
 install360|install.img disk image 360MB:\
 	:dt=rdroot:se#512:nt#1:ns#64:nc#15520:\
