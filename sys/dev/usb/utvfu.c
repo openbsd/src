@@ -1,4 +1,4 @@
-/*	$OpenBSD: utvfu.c,v 1.24 2026/10/19 18:33:50 kirill Exp $ */
+/*	$OpenBSD: utvfu.c,v 1.25 2026/12/06 20:04:43 kirill Exp $ */
 /*
  * Copyright (c) 2013 Lubomir Rintel
  * Copyright (c) 2013 Federico Simoncelli
@@ -1503,8 +1503,10 @@ utvfu_vs_init(struct utvfu_softc *sc)
 	if (utvfu_start_capture(sc) != 0)
 		return (EINVAL);
 
-	if (utvfu_vs_alloc_isoc(sc) != 0 || utvfu_vs_alloc_frame(sc) != 0)
+	if (utvfu_vs_alloc_isoc(sc) != 0 || utvfu_vs_alloc_frame(sc) != 0) {
+		utvfu_vs_free_isoc(sc);
 		return (ENOMEM);
+	}
 
 	return (0);
 }
