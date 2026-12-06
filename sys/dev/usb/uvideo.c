@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvideo.c,v 1.268 2026/11/24 20:57:25 kirill Exp $ */
+/*	$OpenBSD: uvideo.c,v 1.269 2026/12/06 08:25:14 armani Exp $ */
 
 /*
  * Copyright (c) 2008 Robert Nagy <robert@openbsd.org>
@@ -153,6 +153,8 @@ usbd_status	uvideo_vs_set_alt(struct uvideo_softc *,
 int		uvideo_desc_len(const usb_descriptor_t *, int, int, int, int);
 void		uvideo_find_res(struct uvideo_softc *, int, int, int,
 		    struct uvideo_res *);
+uint32_t	uvideo_bytesperline(struct uvideo_format_group *,
+		    struct usb_video_frame_desc *);
 usbd_status	uvideo_vs_negotiation(struct uvideo_softc *, int);
 usbd_status	uvideo_vs_set_probe(struct uvideo_softc *, uint8_t *);
 usbd_status	uvideo_vs_get_probe(struct uvideo_softc *, uint8_t *, uint8_t);
@@ -1774,6 +1776,57 @@ uvideo_desc_len(const usb_descriptor_t *desc,
 		return (1);
 
 	return (0);
+}
+
+uint32_t
+uvideo_bytesperline(struct uvideo_format_group *fmtgrp,
+    struct usb_video_frame_desc *frame)
+{
+	struct usb_video_format_desc *format = fmtgrp->format;
+	uint32_t stride;
+	int bpp, width;
+
+	switch (format->bDescriptorSubtype) {
+	case UDESCSUB_VS_FORMAT_UNCOMPRESSED:
+		bpp = format->u.uc.bBitsPerPixel;
+		break;
+	case UDESCSUB_VS_FORMAT_FRAME_BASED:
+		if (format->u.fb.bVariableSize ||
+		    frame->bDescriptorSubtype != UDESCSUB_VS_FRAME_FRAME_BASED)
+			return (0);
+		stride = UGETDW(frame->u.fb.dwBytesPerLine);
+		if (stride != 0)
+			return (stride);
+		bpp = format->u.fb.bBitsPerPixel;
+		break;
+	default:
+		return (0);
+	}
+
+	width = UGETW(UVIDEO_FRAME_FIELD(frame, wWidth));
+
+	/*
+	 * bBitsPerPixel covers all planes of a planar format, but
+	 * bytesperline is the stride of the Y plane.
+	 */
+	switch (fmtgrp->pixelformat) {
+	case V4L2_PIX_FMT_YUV420:
+	case V4L2_PIX_FMT_YVU420:
+	case V4L2_PIX_FMT_YUV422P:
+	case V4L2_PIX_FMT_NV12:
+	case V4L2_PIX_FMT_NV21:
+	case V4L2_PIX_FMT_NV16:
+	case V4L2_PIX_FMT_NV61:
+	case V4L2_PIX_FMT_NV24:
+	case V4L2_PIX_FMT_NV42:
+	case V4L2_PIX_FMT_M420:
+		return (width);
+	case V4L2_PIX_FMT_P010:
+	case V4L2_PIX_FMT_P012:
+		return (width * 2);
+	}
+
+	return (howmany(width * bpp, NBBY));
 }
 
 /*
@@ -3860,6 +3913,8 @@ uvideo_s_fmt(void *v, struct v4l2_format *fmt)
 	/* offer closest resolution which we have found */
 	fmt->fmt.pix.width = r.width;
 	fmt->fmt.pix.height = r.height;
+	fmt->fmt.pix.bytesperline = uvideo_bytesperline(&sc->sc_fmtgrp[i],
+	    sc->sc_fmtgrp[i].frame_cur);
 
 	DPRINTF(1, "%s: %s: offered width=%d, height=%d\n",
 	    DEVNAME(sc), __func__, r.width, r.height);
@@ -3884,6 +3939,8 @@ uvideo_g_fmt(void *v, struct v4l2_format *fmt)
 	frame = sc->sc_fmtgrp_cur->frame_cur;
 	fmt->fmt.pix.width = UGETW(UVIDEO_FRAME_FIELD(frame, wWidth));
 	fmt->fmt.pix.height = UGETW(UVIDEO_FRAME_FIELD(frame, wHeight));
+	fmt->fmt.pix.bytesperline = uvideo_bytesperline(sc->sc_fmtgrp_cur,
+	    frame);
 	fmt->fmt.pix.sizeimage = UGETDW(sc->sc_desc_probe.dwMaxVideoFrameSize);
 
 	if (sc->sc_fmtgrp_cur->has_colorformat) {
@@ -4359,7 +4416,7 @@ uvideo_try_fmt(void *v, struct v4l2_format *fmt)
 			break;
 		}
 	}
-	if (found == 0)
+	if (found == 0 || sc->sc_fmtgrp[i].frame_num == 0)
 		return (EINVAL);
 
 	/* search requested frame resolution */
@@ -4368,6 +4425,8 @@ uvideo_try_fmt(void *v, struct v4l2_format *fmt)
 	/* offer closest resolution which we have found */
 	fmt->fmt.pix.width = r.width;
 	fmt->fmt.pix.height = r.height;
+	fmt->fmt.pix.bytesperline = uvideo_bytesperline(&sc->sc_fmtgrp[i],
+	    sc->sc_fmtgrp[i].frame[r.fidx]);
 
 	DPRINTF(1, "%s: %s: offered width=%d, height=%d\n",
 	    DEVNAME(sc), __func__, r.width, r.height);
