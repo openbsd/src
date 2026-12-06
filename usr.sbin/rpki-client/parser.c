@@ -1,4 +1,4 @@
-/*	$OpenBSD: parser.c,v 1.215 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: parser.c,v 1.216 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -848,51 +848,6 @@ proc_parser_aspa(char *file, const unsigned char *der, size_t len,
 }
 
 /*
- * Parse a TAK object.
- */
-static struct tak *
-proc_parser_tak(char *file, const unsigned char *der, size_t len,
-    const struct entity *ent, X509_STORE_CTX *ctx)
-{
-	struct tak	*tak;
-	struct cert	*cert = NULL;
-	struct crl	*crl;
-	struct auth	*a;
-	const char	*errstr;
-
-	if ((tak = signed_object_parse(&cert, file, RTYPE_TAK, ent->talid,
-	    der, len)) == NULL)
-		goto out;
-
-	a = find_issuer(file, ent->certid, cert->aki, ent->mftaki);
-	if (a == NULL)
-		goto out;
-	crl = crl_get(&crls, a);
-
-	if (!valid_cert(file, ctx, cert, a, crl, &errstr)) {
-		warnx("%s: %s", file, errstr);
-		goto out;
-	}
-
-	/* TAK EE must be signed by self-signed CA */
-	if (a->issuer != NULL)
-		goto out;
-
-	tak->talid = a->cert->talid;
-
-	tak->expires = x509_find_expires(cert->notafter, a, crl);
-	cert_free(cert);
-
-	return tak;
-
- out:
-	tak_free(tak);
-	cert_free(cert);
-
-	return NULL;
-}
-
-/*
  * Load the file specified by the entity information.
  */
 static char *
@@ -924,7 +879,6 @@ parse_entity(struct entityq *q, struct ibufqueue *msgq, struct entityq *mftq,
 	struct mft	*mft;
 	struct roa	*roa;
 	struct aspa	*aspa;
-	struct tak	*tak;
 	struct ibuf	*b;
 	unsigned char	*f;
 	time_t		 mtime, crlmtime;
@@ -1050,15 +1004,6 @@ parse_entity(struct entityq *q, struct ibufqueue *msgq, struct entityq *mftq,
 			if (aspa != NULL)
 				aspa_buffer(b, aspa);
 			aspa_free(aspa);
-			break;
-		case RTYPE_TAK:
-			file = parse_load_file(ent, &f, &flen);
-			io_str_buffer(b, file);
-			tak = proc_parser_tak(file, f, flen, ent, ctx);
-			if (tak != NULL)
-				mtime = tak->signtime;
-			io_simple_buffer(b, &mtime, sizeof(mtime));
-			tak_free(tak);
 			break;
 		case RTYPE_CRL:
 		default:

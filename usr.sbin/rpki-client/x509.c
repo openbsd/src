@@ -1,4 +1,4 @@
-/*	$OpenBSD: x509.c,v 1.146 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: x509.c,v 1.147 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
@@ -44,7 +44,6 @@ ASN1_OBJECT	*msg_dgst_oid;	/* pkcs-9 id-messageDigest */
 ASN1_OBJECT	*sign_time_oid;	/* pkcs-9 id-signingTime */
 ASN1_OBJECT	*rsc_oid;	/* id-ct-signedChecklist */
 ASN1_OBJECT	*aspa_oid;	/* id-ct-ASPA */
-ASN1_OBJECT	*tak_oid;	/* id-ct-SignedTAL */
 ASN1_OBJECT	*ccr_oid;	/* id-ct-rpkiCanonicalCacheRepresentation */
 
 static const struct {
@@ -106,10 +105,6 @@ static const struct {
 	{
 		.oid = "1.2.840.113549.1.9.16.1.49",
 		.ptr = &aspa_oid,
-	},
-	{
-		.oid = "1.2.840.113549.1.9.16.1.50",
-		.ptr = &tak_oid,
 	},
 	{
 		.oid = "1.2.840.113549.1.9.16.1.54",

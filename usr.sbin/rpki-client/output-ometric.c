@@ -1,4 +1,4 @@
-/*	$OpenBSD: output-ometric.c,v 1.20 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: output-ometric.c,v 1.21 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2022 Claudio Jeker <claudio@openbsd.org>
  *
@@ -76,8 +76,6 @@ set_common_stats(const struct repotalstats *in, struct ometric *metric,
 	    OKV("type", "state"), OKV("router_key", "valid"), ol);
 	ometric_set_int_with_labels(metric, in->crls,
 	    OKV("type", "state"), OKV("crl", "valid"), ol);
-	ometric_set_int_with_labels(metric, in->taks,
-	    OKV("type", "state"), OKV("tak", "valid"), ol);
 
 	ometric_set_int_with_labels(metric, in->vrps,
 	    OKV("type", "state"), OKV("vrp", "total"), ol);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: print.c,v 1.85 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: print.c,v 1.86 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -680,84 +680,6 @@ aspa_print(const struct cert *c, const struct aspa *p)
 			printf("AS: %u\n", p->providers[i]);
 		}
 	}
-
-	if (outformats & FORMAT_JSON)
-		json_do_end();
-}
-
-static void
-takey_print(char *name, const struct takey *t)
-{
-	char	*spki = NULL;
-	size_t	 i, j = 0;
-
-	base64_encode(t->pubkey, t->pubkeysz, &spki);
-
-	if (outformats & FORMAT_JSON) {
-		json_do_object("takey", 0);
-		json_do_string("name", name);
-		json_do_array("comments");
-		for (i = 0; i < t->num_comments; i++)
-			json_do_string("comment", t->comments[i]);
-		json_do_end();
-		json_do_array("uris");
-		for (i = 0; i < t->num_uris; i++)
-			json_do_string("uri", t->uris[i]);
-		json_do_end();
-		json_do_string("spki", spki);
-		json_do_end();
-	} else {
-		printf("TAL derived from the '%s' Trust Anchor Key:\n\n", name);
-
-		for (i = 0; i < t->num_comments; i++)
-			printf("\t# %s\n", t->comments[i]);
-		for (i = 0; i < t->num_uris; i++)
-			printf("\t%s\n", t->uris[i]);
-		printf("\n\t");
-		for (i = 0; i < strlen(spki); i++) {
-			printf("%c", spki[i]);
-			if ((++j % 64) == 0)
-				printf("\n\t");
-		}
-		printf("\n\n");
-	}
-
-	free(spki);
-}
-
-void
-tak_print(const struct cert *c, const struct tak *p)
-{
-	if (outformats & FORMAT_JSON) {
-		json_do_string("type", "tak");
-		json_do_string("ski", c->ski);
-		x509_print(c);
-		json_do_string("aki", c->aki);
-		json_do_string("aia", c->aia);
-		json_do_string("sia", c->signedobj);
-		json_do_int("signing_time", p->signtime);
-		json_do_int("valid_since", c->notbefore);
-		json_do_int("valid_until", c->notafter);
-		if (p->expires)
-			json_do_int("expires", p->expires);
-		json_do_array("takeys");
-	} else {
-		printf("Subject key identifier:   %s\n", pretty_key_id(c->ski));
-		x509_print(c);
-		printf("Authority key identifier: %s\n", pretty_key_id(c->aki));
-		printf("Authority info access:    %s\n", c->aia);
-		printf("Subject info access:      %s\n", c->signedobj);
-		printf("Signing time:             %s\n", time2str(p->signtime));
-		printf("TAK not before:           %s\n",
-		    time2str(c->notbefore));
-		printf("TAK not after:            %s\n", time2str(c->notafter));
-	}
-
-	takey_print("current", p->current);
-	if (p->predecessor != NULL)
-		takey_print("predecessor", p->predecessor);
-	if (p->successor != NULL)
-		takey_print("successor", p->successor);
 
 	if (outformats & FORMAT_JSON)
 		json_do_end();

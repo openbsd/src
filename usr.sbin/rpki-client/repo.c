@@ -1,4 +1,4 @@
-/*	$OpenBSD: repo.c,v 1.104 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: repo.c,v 1.105 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1668,9 +1668,6 @@ repo_stat_inc(struct repo *rp, int talid, enum rtype type, enum stype subtype)
 		break;
 	case RTYPE_CRL:
 		rp->stats[talid].crls++;
-		break;
-	case RTYPE_TAK:
-		rp->stats[talid].taks++;
 		break;
 	default:
 		break;

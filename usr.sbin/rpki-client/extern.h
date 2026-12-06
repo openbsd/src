@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.339 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: extern.h,v 1.340 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -227,7 +227,6 @@ enum rtype {
 	RTYPE_FILE,
 	RTYPE_RSC,
 	RTYPE_ASPA,
-	RTYPE_TAK,
 	RTYPE_CCR,
 	RTYPE_GZ,
 };
@@ -335,32 +334,6 @@ struct rsc {
 	size_t		 num_ases;
 	struct rscfile	*files; /* FileAndHashes in the RSC */
 	size_t		 num_files;
-	time_t		 signtime; /* CMS signing-time attribute */
-	time_t		 expires; /* when the signature path expires */
-};
-
-/*
- * Datastructure representing the TAKey sequence inside TAKs.
- */
-struct takey {
-	char		**comments; /* Comments */
-	size_t		 num_comments;
-	char		**uris; /* CertificateURI */
-	size_t		 num_uris;
-	unsigned char	*pubkey; /* DER encoded SubjectPublicKeyInfo */
-	size_t		 pubkeysz;
-	char		*ski; /* hex encoded SubjectKeyIdentifier of pubkey */
-};
-
-/*
- * A Signed TAL (TAK), RFC 9691.
- */
-struct tak {
-	int		 talid; /* TAK covered by what TAL */
-			 /* No issuerid. The issuer is the TA itself. */
-	struct takey	*current;
-	struct takey	*predecessor;
-	struct takey	*successor;
 	time_t		 signtime; /* CMS signing-time attribute */
 	time_t		 expires; /* when the signature path expires */
 };
@@ -644,7 +617,6 @@ struct repotalstats {
 	uint32_t	 aspas_invalid; /* ASPAs with invalid customerASID */
 	uint32_t	 brks; /* number of BGPsec Router Key (BRK) certs */
 	uint32_t	 crls; /* revocation lists */
-	uint32_t	 taks; /* signed TAL objects */
 	uint32_t	 vaps; /* total number of Validated ASPA Payloads */
 	uint32_t	 vaps_uniqs; /* total number of unique VAPs */
 	uint32_t	 vaps_pas; /* total number of providers */
@@ -699,7 +671,6 @@ extern ASN1_OBJECT *msg_dgst_oid;
 extern ASN1_OBJECT *sign_time_oid;
 extern ASN1_OBJECT *rsc_oid;
 extern ASN1_OBJECT *aspa_oid;
-extern ASN1_OBJECT *tak_oid;
 extern ASN1_OBJECT *ccr_oid;
 
 extern int verbose;
@@ -774,10 +745,6 @@ void		 roa_insert_vrps(struct vrp_tree *, struct roa *,
 
 void		 rsc_free(struct rsc *);
 const struct signed_obj *rsc_obj(void);
-
-void		 takey_free(struct takey *);
-void		 tak_free(struct tak *);
-const struct signed_obj *tak_obj(void);
 
 void		 aspa_buffer(struct ibuf *, const struct aspa *);
 void		 aspa_free(struct aspa *);
@@ -986,7 +953,6 @@ void		 mft_print(const struct cert *, const struct mft *);
 void		 roa_print(const struct cert *, const struct roa *);
 void		 rsc_print(const struct cert *, const struct rsc *);
 void		 aspa_print(const struct cert *, const struct aspa *);
-void		 tak_print(const struct cert *, const struct tak *);
 
 /* RTRx */
 

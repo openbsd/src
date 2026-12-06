@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.99 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: filemode.c,v 1.100 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -390,7 +390,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 	struct mft *mft = NULL;
 	struct roa *roa = NULL;
 	struct rsc *rsc = NULL;
-	struct tak *tak = NULL;
 	struct tal *tal = NULL;
 	char *aia = NULL;
 	time_t *notbefore = NULL, *expires = NULL, *notafter = NULL;
@@ -522,15 +521,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 		notbefore = &cert->notbefore;
 		notafter = &cert->notafter;
 		break;
-	case RTYPE_TAK:
-		tak = signed_object_parse(&cert, file, type, -1, buf, len);
-		if (tak == NULL)
-			break;
-		aia = cert->aia;
-		expires = &tak->expires;
-		notbefore = &cert->notbefore;
-		notafter = &cert->notafter;
-		break;
 	case RTYPE_TAL:
 		tal = tal_parse(file, buf, len);
 		if (tal == NULL)
@@ -613,9 +603,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 		case RTYPE_RSC:
 			rsc_print(cert, rsc);
 			break;
-		case RTYPE_TAK:
-			tak_print(cert, tak);
-			break;
 		default:
 			break;
 		}
@@ -684,7 +671,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 	mft_free(mft);
 	roa_free(roa);
 	rsc_free(rsc);
-	tak_free(tak);
 	tal_free(tal);
 }
 

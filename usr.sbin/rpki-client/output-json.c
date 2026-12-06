@@ -1,4 +1,4 @@
-/*	$OpenBSD: output-json.c,v 1.68 2026/12/06 17:42:09 job Exp $ */
+/*	$OpenBSD: output-json.c,v 1.69 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  *
@@ -62,7 +62,6 @@ outputheader_json(struct validation_data *vd, struct stats *st)
 	json_do_int("deferredcas", st->repo_tal_stats.certs_nonfunc_deferred);
 	json_do_int("unconfirmedcas", st->repo_tal_stats.certs_unconfirmed);
 	json_do_int("badcas", st->repo_tal_stats.certs_bad);
-	json_do_int("taks", st->repo_tal_stats.taks);
 	json_do_int("tals", st->tals);
 	json_do_int("invalidtals", talsz - st->tals);
 

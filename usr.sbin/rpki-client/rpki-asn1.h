@@ -1,4 +1,4 @@
-/* $OpenBSD: rpki-asn1.h,v 1.17 2026/12/06 17:42:09 job Exp $ */
+/* $OpenBSD: rpki-asn1.h,v 1.18 2026/12/06 19:22:36 job Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  * Copyright (c) 2025 Theo Buehler <tb@openbsd.org>
@@ -354,35 +354,5 @@ typedef struct {
 } RpkiSignedChecklist;
 
 DECLARE_ASN1_FUNCTIONS(RpkiSignedChecklist);
-
-/*
- * Trust Anchor Key (TAK)
- * reference: RFC 9691
- */
-
-extern ASN1_ITEM_EXP TAKey_it;
-extern ASN1_ITEM_EXP TAK_it;
-
-DECLARE_STACK_OF(ASN1_IA5STRING);
-
-#ifndef DEFINE_STACK_OF
-#define sk_ASN1_IA5STRING_num(st) SKM_sk_num(ASN1_IA5STRING, (st))
-#define sk_ASN1_IA5STRING_value(st, i) SKM_sk_value(ASN1_IA5STRING, (st), (i))
-#endif
-
-typedef struct {
-	STACK_OF(ASN1_UTF8STRING) *comments;
-	STACK_OF(ASN1_IA5STRING) *certificateURIs;
-	X509_PUBKEY *subjectPublicKeyInfo;
-} TAKey;
-
-typedef struct {
-	ASN1_INTEGER *version;
-	TAKey *current;
-	TAKey *predecessor;
-	TAKey *successor;
-} TAK;
-
-DECLARE_ASN1_FUNCTIONS(TAK);
 
 #endif /* ! RPKI_ASN1_H */
