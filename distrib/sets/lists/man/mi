@@ -1653,6 +1653,7 @@
 ./usr/share/man/man4/hppa/cpu.4
 ./usr/share/man/man4/hppa/dino.4
 ./usr/share/man/man4/hppa/elroy.4
+./usr/share/man/man4/hppa/fgl.4
 ./usr/share/man/man4/hppa/gecko.4
 ./usr/share/man/man4/hppa/gsc.4
 ./usr/share/man/man4/hppa/gsckbc.4
