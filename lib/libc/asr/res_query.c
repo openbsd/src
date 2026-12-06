@@ -1,4 +1,4 @@
-/*	$OpenBSD: res_query.c,v 1.9 2015/10/05 02:57:16 guenther Exp $	*/
+/*	$OpenBSD: res_query.c,v 1.10 2026/12/06 13:04:54 op Exp $	*/
 /*
  * Copyright (c) 2012 Eric Faurot <eric@openbsd.org>
  *
@@ -56,8 +56,10 @@ res_query(const char *name, int class, int type, u_char *ans, int anslen)
 		errno = ar.ar_errno;
 	h_errno = ar.ar_h_errno;
 
-	if (ar.ar_h_errno != NETDB_SUCCESS)
+	if (ar.ar_h_errno != NETDB_SUCCESS) {
+		free(ar.ar_data);
 		return (-1);
+	}
 
 	len = anslen;
 	if (ar.ar_datalen < len)
