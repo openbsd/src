@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.338 2026/12/02 09:51:25 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.339 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -228,7 +228,6 @@ enum rtype {
 	RTYPE_RSC,
 	RTYPE_ASPA,
 	RTYPE_TAK,
-	RTYPE_SPL,
 	RTYPE_CCR,
 	RTYPE_GZ,
 };
@@ -341,29 +340,6 @@ struct rsc {
 };
 
 /*
- * An IP address prefix in a given SignedPrefixList.
- */
-struct spl_pfx {
-	enum afi	 afi;
-	struct ip_addr	 prefix;
-};
-
-/*
- * An SPL, draft-ietf-sidrops-rpki-prefixlist
- * This consists of an ASID and its IP prefixes.
- */
-struct spl {
-	uint32_t	 asid;
-	struct spl_pfx	*prefixes;
-	size_t		 num_prefixes;
-	int		 talid;
-	int		 issuerid; /* certid of the issuer */
-	time_t		 signtime; /* CMS signing-time attribute */
-	time_t		 expires; /* when the certification path expires */
-	int		 valid;
-};
-
-/*
  * Datastructure representing the TAKey sequence inside TAKs.
  */
 struct takey {
@@ -445,28 +421,6 @@ RB_HEAD(vrp_tree, vrp);
 RB_PROTOTYPE(vrp_tree, vrp, entry, vrpcmp);
 
 /*
- * Validated SignedPrefixList Payload
- * A single VSP element (including ASID)
- * draft-ietf-sidrops-rpki-prefixlist
- */
-struct vsp {
-	RB_ENTRY(vsp)	 entry;
-	uint32_t	 asid;
-	struct spl_pfx	*prefixes;
-	size_t		 num_prefixes;
-	time_t		 expires;
-	int		 talid;
-	unsigned int	 repoid;
-	int		 overflowed;
-};
-
-/*
- * Tree of VSP sorted by asid
- */
-RB_HEAD(vsp_tree, vsp);
-RB_PROTOTYPE(vsp_tree, vsp, entry, vspcmp);
-
-/*
  * A single BGPsec Router Key (including ASID)
  */
 struct brk {
@@ -538,7 +492,6 @@ struct validation_data {
 	struct vrp_tree	vrps;
 	struct brk_tree	brks;
 	struct vap_tree	vaps;
-	struct vsp_tree	vsps;
 	struct ca_tree cas;
 	struct ccr ccr;
 };
@@ -698,11 +651,6 @@ struct repotalstats {
 	uint32_t	 vaps_overflowed; /* VAPs with too many providers */
 	uint32_t	 vrps; /* total number of Validated ROA Payloads */
 	uint32_t	 vrps_uniqs; /* number of unique vrps */
-	uint32_t	 spls; /* signed prefix list */
-	uint32_t	 spls_fail; /* failing syntactic parse */
-	uint32_t	 spls_invalid; /* invalid spls */
-	uint32_t	 vsps; /* total number of Validated SPL Payloads */
-	uint32_t	 vsps_uniqs; /* number of unique vsps */
 };
 
 struct repostats {
@@ -752,7 +700,6 @@ extern ASN1_OBJECT *sign_time_oid;
 extern ASN1_OBJECT *rsc_oid;
 extern ASN1_OBJECT *aspa_oid;
 extern ASN1_OBJECT *tak_oid;
-extern ASN1_OBJECT *spl_oid;
 extern ASN1_OBJECT *ccr_oid;
 
 extern int verbose;
@@ -823,13 +770,6 @@ void		 roa_free(struct roa *);
 const struct signed_obj *roa_obj(void);
 struct roa	*roa_read(struct ibuf *);
 void		 roa_insert_vrps(struct vrp_tree *, struct roa *,
-		    struct repo *);
-
-void		 spl_buffer(struct ibuf *, const struct spl *);
-void		 spl_free(struct spl *);
-const struct signed_obj *spl_obj(void);
-struct spl	*spl_read(struct ibuf *);
-void		 spl_insert_vsps(const char *, struct vsp_tree *, struct spl *,
 		    struct repo *);
 
 void		 rsc_free(struct rsc *);
@@ -1047,7 +987,6 @@ void		 roa_print(const struct cert *, const struct roa *);
 void		 rsc_print(const struct cert *, const struct rsc *);
 void		 aspa_print(const struct cert *, const struct aspa *);
 void		 tak_print(const struct cert *, const struct tak *);
-void		 spl_print(const struct cert *, const struct spl *);
 
 /* RTRx */
 

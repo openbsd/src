@@ -1,4 +1,4 @@
-/*	$OpenBSD: print.c,v 1.84 2026/11/26 09:01:52 tb Exp $ */
+/*	$OpenBSD: print.c,v 1.85 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -567,57 +567,6 @@ roa_print(const struct cert *c, const struct roa *p)
 				superfluous = " (superfluous maxlen)";
 			printf("%s maxlen: %hhu%s\n", buf, p->ips[i].maxlength,
 			    superfluous);
-		}
-	}
-	if (outformats & FORMAT_JSON)
-		json_do_end();
-}
-
-void
-spl_print(const struct cert *c, const struct spl *s)
-{
-	char	 buf[128];
-	size_t	 i;
-
-	if (outformats & FORMAT_JSON) {
-		json_do_string("type", "spl");
-		json_do_string("ski", c->ski);
-		x509_print(c);
-		json_do_string("aki", c->aki);
-		json_do_string("aia", c->aia);
-		json_do_string("sia", c->signedobj);
-		json_do_int("signing_time", s->signtime);
-		json_do_int("valid_since", c->notbefore);
-		json_do_int("valid_until", c->notafter);
-		if (s->expires)
-			json_do_int("expires", s->expires);
-		json_do_uint("asid", s->asid);
-	} else {
-		printf("Subject key identifier:   %s\n", pretty_key_id(c->ski));
-		x509_print(c);
-		printf("Authority key identifier: %s\n", pretty_key_id(c->aki));
-		printf("Authority info access:    %s\n", c->aia);
-		printf("Subject info access:      %s\n", c->signedobj);
-		printf("Signing time:             %s\n", time2str(s->signtime));
-		printf("SPL not before:           %s\n",
-		    time2str(c->notbefore));
-		printf("SPL not after:            %s\n", time2str(c->notafter));
-		printf("asID:                     %u\n", s->asid);
-		printf("Originated IP Prefixes:   ");
-	}
-
-	if (outformats & FORMAT_JSON)
-		json_do_array("prefixes");
-	for (i = 0; i < s->num_prefixes; i++) {
-		ip_addr_print(&s->prefixes[i].prefix, s->prefixes[i].afi, buf,
-		    sizeof(buf));
-
-		if (outformats & FORMAT_JSON) {
-			json_do_string("prefix", buf);
-		} else {
-			if (i > 0)
-				printf("%26s", "");
-			printf("%s\n", buf);
 		}
 	}
 	if (outformats & FORMAT_JSON)

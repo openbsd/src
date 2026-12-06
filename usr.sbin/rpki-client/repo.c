@@ -1,4 +1,4 @@
-/*	$OpenBSD: repo.c,v 1.103 2026/11/23 09:37:53 tb Exp $ */
+/*	$OpenBSD: repo.c,v 1.104 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1661,30 +1661,6 @@ repo_stat_inc(struct repo *rp, int talid, enum rtype type, enum stype subtype)
 			break;
 		case STYPE_OVERFLOW:
 			rp->stats[talid].vaps_overflowed++;
-			break;
-		default:
-			break;
-		}
-		break;
-	case RTYPE_SPL:
-		switch (subtype) {
-		case STYPE_OK:
-			rp->stats[talid].spls++;
-			break;
-		case STYPE_FAIL:
-			rp->stats[talid].spls_fail++;
-			break;
-		case STYPE_INVALID:
-			rp->stats[talid].spls_invalid++;
-			break;
-		case STYPE_TOTAL:
-			rp->stats[talid].vsps++;
-			break;
-		case STYPE_UNIQUE:
-			rp->stats[talid].vsps_uniqs++;
-			break;
-		case STYPE_DEC_UNIQUE:
-			rp->stats[talid].vsps_uniqs--;
 			break;
 		default:
 			break;

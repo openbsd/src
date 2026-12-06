@@ -1,4 +1,4 @@
-/* $OpenBSD: rpki-asn1.h,v 1.16 2026/11/28 13:16:44 job Exp $ */
+/* $OpenBSD: rpki-asn1.h,v 1.17 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  * Copyright (c) 2025 Theo Buehler <tb@openbsd.org>
@@ -354,41 +354,6 @@ typedef struct {
 } RpkiSignedChecklist;
 
 DECLARE_ASN1_FUNCTIONS(RpkiSignedChecklist);
-
-/*
- * Signed Prefix List (SPL)
- * reference: draft-ietf-sidrops-rpki-prefixlist
- */
-
-extern ASN1_ITEM_EXP AddressFamilyPrefixes_it;
-extern ASN1_ITEM_EXP SignedPrefixList_it;
-
-DECLARE_STACK_OF(ASN1_BIT_STRING);
-
-typedef struct {
-	ASN1_OCTET_STRING *addressFamily;
-	STACK_OF(ASN1_BIT_STRING) *addressPrefixes;
-} AddressFamilyPrefixes;
-
-DECLARE_STACK_OF(AddressFamilyPrefixes);
-
-#ifndef DEFINE_STACK_OF
-#define sk_ASN1_BIT_STRING_num(st)	SKM_sk_num(ASN1_BIT_STRING, (st))
-#define sk_ASN1_BIT_STRING_value(st, i)	SKM_sk_value(ASN1_BIT_STRING, (st), (i))
-
-#define sk_AddressFamilyPrefixes_num(st)	\
-    SKM_sk_num(AddressFamilyPrefixes, (st))
-#define sk_AddressFamilyPrefixes_value(st, i)	\
-    SKM_sk_value(AddressFamilyPrefixes, (st), (i))
-#endif
-
-typedef struct {
-	ASN1_INTEGER *version;
-	ASN1_INTEGER *asid;
-	STACK_OF(AddressFamilyPrefixes) *prefixBlocks;
-} SignedPrefixList;
-
-DECLARE_ASN1_FUNCTIONS(SignedPrefixList);
 
 /*
  * Trust Anchor Key (TAK)

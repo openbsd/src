@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile.inc,v 1.52 2026/11/03 14:33:14 tb Exp $
+# $OpenBSD: Makefile.inc,v 1.53 2026/12/06 17:42:09 job Exp $
 
 .PATH:		${.CURDIR}/../../../../usr.sbin/rpki-client
 
@@ -14,7 +14,6 @@ PROGS += test-tal
 PROGS += test-rrdp
 PROGS += test-aspa
 # PROGS += test-tak	# we currently don't have validly encoded TAKs
-PROGS += test-spl
 PROGS += test-seqnum
 
 .for p in ${PROGS}
@@ -29,7 +28,7 @@ CLEANFILES+=	*.out *.err *.txt
 
 TEST_COMMON= as.c aspa.c ccr.c cert.c cms.c constraints-dummy.c crl.c \
 	     encoding.c io.c ip.c json.c mft.c print.c repo-dummy.c \
-	     rfc3779.c roa.c rsync.c rsc.c spl.c tak.c validate.c x509.c \
+	     rfc3779.c roa.c rsync.c rsc.c tak.c validate.c x509.c \
 	     asn1_bit_string.c bs_ber.c bs_cbb.c bs_cbs.c rpki-der.c
 
 SRCS_test-ip +=		test-ip.c ${TEST_COMMON}
@@ -72,10 +71,6 @@ run-regress-test-aspa: test-aspa
 SRCS_test-tak+=	test-tak.c ${TEST_COMMON}
 run-regress-test-tak: test-tak
 	./test-tak -v ${.CURDIR}/../tak/*.tak
-
-SRCS_test-spl+=	test-spl.c ${TEST_COMMON}
-run-regress-test-spl: test-spl
-	./test-spl -v ${.CURDIR}/../spl/*.spl
 
 SRCS_test-seqnum += test-seqnum.c ${TEST_COMMON}
 

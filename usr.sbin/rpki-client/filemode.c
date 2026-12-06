@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.98 2026/11/26 09:01:52 tb Exp $ */
+/*	$OpenBSD: filemode.c,v 1.99 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -390,7 +390,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 	struct mft *mft = NULL;
 	struct roa *roa = NULL;
 	struct rsc *rsc = NULL;
-	struct spl *spl = NULL;
 	struct tak *tak = NULL;
 	struct tal *tal = NULL;
 	char *aia = NULL;
@@ -523,15 +522,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 		notbefore = &cert->notbefore;
 		notafter = &cert->notafter;
 		break;
-	case RTYPE_SPL:
-		spl = signed_object_parse(&cert, file, type, -1, buf, len);
-		if (spl == NULL)
-			break;
-		aia = cert->aia;
-		expires = &spl->expires;
-		notbefore = &cert->notbefore;
-		notafter = &cert->notafter;
-		break;
 	case RTYPE_TAK:
 		tak = signed_object_parse(&cert, file, type, -1, buf, len);
 		if (tak == NULL)
@@ -568,8 +558,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 			case RTYPE_RSC:
 				status = rsc->valid;
 				break;
-			case RTYPE_SPL:
-				status = spl->valid;
 			default:
 				break;
 			}
@@ -624,9 +612,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 			break;
 		case RTYPE_RSC:
 			rsc_print(cert, rsc);
-			break;
-		case RTYPE_SPL:
-			spl_print(cert, spl);
 			break;
 		case RTYPE_TAK:
 			tak_print(cert, tak);
@@ -699,7 +684,6 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 	mft_free(mft);
 	roa_free(roa);
 	rsc_free(rsc);
-	spl_free(spl);
 	tak_free(tak);
 	tal_free(tal);
 }

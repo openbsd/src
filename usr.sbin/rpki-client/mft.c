@@ -1,4 +1,4 @@
-/*	$OpenBSD: mft.c,v 1.151 2026/11/13 06:35:47 tb Exp $ */
+/*	$OpenBSD: mft.c,v 1.152 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -87,8 +87,6 @@ rtype_from_file_extension(const char *fn)
 		return RTYPE_ASPA;
 	if (strcasecmp(fn + sz - 4, ".tak") == 0)
 		return RTYPE_TAK;
-	if (strcasecmp(fn + sz - 4, ".spl") == 0)
-		return RTYPE_SPL;
 	if (strcasecmp(fn + sz - 4, ".ccr") == 0)
 		return RTYPE_CCR;
 	if (strcasecmp(fn + sz - 3, ".gz") == 0)
@@ -133,7 +131,6 @@ rtype_from_mftfile(const char *fn)
 	case RTYPE_CRL:
 	case RTYPE_ROA:
 	case RTYPE_ASPA:
-	case RTYPE_SPL:
 	case RTYPE_TAK:
 		return type;
 	default:

@@ -1,4 +1,4 @@
-/*	$OpenBSD: parser.c,v 1.214 2026/11/23 11:26:36 tb Exp $ */
+/*	$OpenBSD: parser.c,v 1.215 2026/12/06 17:42:09 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -248,49 +248,6 @@ proc_parser_roa(char *file, const unsigned char *der, size_t len,
 
  out:
 	roa_free(roa);
-	cert_free(cert);
-
-	return NULL;
-}
-
-/*
- * Parse and validate a draft-ietf-sidrops-rpki-prefixlist SPL.
- * Returns the spl on success, NULL on failure.
- */
-static struct spl *
-proc_parser_spl(char *file, const unsigned char *der, size_t len,
-    const struct entity *ent, X509_STORE_CTX *ctx)
-{
-	struct spl		*spl;
-	struct cert		*cert = NULL;
-	struct auth		*a;
-	struct crl		*crl;
-	const char		*errstr;
-
-	if ((spl = signed_object_parse(&cert, file, RTYPE_SPL, ent->talid,
-	    der, len)) == NULL)
-		goto out;
-
-	a = find_issuer(file, ent->certid, cert->aki, ent->mftaki);
-	if (a == NULL)
-		goto out;
-	crl = crl_get(&crls, a);
-
-	if (!valid_cert(file, ctx, cert, a, crl, &errstr)) {
-		warnx("%s: %s", file, errstr);
-		goto out;
-	}
-
-	spl->talid = a->cert->talid;
-	spl->issuerid = ent->certid;
-
-	spl->expires = x509_find_expires(cert->notafter, a, crl);
-	cert_free(cert);
-
-	return spl;
-
- out:
-	spl_free(spl);
 	cert_free(cert);
 
 	return NULL;
@@ -968,7 +925,6 @@ parse_entity(struct entityq *q, struct ibufqueue *msgq, struct entityq *mftq,
 	struct roa	*roa;
 	struct aspa	*aspa;
 	struct tak	*tak;
-	struct spl	*spl;
 	struct ibuf	*b;
 	unsigned char	*f;
 	time_t		 mtime, crlmtime;
@@ -1103,25 +1059,6 @@ parse_entity(struct entityq *q, struct ibufqueue *msgq, struct entityq *mftq,
 				mtime = tak->signtime;
 			io_simple_buffer(b, &mtime, sizeof(mtime));
 			tak_free(tak);
-			break;
-		case RTYPE_SPL:
-			file = parse_load_file(ent, &f, &flen);
-			io_str_buffer(b, file);
-			if (experimental) {
-				spl = proc_parser_spl(file, f, flen, ent, ctx);
-				if (spl != NULL)
-					mtime = spl->signtime;
-			} else {
-				if (verbose)
-					warnx("%s: skipped", file);
-				spl = NULL;
-			}
-			io_simple_buffer(b, &mtime, sizeof(mtime));
-			c = (spl != NULL);
-			io_simple_buffer(b, &c, sizeof(int));
-			if (spl != NULL)
-				spl_buffer(b, spl);
-			spl_free(spl);
 			break;
 		case RTYPE_CRL:
 		default:
