@@ -1,4 +1,4 @@
-#	$OpenBSD: changelist,v 1.146 2026/11/12 14:54:54 sthen Exp $
+#	$OpenBSD: changelist,v 1.147 2026/12/06 00:18:10 jsg Exp $
 #
 # List of files which the security script backs up and checks
 # for modifications.
@@ -146,6 +146,8 @@
 /etc/ssh/ssh_host_key.pub
 +/etc/ssh/ssh_host_mldsa44_ed25519_key
 /etc/ssh/ssh_host_mldsa44_ed25519_key.pub
++/etc/ssh/ssh_host_mldsa87_p384_key
+/etc/ssh/ssh_host_mldsa87_p384_key.pub
 +/etc/ssh/ssh_host_rsa_key
 /etc/ssh/ssh_host_rsa_key.pub
 /etc/ssh/sshd_config

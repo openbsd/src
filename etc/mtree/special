@@ -1,4 +1,4 @@
-#	$OpenBSD: special,v 1.132 2026/11/07 08:59:53 robert Exp $
+#	$OpenBSD: special,v 1.133 2026/12/06 00:18:10 jsg Exp $
 #
 # Hand-crafted mtree specification for the dangerous files.
 #
@@ -107,6 +107,8 @@ ssh_host_key	type=file mode=0600 uname=root gname=wheel optional
 ssh_host_key.pub	type=file mode=0644 uname=root gname=wheel optional
 ssh_host_mldsa44_ed25519_key	type=file mode=0600 uname=root gname=wheel optional
 ssh_host_mldsa44_ed25519_key.pub	type=file mode=0644 uname=root gname=wheel optional
+ssh_host_mldsa87_p384_key	type=file mode=0600 uname=root gname=wheel optional
+ssh_host_mldsa87_p384_key.pub	type=file mode=0644 uname=root gname=wheel optional
 ssh_host_rsa_key	type=file mode=0600 uname=root gname=wheel optional
 ssh_host_rsa_key.pub	type=file mode=0644 uname=root gname=wheel optional
 sshd_config	type=file mode=0644 uname=root gname=wheel
