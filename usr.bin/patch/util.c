@@ -1,4 +1,4 @@
-/*	$OpenBSD: util.c,v 1.48 2026/11/10 16:28:48 op Exp $	*/
+/*	$OpenBSD: util.c,v 1.49 2026/12/06 13:31:24 op Exp $	*/
 
 /*
  * patch - a program to apply diffs to original files
@@ -334,6 +334,29 @@ makedirs(const char *filename, bool striplast)
 	free(tmpbuf);
 }
 
+/* ensure filename is reasonable */
+static bool
+isreasonable(const char *path)
+{
+	const char      *p;
+
+	if (*path == '/')
+		return false;
+
+	while ((p = strchr(path, '/')) != NULL) {
+		/* "." is tolerated */
+		if (p - path == 2 && path[0] == '.' && path[1] == '.')
+			return false;
+		path = p+1;
+	}
+
+	/*
+	 * path[0] is NUL when path[-1] is '/' (or path
+	 * was "" from the beginning).  reject also a trailing '..'
+	 */
+	return *path != '\0' && strcmp(path, "..") != 0;
+}
+
 /*
  * Make filenames more reasonable.
  */
@@ -363,6 +386,11 @@ fetchname(const char *at, bool *exists, int strip_leading)
 		*t = '\0';
 	else
 		fullname[strcspn(fullname, " \f\v\r\n")] = '\0';
+
+	if (!isreasonable(fullname)) {
+		free(fullname);
+		return NULL;
+	}
 
 	/* Strip off up to `strip_leading' path components. */
 	for (sleading = strip_leading, t = fullname; *t != '\0'; t++) {
