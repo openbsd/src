@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_priv.h,v 1.5 2009/01/26 19:09:41 damien Exp $	*/
+/*	$OpenBSD: ieee80211_priv.h,v 1.6 2026/12/06 14:53:06 stsp Exp $	*/
 
 /*-
  * Copyright (c) 2008 Damien Bergamini <damien.bergamini@free.fr>
@@ -62,6 +62,9 @@ extern int ieee80211_debug;
 	 2 +		/* AKM Suite List Count */			\
 	 4 * 2)		/* AKM Suite List (max 2) */
 
+#define IEEE80211_RSNXEIE_MAXLEN	\
+	1		/* First byte only, for now */
+
 struct ieee80211_rsnparams {
 	u_int16_t		rsn_nakms;
 	u_int32_t		rsn_akms;
@@ -70,9 +73,27 @@ struct ieee80211_rsnparams {
 	enum ieee80211_cipher	rsn_groupcipher;
 	enum ieee80211_cipher	rsn_groupmgmtcipher;
 	u_int16_t		rsn_caps;
+	u_int8_t		rsnxe_caps;
 	u_int8_t		rsn_npmkids;
 	const u_int8_t		*rsn_pmkids;
 };
+
+/* WPA3/SAE related functions */
+int ieee80211_sae_derive_password_elem(uint8_t *, const uint8_t *,
+    const uint8_t *, const uint8_t *);
+int ieee80211_sae_derive_commit_elem(uint8_t *, uint8_t *, uint8_t *, uint8_t *,
+    const uint8_t *);
+uint16_t ieee80211_sae_verify_commit_elem(const uint8_t **, const uint8_t **,
+    const uint8_t **, const uint8_t *, size_t,
+    const unsigned char *, const unsigned char *, const unsigned char *);
+uint16_t ieee80211_sae_derive_shared_secret(uint8_t *, const uint8_t *,
+    const uint8_t *, const uint8_t *, const uint8_t *, const uint8_t *);
+int ieee80211_sae_derive_secret_keys(uint8_t *, uint8_t *, const uint8_t *,
+    const uint8_t *, const uint8_t *);
+int ieee80211_sae_verify_confirm(const uint8_t *, size_t,
+    const uint8_t *, const uint8_t *, const uint8_t *,
+    const uint8_t *, const uint8_t *, const uint8_t *,
+    const uint8_t *);
 
 /* unaligned big endian access */
 #define BE_READ_2(p)				\

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_output.c,v 1.148 2026/05/28 10:50:47 kirill Exp $	*/
+/*	$OpenBSD: ieee80211_output.c,v 1.149 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_output.c,v 1.13 2004/05/31 11:02:55 dyoung Exp $	*/
 
 /*-
@@ -63,6 +63,11 @@
 #include <net80211/ieee80211_var.h>
 #include <net80211/ieee80211_priv.h>
 
+#include <crypto/md5.h>
+#include <crypto/sha1.h>
+#include <crypto/sha2.h>
+#include <crypto/hmac.h>
+
 int	ieee80211_mgmt_output(struct ifnet *, struct ieee80211_node *,
 	    struct mbuf *, int);
 int	ieee80211_can_use_ampdu(struct ieee80211com *,
@@ -75,6 +80,11 @@ struct	mbuf *ieee80211_get_probe_req(struct ieee80211com *,
 #ifndef IEEE80211_STA_ONLY
 struct	mbuf *ieee80211_get_probe_resp(struct ieee80211com *);
 #endif
+u_int8_t *ieee80211_add_sae_commit(u_int8_t *, struct ieee80211com *,
+	    const struct ieee80211_node *, const uint8_t *, size_t,
+	    const uint8_t *, size_t, const uint8_t *, size_t);
+u_int8_t *ieee80211_add_sae_confirm(u_int8_t *, struct ieee80211com *,
+	    const struct ieee80211_node *);
 struct	mbuf *ieee80211_get_auth(struct ieee80211com *,
 	    struct ieee80211_node *, u_int16_t, u_int16_t);
 struct	mbuf *ieee80211_get_deauth(struct ieee80211com *,
@@ -1140,6 +1150,11 @@ ieee80211_add_rsn_body(u_int8_t *frm, struct ieee80211com *ic,
 		*frm++ = 6;
 		count++;
 	}
+	if (!wpa && ieee80211_node_allow_wpa3(ic, ni)) {
+		memcpy(frm, oui, 3); frm += 3;
+		*frm++ = 8; /* SAE */
+		count++;
+	}
 	/* write AKM Suite List Count field */
 	LE_WRITE_2(pcount, count);
 
@@ -1232,6 +1247,17 @@ ieee80211_add_wpa(u_int8_t *frm, struct ieee80211com *ic,
 
 	/* write length field */
 	*plen = frm - plen - 1;
+	return frm;
+}
+
+u_int8_t *
+ieee80211_add_rsnxe(u_int8_t *frm, struct ieee80211com *ic,
+    const struct ieee80211_node *ni)
+{
+	*frm++ = IEEE80211_ELEMID_RSNXE;
+	*frm++ = 1;
+	*frm++ = IEEE80211_RSNXECAP_H2E;
+
 	return frm;
 }
 
@@ -1525,11 +1551,70 @@ ieee80211_get_probe_resp(struct ieee80211com *ic)
 }
 #endif	/* IEEE80211_STA_ONLY */
 
+u_int8_t *
+ieee80211_add_sae_commit(u_int8_t *frm, struct ieee80211com *ic,
+    const struct ieee80211_node *ni, const uint8_t *commit_scalar,
+    size_t scalar_len,
+    const uint8_t *commit_element_x, size_t element_x_len,
+    const uint8_t *commit_element_y, size_t element_y_len)
+{
+	LE_WRITE_2(frm, IEEE80211_SAE_CURVE_ID_P256);
+	frm += 2;
+
+	memcpy(frm, commit_scalar, scalar_len);
+	frm += scalar_len;
+
+	memcpy(frm, commit_element_x, element_x_len);
+	frm += element_x_len;
+
+	memcpy(frm, commit_element_y, element_y_len);
+	frm += element_y_len;
+
+	return frm;
+}
+
+u_int8_t *
+ieee80211_add_sae_confirm(u_int8_t *frm, struct ieee80211com *ic,
+    const struct ieee80211_node *ni)
+{
+	HMAC_SHA256_CTX ctx;
+
+	/*
+	 * confirm = CN(SAE-KCK, send-confirm, commit-scalar, commit-element,
+	 *	peer-commit-scalar, peer-commit-element)
+	 */
+	HMAC_SHA256_Init(&ctx, ni->ni_sae.sae_kck, sizeof(ni->ni_sae.sae_kck));
+
+	LE_WRITE_2(frm, ni->ni_sae.sae_send_confirm);
+	HMAC_SHA256_Update(&ctx, frm, 2);
+	frm += 2;
+
+	HMAC_SHA256_Update(&ctx, ni->ni_sae.sae_scalar,
+	    sizeof(ni->ni_sae.sae_scalar));
+	HMAC_SHA256_Update(&ctx, ni->ni_sae.sae_element_x,
+	    sizeof(ni->ni_sae.sae_element_x));
+	HMAC_SHA256_Update(&ctx, ni->ni_sae.sae_element_y,
+	    sizeof(ni->ni_sae.sae_element_y));
+
+	HMAC_SHA256_Update(&ctx, ni->ni_sae.sae_peer_scalar,
+	    sizeof(ni->ni_sae.sae_peer_scalar));
+	HMAC_SHA256_Update(&ctx, ni->ni_sae.sae_peer_element_x,
+	    sizeof(ni->ni_sae.sae_peer_element_x));
+	HMAC_SHA256_Update(&ctx, ni->ni_sae.sae_peer_element_y,
+	    sizeof(ni->ni_sae.sae_peer_element_y));
+
+	HMAC_SHA256_Final(frm, &ctx);
+	frm += SHA256_DIGEST_LENGTH;
+
+	return frm;
+}
+
 /*-
  * Authentication frame format:
  * [2] Authentication algorithm number
  * [2] Authentication transaction sequence number
  * [2] Status code
+ * [tlv] SAE information elements, if algorithm is SAE
  */
 struct mbuf *
 ieee80211_get_auth(struct ieee80211com *ic, struct ieee80211_node *ni,
@@ -1537,17 +1622,89 @@ ieee80211_get_auth(struct ieee80211com *ic, struct ieee80211_node *ni,
 {
 	struct mbuf *m;
 	u_int8_t *frm;
+	uint16_t alg;
+	int sae_commit = 0, sae_confirm = 0;
+	size_t sae_len = 0;
+	uint8_t commit_scalar[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t commit_element_x[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t commit_element_y[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t rand[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t k[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t kck[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t pmk[IEEE80211_PMK_LEN];
+
+	if (ieee80211_node_allow_wpa3(ic, ni) &&
+	    (ic->ic_xflags & IEEE80211_F_SAE_PWE) &&
+	    status == IEEE80211_STATUS_SUCCESS) {
+		if (seq == IEEE80211_AUTH_OPEN_REQUEST) {
+			if (ni->ni_sae.sae_state == SAE_STATE_NOTHING &&
+			    ieee80211_sae_derive_commit_elem(commit_scalar,
+			    commit_element_x, commit_element_y, rand,
+			    ic->ic_sae_pwe) == 0)
+				sae_commit = 1;
+		} else if (seq == IEEE80211_AUTH_OPEN_RESPONSE) {
+			if (ni->ni_sae.sae_state == (SAE_EVENT_COMMIT_SENT |
+			    SAE_EVENT_PEER_COMMIT_RECEIVED) &&
+			    ieee80211_sae_derive_shared_secret(k,
+			    ni->ni_sae.sae_peer_scalar,
+			    ni->ni_sae.sae_peer_element_x,
+			    ni->ni_sae.sae_peer_element_y, ic->ic_sae_pwe,
+			    ni->ni_sae.sae_rand) == IEEE80211_STATUS_SUCCESS &&
+			    ieee80211_sae_derive_secret_keys(kck, pmk, k,
+			    ni->ni_sae.sae_scalar,
+			    ni->ni_sae.sae_peer_scalar) == 0) {
+				sae_confirm = 1;
+			}
+
+			explicit_bzero(k, sizeof(k));
+		}
+	}
+
+	if (sae_commit || sae_confirm)
+		alg = IEEE80211_AUTH_ALG_SAE;
+	else
+		alg = IEEE80211_AUTH_ALG_OPEN;
+
+	if (sae_commit) {
+		status = IEEE80211_STATUS_H2E;
+		sae_len = 2 + sizeof(commit_scalar) +
+		    sizeof(commit_element_x) + sizeof(commit_element_y);
+	} else if (sae_confirm)
+		sae_len = 2 + SHA256_DIGEST_LENGTH;
 
 	MGETHDR(m, M_DONTWAIT, MT_DATA);
 	if (m == NULL)
 		return NULL;
-	m_align(m, 2 * 3);
-	m->m_pkthdr.len = m->m_len = 2 * 3;
+	if (sae_len == 0)
+		m_align(m, 2 * 3);
+	m->m_pkthdr.len = m->m_len = 2 * 3 + sae_len;
 
 	frm = mtod(m, u_int8_t *);
-	LE_WRITE_2(frm, IEEE80211_AUTH_ALG_OPEN); frm += 2;
+	LE_WRITE_2(frm, alg); frm += 2;
 	LE_WRITE_2(frm, seq); frm += 2;
-	LE_WRITE_2(frm, status);
+	LE_WRITE_2(frm, status); frm += 2;
+
+	if (sae_commit) {
+		memcpy(ni->ni_sae.sae_scalar, commit_scalar,
+		    sizeof(ni->ni_sae.sae_scalar));
+		memcpy(ni->ni_sae.sae_element_x, commit_element_x,
+		    sizeof(ni->ni_sae.sae_element_x));
+		memcpy(ni->ni_sae.sae_element_y, commit_element_y,
+		    sizeof(ni->ni_sae.sae_element_y));
+		memcpy(ni->ni_sae.sae_rand, rand, sizeof(ni->ni_sae.sae_rand));
+		ni->ni_sae.sae_state |= SAE_EVENT_COMMIT_SENT;
+		frm = ieee80211_add_sae_commit(frm, ic, ni,
+		    commit_scalar, sizeof(commit_scalar),
+		    commit_element_x, sizeof(commit_element_x),
+		    commit_element_y, sizeof(commit_element_y));
+	} else if (sae_confirm) {
+		memcpy(ni->ni_sae.sae_kck, kck, sizeof(ni->ni_sae.sae_kck));
+		memcpy(ni->ni_sae.sae_pmk, pmk, sizeof(ni->ni_sae.sae_pmk));
+		ni->ni_sae.sae_state |= SAE_EVENT_CONFIRM_SENT;
+		if (ni->ni_sae.sae_send_confirm < 0xffff)
+			ni->ni_sae.sae_send_confirm++;
+		frm = ieee80211_add_sae_confirm(frm, ic, ni);
+	}
 
 	return m;
 }
@@ -1633,7 +1790,9 @@ ieee80211_get_assoc_req(struct ieee80211com *ic, struct ieee80211_node *ni,
 	    ((ic->ic_flags & IEEE80211_F_HTON) ? 28 : 0) +
 	    (addwme ? 9 : 0) +
 	    (addvht ? 14 : 0) +
-	    hecapslen);
+	    hecapslen +
+	    (ieee80211_node_allow_wpa3(ic, ni) ?
+		2 + IEEE80211_RSNXEIE_MAXLEN : 0));
 	if (m == NULL)
 		return NULL;
 
@@ -1672,6 +1831,8 @@ ieee80211_get_assoc_req(struct ieee80211com *ic, struct ieee80211_node *ni,
 		frm = ieee80211_add_vhtcaps(frm, ic);
 	if (hecapslen)
 		frm = ieee80211_add_hecaps(frm, ic);
+	if (ieee80211_node_allow_wpa3(ic, ni))
+		frm = ieee80211_add_rsnxe(frm, ic, ni);
 
 	m->m_pkthdr.len = m->m_len = frm - mtod(m, u_int8_t *);
 
@@ -1993,7 +2154,8 @@ ieee80211_send_mgmt(struct ieee80211com *ic, struct ieee80211_node *ni,
 		if (m == NULL)
 			senderr(ENOMEM, is_tx_nombuf);
 
-		if (ic->ic_opmode == IEEE80211_M_STA)
+		if (ic->ic_opmode == IEEE80211_M_STA &&
+		    (arg1 & 0xffff) != IEEE80211_AUTH_OPEN_RESPONSE /* SAE */)
 			timer = IEEE80211_TRANS_WAIT;
 		break;
 

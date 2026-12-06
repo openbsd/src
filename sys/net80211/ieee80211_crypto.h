@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_crypto.h,v 1.28 2025/03/22 07:24:08 kevlo Exp $	*/
+/*	$OpenBSD: ieee80211_crypto.h,v 1.29 2026/12/06 14:53:06 stsp Exp $	*/
 
 /*-
  * Copyright (c) 2007,2008 Damien Bergamini <damien.bergamini@free.fr>
@@ -58,6 +58,9 @@ enum ieee80211_akm {
 
 #ifdef _KERNEL 
 
+void	ieee80211_kdf(const u_int8_t *, size_t, const u_int8_t *, size_t,
+	    const u_int8_t *, size_t, u_int8_t *, size_t);
+
 static __inline int
 ieee80211_is_8021x_akm(enum ieee80211_akm akm)
 {
@@ -69,7 +72,8 @@ static __inline int
 ieee80211_is_sha256_akm(enum ieee80211_akm akm)
 {
 	return akm == IEEE80211_AKM_SHA256_8021X ||
-	    akm == IEEE80211_AKM_SHA256_PSK;
+	    akm == IEEE80211_AKM_SHA256_PSK ||
+	    akm == IEEE80211_AKM_SAE;
 }
 
 struct ieee80211_key {

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_node.c,v 1.218 2026/12/01 11:58:10 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_node.c,v 1.219 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_node.c,v 1.14 2004/05/09 09:18:47 dyoung Exp $	*/
 
 /*-
@@ -151,6 +151,8 @@ ieee80211_print_ess(struct ieee80211_ess *ess)
 			printf(",psk");
 		if (ess->rsnakms & IEEE80211_AKM_SHA256_PSK)
 			printf(",sha256-psk");
+		if (ess->rsnakms & IEEE80211_AKM_SAE)
+			printf(",sae");
 
 		if (ess->rsnakms & IEEE80211_AKM_8021X ||
 		    ess->rsnakms & IEEE80211_AKM_SHA256_8021X)
@@ -284,7 +286,14 @@ ieee80211_ess_setwpaparms(struct ieee80211com *ic, struct ieee80211_ess *ess,
 		ess->rsnakms = 0;
 		ess->rsngroupcipher = 0;
 		ess->rsnciphers = 0;
-		return ENETRESET;
+		return 0;
+	}
+
+	/* Refuse attempts to enable WPA3 if the driver cannot use PMF. */
+	if ((ic->ic_caps & IEEE80211_C_MFP) == 0) {
+		if ((wpa->i_protos & IEEE80211_WPA_PROTO_WPA3) ||
+		    (wpa->i_akms & IEEE80211_WPA_AKM_SAE))
+			return ENOTSUP;
 	}
 
 	ess->rsnprotos = 0;
@@ -292,27 +301,47 @@ ieee80211_ess_setwpaparms(struct ieee80211com *ic, struct ieee80211_ess *ess,
 		ess->rsnprotos |= IEEE80211_PROTO_WPA;
 	if (wpa->i_protos & IEEE80211_WPA_PROTO_WPA2)
 		ess->rsnprotos |= IEEE80211_PROTO_RSN;
+	if (wpa->i_protos & IEEE80211_WPA_PROTO_WPA3)
+		ess->rsnprotos |= IEEE80211_PROTO_RSN;
 	if (ess->rsnprotos == 0)	/* set to default (RSN) */
 		ess->rsnprotos = IEEE80211_PROTO_RSN;
 
 	ess->rsnakms = 0;
-	if (wpa->i_akms & IEEE80211_WPA_AKM_PSK)
-		ess->rsnakms |= IEEE80211_AKM_PSK;
-	if (wpa->i_akms & IEEE80211_WPA_AKM_SHA256_PSK)
-		ess->rsnakms |= IEEE80211_AKM_SHA256_PSK;
-	if (wpa->i_akms & IEEE80211_WPA_AKM_8021X)
-		ess->rsnakms |= IEEE80211_AKM_8021X;
-	if (wpa->i_akms & IEEE80211_WPA_AKM_SHA256_8021X)
-		ess->rsnakms |= IEEE80211_AKM_SHA256_8021X;
-	if (wpa->i_akms & IEEE80211_WPA_AKM_SAE)
-		ess->rsnakms |= IEEE80211_AKM_SAE;
-	if (ess->rsnakms == 0)	{ /* set to default (PSK) */
-		ess->rsnakms |= IEEE80211_AKM_PSK;
-		if (ic->ic_caps & IEEE80211_C_MFP)
+	if (wpa->i_protos == IEEE80211_WPA_PROTO_WPA3) {
+		/* WPA3-only implies SAE or 802.1x only. */
+		if (wpa->i_akms & IEEE80211_WPA_AKM_SAE)
+			ess->rsnakms |= IEEE80211_AKM_SAE;
+		if (wpa->i_akms & IEEE80211_WPA_AKM_8021X)
+			ess->rsnakms |= IEEE80211_AKM_8021X;
+	} else {
+		if (wpa->i_akms & IEEE80211_WPA_AKM_PSK)
+			ess->rsnakms |= IEEE80211_AKM_PSK;
+		if (wpa->i_akms & IEEE80211_WPA_AKM_SHA256_PSK)
 			ess->rsnakms |= IEEE80211_AKM_SHA256_PSK;
+		if (wpa->i_akms & IEEE80211_WPA_AKM_SAE)
+			ess->rsnakms |= IEEE80211_AKM_SAE;
+		if (wpa->i_akms & IEEE80211_WPA_AKM_8021X)
+			ess->rsnakms |= IEEE80211_AKM_8021X;
+		if (wpa->i_akms & IEEE80211_WPA_AKM_SHA256_8021X)
+			ess->rsnakms |= IEEE80211_AKM_SHA256_8021X;
+	}
+	if (ess->rsnakms == 0)	{ /* set to default (PSK/SAE) */
+		if (wpa->i_protos != IEEE80211_WPA_PROTO_WPA3)
+			ess->rsnakms |= IEEE80211_AKM_PSK;
+		if (ic->ic_caps & IEEE80211_C_MFP) {
+			if (wpa->i_protos == 0 ||
+			    (wpa->i_protos & IEEE80211_WPA_PROTO_WPA2))
+				ess->rsnakms |= IEEE80211_AKM_SHA256_PSK;
+			if (wpa->i_protos == 0 ||
+			    (wpa->i_protos & IEEE80211_WPA_PROTO_WPA3))
+				ess->rsnakms |= IEEE80211_AKM_SAE;
+		}
 	}
 
-	if (wpa->i_groupcipher == IEEE80211_WPA_CIPHER_WEP40)
+	/* WPA3-only implies CCMP; 802.11-2024 has removed WEP and TKIP. */
+	if (wpa->i_protos == IEEE80211_WPA_PROTO_WPA3)
+		ess->rsngroupcipher = IEEE80211_CIPHER_CCMP;
+	else if (wpa->i_groupcipher == IEEE80211_WPA_CIPHER_WEP40)
 		ess->rsngroupcipher = IEEE80211_CIPHER_WEP40;
 	else if (wpa->i_groupcipher == IEEE80211_WPA_CIPHER_TKIP)
 		ess->rsngroupcipher = IEEE80211_CIPHER_TKIP;
@@ -328,12 +357,17 @@ ieee80211_ess_setwpaparms(struct ieee80211com *ic, struct ieee80211_ess *ess,
 	}
 
 	ess->rsnciphers = 0;
-	if (wpa->i_ciphers & IEEE80211_WPA_CIPHER_TKIP)
-		ess->rsnciphers |= IEEE80211_CIPHER_TKIP;
-	if (wpa->i_ciphers & IEEE80211_WPA_CIPHER_CCMP)
-		ess->rsnciphers |= IEEE80211_CIPHER_CCMP;
-	if (wpa->i_ciphers & IEEE80211_WPA_CIPHER_USEGROUP)
-		ess->rsnciphers = IEEE80211_CIPHER_USEGROUP;
+	if (wpa->i_protos == IEEE80211_WPA_PROTO_WPA3) {
+		/* WEB and TKIP are not allowed in WAP3-only mode. */
+		ess->rsnciphers = IEEE80211_CIPHER_CCMP;
+	} else {
+		if (wpa->i_ciphers & IEEE80211_WPA_CIPHER_TKIP)
+			ess->rsnciphers |= IEEE80211_CIPHER_TKIP;
+		if (wpa->i_ciphers & IEEE80211_WPA_CIPHER_CCMP)
+			ess->rsnciphers |= IEEE80211_CIPHER_CCMP;
+		if (wpa->i_ciphers & IEEE80211_WPA_CIPHER_USEGROUP)
+			ess->rsnciphers = IEEE80211_CIPHER_USEGROUP;
+	}
 	if (ess->rsnciphers == 0) { /* set to default (CCMP, TKIP if WPA1) */
 		ess->rsnciphers = IEEE80211_CIPHER_CCMP;
 		if (ess->rsnprotos & IEEE80211_PROTO_WPA)
@@ -346,7 +380,10 @@ ieee80211_ess_setwpaparms(struct ieee80211com *ic, struct ieee80211_ess *ess,
 	    (IEEE80211_AKM_8021X|IEEE80211_AKM_SHA256_8021X))
 		ess->flags |= IEEE80211_JOIN_8021X;
 
-	return ENETRESET;
+	if (ess->rsnakms & IEEE80211_AKM_SAE)
+		ess->flags |= IEEE80211_JOIN_WPASAE;
+
+	return 0;
 }
 
 static void
@@ -369,7 +406,9 @@ ieee80211_ess_clear_wpa(struct ieee80211_ess *ess)
 	ess->rsnprotos = ess->rsnakms = ess->rsngroupcipher =
 	    ess->rsnciphers = 0;
 	explicit_bzero(ess->psk, sizeof(ess->psk));
-	ess->flags &= ~(IEEE80211_F_PSK | IEEE80211_F_RSNON);
+	explicit_bzero(ess->sae_pt, sizeof(ess->sae_pt));
+	ess->flags &= ~(IEEE80211_F_PSK | IEEE80211_F_SAE_PT |
+	    IEEE80211_F_RSNON);
 }
 
 int
@@ -377,6 +416,7 @@ ieee80211_add_ess(struct ieee80211com *ic, struct ieee80211_join *join)
 {
 	struct ieee80211_ess *ess;
 	int new = 0, ness = 0;
+	int error = 0;
 
 	/* only valid for station (aka, client) mode */
 	if (ic->ic_opmode != IEEE80211_M_STA)
@@ -412,13 +452,25 @@ ieee80211_add_ess(struct ieee80211com *ic, struct ieee80211_join *join)
 					free(ess, M_DEVBUF, sizeof(*ess));
 				return ENODEV;
 			}
-			ieee80211_ess_setwpaparms(ic, ess,
+			error = ieee80211_ess_setwpaparms(ic, ess,
 			    &join->i_wpaparams);
+			if (error) {
+				if (new)
+					free(ess, M_DEVBUF, sizeof(*ess));
+				return error;
+			}
 			if (join->i_flags & IEEE80211_JOIN_WPAPSK) {
 				ess->flags |= IEEE80211_F_PSK;
 				explicit_bzero(ess->psk, sizeof(ess->psk));
 				memcpy(ess->psk, &join->i_wpapsk.i_psk,
 				    sizeof(ess->psk));
+			}
+			if (join->i_flags & IEEE80211_JOIN_WPASAE) {
+				ess->flags |= IEEE80211_F_SAE_PT;
+				explicit_bzero(ess->sae_pt,
+				    sizeof(ess->sae_pt));
+				memcpy(ess->sae_pt, &join->i_wpasae.i_pt,
+				    sizeof(ess->sae_pt));
 			}
 			ieee80211_ess_clear_wep(ess);
 		} else {
@@ -559,7 +611,8 @@ ieee80211_match_ess(struct ieee80211_ess *ess, struct ieee80211_node *ni)
 		return 0;
 	}
 
-	if (ess->flags & (IEEE80211_F_PSK | IEEE80211_F_RSNON)) {
+	if (ess->flags & (IEEE80211_F_PSK | IEEE80211_F_SAE_PT |
+	    IEEE80211_F_RSNON)) {
 		/* Ensure same WPA version. */
 		if ((ni->ni_rsnprotos & IEEE80211_PROTO_RSN) &&
 		    (ess->rsnprotos & IEEE80211_PROTO_RSN) == 0) {
@@ -678,6 +731,9 @@ ieee80211_set_ess(struct ieee80211com *ic, struct ieee80211_ess *ess,
 		explicit_bzero(ic->ic_psk, sizeof(ic->ic_psk));
 		memcpy(ic->ic_psk, ess->psk, sizeof(ic->ic_psk));
 
+		explicit_bzero(ic->ic_sae_pt, sizeof(ic->ic_sae_pt));
+		explicit_bzero(ic->ic_sae_pwe, sizeof(ic->ic_sae_pwe));
+
 		ic->ic_rsnprotos = ess->rsnprotos;
 		ic->ic_rsnakms = ess->rsnakms;
 		ic->ic_rsngroupcipher = ess->rsngroupcipher;
@@ -685,6 +741,11 @@ ieee80211_set_ess(struct ieee80211com *ic, struct ieee80211_ess *ess,
 		ic->ic_flags |= IEEE80211_F_RSNON;
 		if (ess->flags & IEEE80211_F_PSK)
 			ic->ic_flags |= IEEE80211_F_PSK;
+		if (ess->flags & IEEE80211_F_SAE_PT) {
+			memcpy(ic->ic_sae_pt, ess->sae_pt,
+			    sizeof(ic->ic_sae_pt));
+			ic->ic_flags |= IEEE80211_F_SAE_PT;
+		}
 	} else if (ess->flags & IEEE80211_F_WEPON) {
 		struct ieee80211_key	*k;
 		int			 i;
@@ -1151,10 +1212,14 @@ ieee80211_match_bss(struct ieee80211com *ic, struct ieee80211_node *ni,
 		if ((ni->ni_rsnakms & ic->ic_rsnakms) == 0)
 			fail |= IEEE80211_NODE_ASSOCFAIL_WPA_PROTO;
 		if ((ni->ni_rsnakms & ic->ic_rsnakms &
-		     ~(IEEE80211_AKM_PSK | IEEE80211_AKM_SHA256_PSK)) == 0) {
-			/* AP only supports PSK AKMPs */
-			if (!(ic->ic_flags & IEEE80211_F_PSK))
-				fail |= IEEE80211_NODE_ASSOCFAIL_WPA_PROTO;
+		     ~(IEEE80211_AKM_PSK | IEEE80211_AKM_SHA256_PSK |
+		     IEEE80211_AKM_SAE)) == 0) {
+			/* AP only supports PSK/SAE AKMPs */
+			if (!(ic->ic_flags &
+			    (IEEE80211_F_PSK | IEEE80211_F_SAE_PT))) {
+				/* But no WPA key has heen set by userland. */
+				fail |= IEEE80211_NODE_ASSOCFAIL_WPA_KEY;
+			}
 		}
 		if (ni->ni_rsngroupcipher != IEEE80211_CIPHER_WEP40 &&
 		    ni->ni_rsngroupcipher != IEEE80211_CIPHER_TKIP &&
@@ -1214,7 +1279,8 @@ ieee80211_match_bss(struct ieee80211com *ic, struct ieee80211_node *ni,
 			ni->ni_assoc_fail = fail;
 	} else
 		ni->ni_assoc_fail = fail;
-	if ((fail & IEEE80211_NODE_ASSOCFAIL_ESSID) == 0)
+	if ((fail & IEEE80211_NODE_ASSOCFAIL_ESSID) == 0 &&
+	    IEEE80211_ADDR_EQ(ic->ic_bss->ni_macaddr, ni->ni_macaddr))
 		ic->ic_bss->ni_assoc_fail = ni->ni_assoc_fail;
 
 	return fail;
@@ -1411,6 +1477,21 @@ ieee80211_node_join_bss(struct ieee80211com *ic, struct ieee80211_node *selbs)
 		 */
 		else if (auth_next)
 			mgt = IEEE80211_FC0_SUBTYPE_AUTH;
+
+		/* Prepare WPA3 SAE handshake if needed. */
+		if (ieee80211_node_allow_wpa3(ic, ni)) {
+			if (ieee80211_sae_derive_password_elem(ic->ic_sae_pwe,
+			    ic->ic_sae_pt, ic->ic_myaddr, ni->ni_macaddr)) {
+				/* We don't have the PWE. Disable WPA3. */
+				ic->ic_flags &= ~IEEE80211_F_SAE_PT;
+				ic->ic_xflags &= ~IEEE80211_F_SAE_PWE;
+				explicit_bzero(ic->ic_sae_pt,
+				    sizeof(ic->ic_sae_pt));
+				explicit_bzero(ic->ic_sae_pwe,
+				    sizeof(ic->ic_sae_pwe));
+			} else
+				ic->ic_xflags |= IEEE80211_F_SAE_PWE;
+		}
 
 		ieee80211_new_state(ic, IEEE80211_S_AUTH, mgt);
 	}
@@ -1650,6 +1731,39 @@ ieee80211_end_scan(struct ifnet *ifp)
 	ieee80211_node_join_bss(ic, selbs);
 }
 
+int
+ieee80211_node_allow_wpa3(struct ieee80211com *ic,
+    const struct ieee80211_node *ni)
+{
+	/* If RSN is disabled then we cannot use WPA3. */
+	if ((ic->ic_flags & IEEE80211_F_RSNON) == 0 ||
+	    (ni->ni_rsnprotos & IEEE80211_PROTO_RSN) == 0)
+		return 0;
+
+	/* SAE PT must be set (from userland). */
+	if ((ic->ic_flags & IEEE80211_F_SAE_PT) == 0)
+		return 0;
+
+	/* PMF is a requirement for WPA3. */
+	if ((ic->ic_caps & IEEE80211_C_MFP) == 0 ||
+	    (ni->ni_rsncaps & IEEE80211_RSNCAP_MFPC) == 0)
+		return 0;
+
+	/* The peer must support SAE. TODO: 802.1x? */
+	if ((ni->ni_rsnakms & IEEE80211_AKM_SAE) == 0)
+		return 0;
+
+	/*
+	 * We require the peer to support hash-to-element.
+	 * Hunting-and-pecking key derivation is not implemented to
+	 * avoid the side-channel leaks associated with this method.
+	 */
+	if ((ni->ni_rsnxecaps & IEEE80211_RSNXECAP_H2E) == 0)
+		return 0;
+
+	return 1;
+}
+
 /*
  * Autoselect the best RSN parameters (protocol, AKMP, pairwise cipher...)
  * that are supported by both peers (STA mode only).
@@ -1670,8 +1784,10 @@ ieee80211_choose_rsnparams(struct ieee80211com *ic)
 
 	/* filter out unsupported AKMPs */
 	ni->ni_rsnakms &= ic->ic_rsnakms;
-	/* prefer SHA-256 based AKMPs */
-	if ((ic->ic_flags & IEEE80211_F_PSK) && (ni->ni_rsnakms &
+	/* prefer SAE and SHA-256 based AKMPs */
+	if (ieee80211_node_allow_wpa3(ic, ni))
+		ni->ni_rsnakms = IEEE80211_AKM_SAE;
+	else if ((ic->ic_flags & IEEE80211_F_PSK) && (ni->ni_rsnakms &
 	    (IEEE80211_AKM_PSK | IEEE80211_AKM_SHA256_PSK))) {
 		/* AP supports PSK AKMP and a PSK is configured */
 		if (ni->ni_rsnakms & IEEE80211_AKM_SHA256_PSK)
@@ -1740,6 +1856,7 @@ ieee80211_node_cleanup(struct ieee80211com *ic, struct ieee80211_node *ni)
 		ni->ni_rsnie = NULL;
 	}
 	ieee80211_ba_del(ni);
+	timeout_del(&ni->ni_sae_to);
 #ifndef IEEE80211_STA_ONLY
 	mq_purge(&ni->ni_savedq);
 #endif
@@ -1806,6 +1923,7 @@ ieee80211_node_set_timeouts(struct ieee80211_node *ni)
 	timeout_set(&ni->ni_eapol_to, ieee80211_eapol_timeout, ni);
 	timeout_set(&ni->ni_sa_query_to, ieee80211_sa_query_timeout, ni);
 #endif
+	timeout_set(&ni->ni_sae_to, ieee80211_sae_timeout, ni);
 	timeout_set(&ni->ni_addba_req_to[EDCA_AC_BE],
 	    ieee80211_node_addba_request_ac_be_to, ni);
 	timeout_set(&ni->ni_addba_req_to[EDCA_AC_BK],
@@ -2139,6 +2257,7 @@ ieee80211_free_node(struct ieee80211com *ic, struct ieee80211_node *ni)
 	IEEE80211_AID_CLR(ni->ni_associd, ic->ic_aid_bitmap);
 #endif
 	ieee80211_ba_del(ni);
+	timeout_del(&ni->ni_sae_to);
 	RBT_REMOVE(ieee80211_tree, &ic->ic_tree, ni);
 	ic->ic_nnodes--;
 #ifndef IEEE80211_STA_ONLY

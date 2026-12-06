@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_ioctl.h,v 1.46 2026/05/28 10:50:47 kirill Exp $	*/
+/*	$OpenBSD: ieee80211_ioctl.h,v 1.47 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_ioctl.h,v 1.7 2004/04/30 22:51:04 dyoung Exp $	*/
 
 /*-
@@ -222,8 +222,18 @@ struct ieee80211_wpapsk {
 #define SIOCS80211WPAPSK	 _IOW('i', 245, struct ieee80211_wpapsk)
 #define SIOCG80211WPAPSK	_IOWR('i', 246, struct ieee80211_wpapsk)
 
+struct ieee80211_wpasae {
+	char		i_name[IFNAMSIZ];	/* if_name, e.g. "wi0" */
+	int		i_enabled;
+	u_int8_t	i_pt[IEEE80211_SAE_MAX_ECC_PRIME_LEN * 2];
+};
+
+#define SIOCS80211WPASAE	 _IOW('i', 249, struct ieee80211_wpasae)
+#define SIOCG80211WPASAE	_IOWR('i', 250, struct ieee80211_wpasae)
+
 #define IEEE80211_WPA_PROTO_WPA1	0x01
 #define IEEE80211_WPA_PROTO_WPA2	0x02
+#define IEEE80211_WPA_PROTO_WPA3	0x04
 
 #define IEEE80211_WPA_CIPHER_NONE	0x00
 #define IEEE80211_WPA_CIPHER_USEGROUP	0x01
@@ -284,6 +294,7 @@ struct ieee80211_join {
 	struct ieee80211_wpaparams	 i_wpaparams;
 	struct ieee80211_wpapsk		 i_wpapsk;
 	struct ieee80211_nwkey		 i_nwkey;
+	struct ieee80211_wpasae		 i_wpasae;
 };
 
 struct ieee80211_joinreq_all {
@@ -303,6 +314,7 @@ struct ieee80211_joinreq_all {
 #define IEEE80211_JOIN_8021X	0x40
 #define IEEE80211_JOIN_ANY	0x80
 #define IEEE80211_JOIN_DEL_ALL	0x100
+#define IEEE80211_JOIN_WPASAE	0x200
 
 /* node and requests */
 struct ieee80211_nodereq {

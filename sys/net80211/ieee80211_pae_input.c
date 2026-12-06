@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_pae_input.c,v 1.39 2026/05/24 16:24:54 kirill Exp $	*/
+/*	$OpenBSD: ieee80211_pae_input.c,v 1.40 2026/12/06 14:53:06 stsp Exp $	*/
 
 /*-
  * Copyright (c) 2007,2008 Damien Bergamini <damien.bergamini@free.fr>
@@ -126,11 +126,19 @@ ieee80211_eapol_key_input(struct ieee80211com *ic, struct mbuf *m,
 
 	/* discard EAPOL-Key frames with an unknown descriptor version */
 	desc = info & EAPOL_KEY_VERSION_MASK;
-	if (desc < EAPOL_KEY_DESC_V1 || desc > EAPOL_KEY_DESC_V3)
+	if (ieee80211_node_allow_wpa3(ic, ni) &&
+	    ni->ni_sae.sae_state == SAE_STATE_ACCEPTED) {
+		if (desc != EAPOL_KEY_DESC_USE_AKM)
+			goto done;
+	} else if (desc < EAPOL_KEY_DESC_V1 || desc > EAPOL_KEY_DESC_V3)
 		goto done;
 
 	if (ieee80211_is_sha256_akm(ni->ni_rsnakms)) {
-		if (desc != EAPOL_KEY_DESC_V3)
+		if (ieee80211_node_allow_wpa3(ic, ni) &&
+		    ni->ni_sae.sae_state == SAE_STATE_ACCEPTED) {
+			if (desc != EAPOL_KEY_DESC_USE_AKM)
+				goto done;
+		} else if (desc != EAPOL_KEY_DESC_V3)
 			goto done;
 	} else if (ni->ni_rsncipher == IEEE80211_CIPHER_CCMP ||
 	     ni->ni_rsngroupcipher == IEEE80211_CIPHER_CCMP) {
@@ -250,6 +258,9 @@ ieee80211_recv_4way_msg1(struct ieee80211com *ic,
 			return;
 		}
 		memcpy(ni->ni_pmk, pmk->pmk_key, IEEE80211_PMK_LEN);
+	} else if (ieee80211_node_allow_wpa3(ic, ni) &&
+	    ni->ni_sae.sae_state == SAE_STATE_ACCEPTED) {
+		memcpy(ni->ni_pmk, ni->ni_sae.sae_pmk, IEEE80211_PMK_LEN);
 	} else	/* use pre-shared key */
 		memcpy(ni->ni_pmk, ic->ic_psk, IEEE80211_PMK_LEN);
 	ni->ni_flags |= IEEE80211_NODE_PMK;

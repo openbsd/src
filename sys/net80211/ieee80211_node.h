@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_node.h,v 1.103 2026/09/19 19:36:43 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_node.h,v 1.104 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_node.h,v 1.9 2004/04/30 22:57:32 dyoung Exp $	*/
 
 /*-
@@ -188,6 +188,55 @@ enum {
 	RSNA_SUPP_PTKDONE		/* got message 3 and authenticated AP */
 };
 
+#define SAE_TIMEOUT_MSEC		500
+
+/* Initial SAE state. */
+#define SAE_STATE_NOTHING		0x00
+
+/* State flags for SAE-related events which have occured. */
+#define SAE_EVENT_COMMIT_SENT		0x01
+#define SAE_EVENT_PEER_COMMIT_RECEIVED	0x02
+#define SAE_EVENT_CONFIRM_SENT		0x04
+#define SAE_EVENT_PEER_CONFIRM_RECEIVED	0x08
+
+/*
+ * SAE COMMITTED state.
+ * Sent COMMIT message to peer. Awaiting COMMIT and CONFIRM from peer.
+ */
+#define SAE_STATE_COMMITTED	SAE_EVENT_COMMIT_SENT
+
+/*
+ * SAE CONFIRMED srtate.
+ * Sent COMMIT and CONFIRMED message to peer. Have received COMMIT from peer.
+ */
+#define SAE_STATE_CONFIRMED \
+	(SAE_EVENT_COMMIT_SENT | SAE_EVENT_CONFIRM_SENT | \
+	SAE_EVENT_PEER_COMMIT_RECEIVED)
+
+/*
+ * SAE ACCEPTED state.
+ * Sent COMMIT and CONFIRMED message to peer.
+ * Have received COMMIT and CONFIRMED from peer.
+ */
+#define SAE_STATE_ACCEPTED \
+	(SAE_EVENT_COMMIT_SENT | SAE_EVENT_CONFIRM_SENT | \
+	SAE_EVENT_PEER_COMMIT_RECEIVED | SAE_EVENT_PEER_CONFIRM_RECEIVED)
+
+struct ieee80211_sae {
+	uint8_t sae_scalar[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_element_x[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_element_y[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_rand[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_peer_scalar[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_peer_element_x[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_peer_element_y[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_kck[IEEE80211_SAE_MAX_ECC_PRIME_LEN];
+	uint8_t sae_pmk[IEEE80211_PMK_LEN];
+	int	sae_state;
+	uint16_t sae_send_confirm;
+	uint16_t sae_peer_send_confirm;
+};
+
 struct ieee80211_rxinfo {
 	u_int32_t		rxi_flags;
 	u_int32_t		rxi_tstamp;
@@ -323,6 +372,7 @@ struct ieee80211_node {
 	enum ieee80211_cipher	ni_rsngroupcipher;
 	enum ieee80211_cipher	ni_rsngroupmgmtcipher;
 	u_int16_t		ni_rsncaps;
+	u_int8_t		ni_rsnxecaps;
 	enum ieee80211_cipher	ni_rsncipher;
 	u_int8_t		ni_nonce[EAPOL_KEY_NONCE_LEN];
 	u_int8_t		ni_pmk[IEEE80211_PMK_LEN];
@@ -334,6 +384,8 @@ struct ieee80211_node {
 	u_int8_t		*ni_rsnie;
 	struct ieee80211_key	ni_pairwise_key;
 	struct ieee80211_ptk	ni_ptk;
+	struct ieee80211_sae	ni_sae;
+	struct timeout		ni_sae_to;
 	u_int8_t		ni_key_count;
 	int			ni_port_valid;
 
@@ -661,6 +713,8 @@ struct ieee80211_node *ieee80211_dup_bss(struct ieee80211com *,
 		const u_int8_t *);
 struct ieee80211_node *ieee80211_find_node(struct ieee80211com *,
 		const u_int8_t *);
+int	ieee80211_node_allow_wpa3(struct ieee80211com *,
+		const struct ieee80211_node *);
 void ieee80211_node_tx_ba_clear(struct ieee80211_node *, int);
 void ieee80211_ba_del(struct ieee80211_node *);
 struct ieee80211_node *ieee80211_find_rxnode(struct ieee80211com *,

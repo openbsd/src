@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_pae_output.c,v 1.33 2022/01/05 05:18:25 dlg Exp $	*/
+/*	$OpenBSD: ieee80211_pae_output.c,v 1.34 2026/12/06 14:53:06 stsp Exp $	*/
 
 /*-
  * Copyright (c) 2007,2008 Damien Bergamini <damien.bergamini@free.fr>
@@ -84,10 +84,15 @@ ieee80211_send_eapol_key(struct ieee80211com *ic, struct mbuf *m,
 	    EAPOL_KEY_DESC_IEEE80211 : EAPOL_KEY_DESC_WPA;
 
 	info = BE_READ_2(key->info);
-	/* use V3 descriptor if KDF is SHA256-based */
-	if (ieee80211_is_sha256_akm(ni->ni_rsnakms))
-		info |= EAPOL_KEY_DESC_V3;
-	/* use V2 descriptor if pairwise or group cipher is CCMP */
+	/* use V3 or use-AKM descriptor if KDF is SHA256-based */
+	if (ieee80211_is_sha256_akm(ni->ni_rsnakms)) {
+		if (ieee80211_node_allow_wpa3(ic, ni) &&
+		    ni->ni_sae.sae_state == SAE_STATE_ACCEPTED)
+			info |= EAPOL_KEY_DESC_USE_AKM;
+		else
+			info |= EAPOL_KEY_DESC_V3;
+	}
+	/* use V2 descriptor if WPA2 pairwise or group cipher is CCMP */
 	else if (ni->ni_rsncipher == IEEE80211_CIPHER_CCMP ||
 	    ni->ni_rsngroupcipher == IEEE80211_CIPHER_CCMP)
 		info |= EAPOL_KEY_DESC_V2;
@@ -314,12 +319,21 @@ ieee80211_send_4way_msg2(struct ieee80211com *ic, struct ieee80211_node *ni,
 	struct mbuf *m;
 	u_int16_t info;
 	u_int8_t *frm;
+	u_int pktlen = 0;
 
 	ni->ni_rsn_supp_state = RSNA_SUPP_PTKNEGOTIATING;
-	m = ieee80211_get_eapol_key(M_DONTWAIT, MT_DATA,
-	    (ni->ni_rsnprotos == IEEE80211_PROTO_WPA) ?
-		2 + IEEE80211_WPAIE_MAXLEN :
-		2 + IEEE80211_RSNIE_MAXLEN);
+
+	if (ni->ni_rsnprotos == IEEE80211_PROTO_WPA)
+		pktlen += 2 + IEEE80211_WPAIE_MAXLEN;
+	else if (ni->ni_rsnprotos == IEEE80211_PROTO_RSN) {
+		pktlen += 2 + IEEE80211_RSNIE_MAXLEN;
+
+		if (ieee80211_node_allow_wpa3(ic, ni) &&
+		    ni->ni_sae.sae_state == SAE_STATE_ACCEPTED)
+			pktlen += 2 + IEEE80211_RSNXEIE_MAXLEN;
+	}
+
+	m = ieee80211_get_eapol_key(M_DONTWAIT, MT_DATA, pktlen);
 	if (m == NULL)
 		return ENOMEM;
 	key = mtod(m, struct ieee80211_eapol_key *);
@@ -342,8 +356,13 @@ ieee80211_send_4way_msg2(struct ieee80211com *ic, struct ieee80211_node *ni,
 		/* WPA sets the key length field here */
 		keylen = ieee80211_cipher_keylen(ni->ni_rsncipher);
 		BE_WRITE_2(key->keylen, keylen);
-	} else	/* RSN */
+	} else { /* RSN */
 		frm = ieee80211_add_rsn(frm, ic, ni);
+
+		if (ieee80211_node_allow_wpa3(ic, ni) &&
+		    ni->ni_sae.sae_state == SAE_STATE_ACCEPTED)
+			frm = ieee80211_add_rsnxe(frm, ic, ni);
+	}
 
 	m->m_pkthdr.len = m->m_len = frm - (u_int8_t *)key;
 

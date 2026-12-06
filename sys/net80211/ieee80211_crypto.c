@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_crypto.c,v 1.81 2025/12/03 10:21:12 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_crypto.c,v 1.82 2026/12/06 14:53:06 stsp Exp $	*/
 
 /*-
  * Copyright (c) 2008 Damien Bergamini <damien.bergamini@free.fr>
@@ -47,8 +47,6 @@
 #include <crypto/key_wrap.h>
 
 void	ieee80211_prf(const u_int8_t *, size_t, const u_int8_t *, size_t,
-	    const u_int8_t *, size_t, u_int8_t *, size_t);
-void	ieee80211_kdf(const u_int8_t *, size_t, const u_int8_t *, size_t,
 	    const u_int8_t *, size_t, u_int8_t *, size_t);
 void	ieee80211_derive_pmkid(enum ieee80211_akm, const u_int8_t *,
 	    const u_int8_t *, const u_int8_t *, u_int8_t *);
@@ -493,6 +491,7 @@ ieee80211_eapol_key_mic(struct ieee80211_eapol_key *key, const u_int8_t *kck)
 		memcpy(key->mic, digest, EAPOL_KEY_MIC_LEN);
 		break;
 	case EAPOL_KEY_DESC_V3:
+	case EAPOL_KEY_DESC_USE_AKM: /* WPA3 */
 		AES_CMAC_Init(&ctx.cmac);
 		AES_CMAC_SetKey(&ctx.cmac, kck);
 		AES_CMAC_Update(&ctx.cmac, (u_int8_t *)key, len);
@@ -613,6 +612,7 @@ ieee80211_eapol_key_decrypt(struct ieee80211_eapol_key *key,
 		return 0;
 	case EAPOL_KEY_DESC_V2:
 	case EAPOL_KEY_DESC_V3:
+	case EAPOL_KEY_DESC_USE_AKM: /* WPA3 */
 		/* Key Data Length must be a multiple of 8 */
 		if (len < 16 + 8 || (len & 7) != 0)
 			return 1;

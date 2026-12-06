@@ -1,4 +1,4 @@
-#	$OpenBSD: files,v 1.758 2026/12/05 18:22:13 gnezdo Exp $
+#	$OpenBSD: files,v 1.759 2026/12/06 14:53:06 stsp Exp $
 #	$NetBSD: files,v 1.87 1996/05/19 17:17:50 jonathan Exp $
 
 #	@(#)files.newconf	7.5 (Berkeley) 5/10/93
@@ -907,6 +907,7 @@ file net80211/ieee80211_ra.c		wlan
 file net80211/ieee80211_ra_vht.c	wlan
 file net80211/ieee80211_rssadapt.c	wlan
 file net80211/ieee80211_regdomain.c	wlan
+file net80211/ieee80211_sae.c		wlan
 file netinet/if_ether.c			ether
 file netinet/igmp.c
 file netinet/in.c

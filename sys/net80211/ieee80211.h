@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211.h,v 1.67 2026/05/28 10:50:47 kirill Exp $	*/
+/*	$OpenBSD: ieee80211.h,v 1.68 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211.h,v 1.6 2004/04/30 23:51:53 dyoung Exp $	*/
 
 /*-
@@ -470,7 +470,9 @@ enum {
 	IEEE80211_ELEMID_OPMODE_NOTIF		= 199,	/* 11ac */
 	/* 200-220 reserved */
 	IEEE80211_ELEMID_VENDOR			= 221,	/* vendor private */
-	/* 222-254 reserved */
+	/* 222 - 243 reserved or unused by us */
+	IEEE80211_ELEMID_RSNXE			= 244,
+	/* 245-254 reserved */
 	IEEE80211_ELEMID_EXTENSION		= 255	/* Extension */
 };
 /*
@@ -595,6 +597,13 @@ enum {
 #define IEEE80211_RSNCAP_SPPAMSDUR		0x0800	/* 11n */
 #define IEEE80211_RSNCAP_PBAC			0x1000	/* 11n */
 #define IEEE80211_RSNCAP_EXTENDED_KEYID		0x2000
+
+/*
+ * Extended RSN (RSNXE) capabilities (see 802.11-2014 9.4.2.240).
+ */
+#define IEEE80211_RSNXECAP_LENGTH_MASK		0x000f
+#define IEEE80211_RSNXECAP_LENGTH_SHIFT		0
+#define IEEE80211_RSNXECAP_H2E			0x0020
 
 /*
  * HT Capabilities Info (see 802.11-2012 8.4.2.58.2).
@@ -930,6 +939,7 @@ enum ieee80211_edca_ac {
  */
 #define IEEE80211_AUTH_ALG_OPEN			0x0000
 #define IEEE80211_AUTH_ALG_SHARED		0x0001
+#define IEEE80211_AUTH_ALG_SAE			0x0003
 #define IEEE80211_AUTH_ALG_LEAP			0x0080
 
 /*
@@ -982,7 +992,7 @@ enum {
 };
 
 /*
- * Status codes (see Table 23).
+ * Status codes (see 802.11-2024 Table 9-80).
  */
 enum {
 	IEEE80211_STATUS_SUCCESS		= 0,
@@ -1016,7 +1026,10 @@ enum {
 	IEEE80211_STATUS_BAD_AKMP		= 43,
 	IEEE80211_STATUS_RSN_IE_VER_UNSUP	= 44,
 
-	IEEE80211_STATUS_CIPHER_REJ_POLICY	= 46
+	IEEE80211_STATUS_CIPHER_REJ_POLICY	= 46,
+
+	IEEE80211_STATUS_BAD_FC_GROUP		= 77,
+	IEEE80211_STATUS_H2E			= 126,
 };
 
 #define	IEEE80211_WEP_KEYLEN			5	/* 40bit */
@@ -1140,6 +1153,7 @@ struct ieee80211_eapol_key {
 
 	u_int8_t	info[2];
 #define EAPOL_KEY_VERSION_MASK	0x7
+#define EAPOL_KEY_DESC_USE_AKM	0
 #define EAPOL_KEY_DESC_V1	1
 #define EAPOL_KEY_DESC_V2	2
 #define EAPOL_KEY_DESC_V3	3		/* 11r */
@@ -1200,5 +1214,17 @@ enum ieee80211_htprot {
 	IEEE80211_HTPROT_20MHZ,		/* 20MHz HT STA on a 40MHz channel */
 	IEEE80211_HTPROT_NONHT_MIXED	/* non-HT STA associated to our BSS */
 };
+
+
+/*
+ * SAE (see 802.11-2024 12.4)
+ */
+
+/* We only support the mandatory ECC curve IANA 19 (NIST p256). */
+#define IEEE80211_SAE_CURVE_ID_P256	19
+#define IEEE80211_SAE_MAX_ECC_PRIME_LEN 32
+#define IEEE80211_SAE_COMMIT_MIN_LEN	(2 + \
+	(3 * IEEE80211_SAE_MAX_ECC_PRIME_LEN))
+#define IEEE80211_SAE_CONFIRM_MIN_LEN	(2 + 32 /* SHA256_DIGEST_LENGTH */)
 
 #endif /* _NET80211_IEEE80211_H_ */

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_proto.h,v 1.51 2026/03/19 16:50:32 chris Exp $	*/
+/*	$OpenBSD: ieee80211_proto.h,v 1.52 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_proto.h,v 1.3 2003/10/13 04:23:56 dyoung Exp $	*/
 
 /*-
@@ -94,6 +94,7 @@ extern	struct mbuf *ieee80211_beacon_alloc(struct ieee80211com *,
 		struct ieee80211_node *);
 extern int ieee80211_save_ie(const u_int8_t *, u_int8_t **);
 extern	void ieee80211_eapol_timeout(void *);
+extern	void ieee80211_sae_timeout(void *);
 extern	int ieee80211_send_4way_msg1(struct ieee80211com *,
 		struct ieee80211_node *);
 extern	int ieee80211_send_4way_msg2(struct ieee80211com *,
@@ -132,6 +133,8 @@ extern	u_int8_t *ieee80211_add_rsn(u_int8_t *, struct ieee80211com *,
 		const struct ieee80211_node *);
 extern	u_int8_t *ieee80211_add_wpa(u_int8_t *, struct ieee80211com *,
 		const struct ieee80211_node *);
+extern	u_int8_t *ieee80211_add_rsnxe(u_int8_t *, struct ieee80211com *,
+		const struct ieee80211_node *);
 extern	u_int8_t *ieee80211_add_xrates(u_int8_t *,
 		const struct ieee80211_rateset *);
 extern	u_int8_t *ieee80211_add_htcaps(u_int8_t *, struct ieee80211com *);
@@ -157,6 +160,10 @@ extern	void ieee80211_auth_open_confirm(struct ieee80211com *,
 extern	void ieee80211_auth_open(struct ieee80211com *,
 	    const struct ieee80211_frame *, struct ieee80211_node *,
 	    struct ieee80211_rxinfo *rs, u_int16_t, u_int16_t);
+extern	void ieee80211_auth_sae(struct ieee80211com *,
+	    const struct ieee80211_frame *, const uint8_t *, size_t,
+	    struct ieee80211_node *, struct ieee80211_rxinfo *rs,
+	    u_int16_t, u_int16_t);
 extern	void ieee80211_stop_ampdu_tx(struct ieee80211com *,
 	    struct ieee80211_node *, int);
 extern	void ieee80211_gtk_rekey_timeout(void *);

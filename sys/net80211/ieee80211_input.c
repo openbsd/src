@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_input.c,v 1.264 2026/11/19 22:44:25 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_input.c,v 1.265 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_input.c,v 1.24 2004/05/31 11:12:24 dyoung Exp $	*/
 
 /*-
@@ -1618,6 +1618,22 @@ ieee80211_parse_wpa(struct ieee80211com *ic, const u_int8_t *frm,
 	return ieee80211_parse_rsn_body(ic, frm + 6, frm[1] - 4, rsn);
 }
 
+void
+ieee80211_parse_rsnxe(struct ieee80211com *ic, const u_int8_t *frm,
+    struct ieee80211_rsnparams *rsn)
+{
+	if (frm[1] < 1) {
+		ic->ic_stats.is_rx_elem_toosmall++;
+		return;
+	}
+
+	/*
+	 * This is a variable length IE with up to 16 bytes. But we are
+	 * only interested in the first byte for now.
+	 */
+	rsn->rsnxe_caps = frm[2];
+}
+
 /*
  * Create (or update) a copy of an information element.
  */
@@ -1662,7 +1678,8 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, struct mbuf *m,
 	const struct ieee80211_frame *wh;
 	const u_int8_t *frm, *efrm, *csa, *xcsa;
 	const u_int8_t *tstamp, *ssid, *rates, *xrates, *edcaie, *wmmie, *tim;
-	const u_int8_t *rsnie, *wpaie, *htcaps, *htop, *vhtcaps, *vhtop, *hecaps, *heop;
+	const u_int8_t *rsnie, *rsnxeie, *wpaie;
+	const u_int8_t *htcaps, *htop, *vhtcaps, *vhtop, *hecaps, *heop;
 	u_int16_t capinfo, bintval;
 	u_int8_t chan, bchan, erp, wmm_qosinfo;
 	int has_wmm_qosinfo = 0;
@@ -1703,7 +1720,8 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, struct mbuf *m,
 	bintval = LE_READ_2(frm); frm += 2;
 	capinfo = LE_READ_2(frm); frm += 2;
 
-	ssid = rates = xrates = edcaie = wmmie = rsnie = wpaie = tim = NULL;
+	ssid = rates = xrates = edcaie = wmmie = NULL;
+	rsnie = rsnxeie = wpaie = tim = NULL;
 	htcaps = htop = vhtcaps = vhtop = hecaps = heop = csa = xcsa = NULL;
 	if (rxi->rxi_chan)
 		bchan = rxi->rxi_chan;
@@ -1756,6 +1774,9 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, struct mbuf *m,
 			break;
 		case IEEE80211_ELEMID_RSN:
 			rsnie = frm;
+			break;
+		case IEEE80211_ELEMID_RSNXE:
+			rsnxeie = frm;
 			break;
 		case IEEE80211_ELEMID_EDCAPARMS:
 			edcaie = frm;
@@ -2020,6 +2041,9 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, struct mbuf *m,
 	    (ic->ic_flags & IEEE80211_F_BGSCAN)) {
 		struct ieee80211_rsnparams rsn, wpa;
 
+		memset(&rsn, 0, sizeof(rsn));
+		memset(&wpa, 0, sizeof(wpa));
+
 		if (edcaie != NULL || wmmie != NULL)
 			ni->ni_flags |= IEEE80211_NODE_QOS;
 		else
@@ -2044,12 +2068,14 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, struct mbuf *m,
 			ni->ni_supported_rsnprotos |= IEEE80211_PROTO_WPA;
 			ni->ni_supported_rsnakms |= wpa.rsn_akms;
 		}
+		if (rsnie != NULL && rsnxeie != NULL)
+			ieee80211_parse_rsnxe(ic, rsnxeie, &rsn);
 
 		ieee80211_setup_uapsd(ic, ni, has_wmm_qosinfo &&
 		    (wmm_qosinfo & IEEE80211_WMM_IE_AP_QOSINFO_UAPSD));
 
 		/*
-		 * If the AP advertises both WPA and RSN IEs (WPA1+WPA2),
+		 * If the AP advertises both WPA and RSN IEs (WPA1+WPA2/3),
 		 * we only use the highest protocol version we support.
 		 */
 		if (rsnie != NULL &&
@@ -2067,6 +2093,7 @@ ieee80211_recv_probe_resp(struct ieee80211com *ic, struct mbuf *m,
 				ni->ni_rsngroupmgmtcipher =
 				    rsn.rsn_groupmgmtcipher;
 				ni->ni_rsncaps = rsn.rsn_caps;
+				ni->ni_rsnxecaps = rsn.rsnxe_caps;
 			}
 		} else if (wpaie != NULL &&
 		    (ni->ni_supported_rsnprotos & IEEE80211_PROTO_WPA) &&
@@ -2265,6 +2292,7 @@ ieee80211_recv_auth(struct ieee80211com *ic, struct mbuf *m,
 	const struct ieee80211_frame *wh;
 	const u_int8_t *frm;
 	u_int16_t algo, seq, status;
+	size_t sae_len = 0;
 
 	/* make sure all mandatory fixed fields are present */
 	if (m->m_len < sizeof(*wh) + 6) {
@@ -2277,11 +2305,18 @@ ieee80211_recv_auth(struct ieee80211com *ic, struct mbuf *m,
 	algo   = LE_READ_2(frm); frm += 2;
 	seq    = LE_READ_2(frm); frm += 2;
 	status = LE_READ_2(frm); frm += 2;
-	DPRINTF(("auth %d seq %d from %s\n", algo, seq,
-	    ether_sprintf((u_int8_t *)wh->i_addr2)));
+	DPRINTF(("%s: algo %d seq %d status %u from %s\n", __func__,
+	    algo, seq, status, ether_sprintf((u_int8_t *)wh->i_addr2)));
 
-	/* only "open" auth mode is supported */
-	if (algo != IEEE80211_AUTH_ALG_OPEN) {
+	if (algo == IEEE80211_AUTH_ALG_SAE) {
+		if (m->m_len < sizeof(*wh) + 6) {
+			DPRINTF(("frame too short\n"));
+			return;
+		}
+		sae_len = m->m_len - sizeof(*wh) - 6;
+		ieee80211_auth_sae(ic, wh, frm, sae_len, ni, rxi, seq, status);
+		return;
+	} else if (algo != IEEE80211_AUTH_ALG_OPEN) {
 		DPRINTF(("unsupported auth algorithm %d from %s\n",
 		    algo, ether_sprintf((u_int8_t *)wh->i_addr2)));
 		ic->ic_stats.is_rx_auth_unsupported++;

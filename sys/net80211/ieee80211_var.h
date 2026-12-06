@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_var.h,v 1.115 2026/05/28 10:50:47 kirill Exp $	*/
+/*	$OpenBSD: ieee80211_var.h,v 1.116 2026/12/06 14:53:06 stsp Exp $	*/
 /*	$NetBSD: ieee80211_var.h,v 1.7 2004/05/06 03:07:10 dyoung Exp $	*/
 
 /*-
@@ -355,6 +355,8 @@ struct ieee80211com {
 #ifndef IEEE80211_STA_ONLY
 	struct timeout		ic_tkip_micfail_timeout;
 #endif
+	u_int8_t		ic_sae_pt[IEEE80211_SAE_MAX_ECC_PRIME_LEN * 2];
+	u_int8_t		ic_sae_pwe[IEEE80211_SAE_MAX_ECC_PRIME_LEN * 2];
 
 	TAILQ_HEAD(, ieee80211_pmk) ic_pmksa;	/* PMKSA cache */
 	u_int			ic_rsnprotos;
@@ -421,6 +423,7 @@ struct ieee80211_ess {
 
 	/* wpakey */
 	u_int8_t		psk[IEEE80211_PMK_LEN];
+	u_int8_t		sae_pt[IEEE80211_SAE_MAX_ECC_PRIME_LEN * 2];
 	u_int			rsnprotos;
 	u_int			rsnakms;
 	u_int			rsnciphers;
@@ -458,9 +461,11 @@ struct ieee80211_ess {
 #define IEEE80211_F_AUTO_JOIN	0x10000000	/* CONF: auto-join active */
 #define	IEEE80211_F_VHTON	0x20000000	/* CONF: VHT enabled */
 #define	IEEE80211_F_HEON	0x40000000	/* CONF: HE enabled */
+#define	IEEE80211_F_SAE_PT	0x80000000	/* CONF: SAE PT set */
 
 /* ic_xflags */
 #define	IEEE80211_F_TX_MGMT_ONLY 0x00000001	/* leave data frames on ifq */
+#define	IEEE80211_F_SAE_PWE	 0x00000002	/* STATUS: SAE PWE set */
 
 /* ic_caps */
 #define	IEEE80211_C_WEP		0x00000001	/* CAPABILITY: WEP available */
