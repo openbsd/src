@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.183 2026/12/06 18:45:45 armani Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.184 2026/12/07 06:00:34 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -903,13 +903,17 @@ server_http_host(struct sockaddr_storage *ss, char *buf, size_t len)
 char *
 server_http_parsehost(char *host, char *buf, size_t len, int *portval)
 {
-	char		*start, *end, *port;
+	char		*start, *end, *port, *h;
 	const char	*errstr = NULL;
 
 	if (strlcpy(buf, host, len) >= len) {
 		log_debug("%s: host name too long", __func__);
 		return (NULL);
 	}
+
+	/* Host names are case-insensitive */
+	for (h = buf; *h != '\0'; h++)
+		*h = tolower((unsigned char)*h);
 
 	start = buf;
 	end = port = NULL;
