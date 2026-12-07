@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.5 2026/12/05 15:40:34 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.6 2026/12/07 17:08:56 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -922,6 +922,7 @@ stifb_ioctl(void *v, u_long cmd, caddr_t data, int flag, struct proc *p)
 			}
 			break;
 		case WSDISPLAYIO_MODE_MAPPED:
+			break;
 		default:
 			ret = EINVAL;
 			break;
@@ -1012,23 +1013,43 @@ paddr_t
 stifb_mmap(void *v, off_t offset, int prot)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
-#if 0
 	struct sti_rom *rom = sc->sc_rom;
-#endif
 	paddr_t pa;
+	unsigned int regno;
 
 	if ((offset & PAGE_MASK) != 0)
 		return -1;
 
-	if (offset < 0 || offset >= sc->fblen)
+	if (offset < 0)
 		return -1;
 
+	if (sc->sc_wsmode == WSDISPLAYIO_MODE_MAPPED) {
+		/*
+		 * In mapped mode, we expose all STI regions, on 256MB
+		 * boundaries.
+		 */
+		if ((offset >> 28) >= STI_REGION_MAX)
+			return -1;
+		regno = offset >> 28;
+		offset &= (1 << 28) - 1;
+		if (offset >= rom->sizes[regno])
+			return -1;
 #if 0 /* XXX not all platforms provide bus_space_mmap() yet */
-	pa = bus_space_mmap(rom->memt, sc->fbaddr, offset, prot,
-	    BUS_SPACE_MAP_LINEAR);
+		pa = bus_space_mmap(rom->memt, rom->regions[regno], offset,
+		    prot, BUS_SPACE_MAP_LINEAR);
 #else
-	pa = sc->fbaddr + offset;
+		pa = rom->regions[regno] + offset;
 #endif
+	} else {
+		if (offset >= sc->fblen)
+			return -1;
+#if 0 /* XXX not all platforms provide bus_space_mmap() yet */
+		pa = bus_space_mmap(rom->memt, sc->fbaddr, offset, prot,
+		    BUS_SPACE_MAP_LINEAR);
+#else
+		pa = sc->fbaddr + offset;
+#endif
+	}
 
 	return pa;
 }
