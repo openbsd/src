@@ -1,4 +1,4 @@
-/*	$OpenBSD: bitmap.c,v 1.7 2026/12/03 19:54:30 claudio Exp $	*/
+/*	$OpenBSD: bitmap.c,v 1.8 2026/12/07 08:24:57 claudio Exp $	*/
 /*
  * Copyright (c) 2025 Claudio Jeker <claudio@openbsd.org>
  *
@@ -63,7 +63,7 @@ static int
 bitmap_resize(struct bitmap *map, uint32_t elm)
 {
 	uint64_t *ptr, *new;
-	uint32_t oldmax, newmax;
+	uint32_t  oldmax, newmax;
 
 	bitmap_getset(map, &ptr, &oldmax);
 
@@ -169,7 +169,7 @@ int
 bitmap_empty(struct bitmap *map)
 {
 	uint64_t *ptr;
-	uint32_t elm, max;
+	uint32_t  max, elm;
 
 	bitmap_getset(map, &ptr, &max);
 
@@ -190,7 +190,7 @@ int
 bitmap_id_get(struct bitmap *map, uint32_t *bid)
 {
 	uint64_t *ptr, m;
-	uint32_t elm = 0, max;
+	uint32_t  max, elm = 0;
 
 	bitmap_getset(map, &ptr, &max);
 
