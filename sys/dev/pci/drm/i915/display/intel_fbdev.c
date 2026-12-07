@@ -83,6 +83,11 @@ static void intel_fbdev_flush(struct intel_fbdev *ifbdev)
 	intel_frontbuffer_flush(to_frontbuffer(ifbdev), ORIGIN_CPU);
 }
 
+static void intel_fbdev_invalidate(struct intel_fbdev *ifbdev)
+{
+	intel_frontbuffer_invalidate(to_frontbuffer(ifbdev), ORIGIN_CPU);
+}
+
 FB_GEN_DEFAULT_DEFERRED_IOMEM_OPS(intel_fbdev,
 				  drm_fb_helper_damage_range,
 				  drm_fb_helper_damage_area)
@@ -94,7 +99,11 @@ static int intel_fbdev_set_par(struct fb_info *info)
 
 	ret = drm_fb_helper_set_par(info);
 	if (ret == 0)
+#ifdef __linux__
 		intel_fbdev_flush(ifbdev);
+#else
+		intel_fbdev_invalidate(ifbdev);
+#endif
 
 	return ret;
 }
