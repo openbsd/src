@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.136 2025/03/01 14:43:03 kirill Exp $ */
+/* $OpenBSD: xhci.c,v 1.137 2026/12/07 18:27:04 kirill Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -1455,9 +1455,14 @@ xhci_pipe_maxburst(struct usbd_pipe *pipe)
 			maxb = UE_GET_TRANS(mps);
 		break;
 	case USB_SPEED_SUPER:
-		if (esscd &&
-		    (xfertype == UE_ISOCHRONOUS || xfertype == UE_INTERRUPT))
+		/*
+		 * Section 6.2.3.4 xHCI requires to use bMaxBurst for
+		 * all endpoints for Enhanced SuperSpeed;
+		 * and section 9.6.7 USB 3.0 keeps bMaxBurst between 0 15
+ 		 * */
+		if (esscd && esscd->bMaxBurst < 16)
 			maxb = esscd->bMaxBurst;
+		break;
 	default:
 		break;
 	}
