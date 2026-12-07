@@ -1,4 +1,4 @@
-/*	$OpenBSD: route.c,v 1.452 2026/11/04 08:51:52 claudio Exp $	*/
+/*	$OpenBSD: route.c,v 1.453 2026/12/07 05:36:37 gnezdo Exp $	*/
 /*	$NetBSD: route.c,v 1.14 1996/02/13 22:00:46 christos Exp $	*/
 
 /*
@@ -1564,14 +1564,18 @@ rt_timer_queue_change(struct rttimer_queue *rtq, int timeout)
 void
 rt_timer_queue_flush(struct rttimer_queue *rtq)
 {
-	struct rttimer		*r;
+	struct rttimer		*r, *nr;
 	TAILQ_HEAD(, rttimer)	 rttlist;
 
 	NET_ASSERT_LOCKED();
 
 	TAILQ_INIT(&rttlist);
 	mtx_enter(&rttimer_mtx);
-	while ((r = TAILQ_FIRST(&rtq->rtq_head)) != NULL) {
+	TAILQ_FOREACH_SAFE(r, &rtq->rtq_head, rtt_next, nr) {
+		if (timeout_del(&r->rtt_timeout) == 0) {
+			/* timeout fired, so rt_timer_timer will do the cleanup */
+			continue;
+		}
 		LIST_REMOVE(r, rtt_link);
 		TAILQ_REMOVE(&rtq->rtq_head, r, rtt_next);
 		TAILQ_INSERT_TAIL(&rttlist, r, rtt_next);
