@@ -1,4 +1,4 @@
-/*	$OpenBSD: repo.c,v 1.105 2026/12/06 19:22:36 job Exp $ */
+/*	$OpenBSD: repo.c,v 1.106 2026/12/07 10:31:44 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -1129,7 +1129,7 @@ rrdp_finish(unsigned int id, int ok)
 	if (ok && !rr->file_failed) {
 		logx("%s: loaded from network", rr->notifyuri);
 		if (time(NULL) - rr->mtime > 24 * 60 * 60) {
-			warnx("%s: notification file not modified since %s",
+			logx("%s: notification file not modified since %s",
 			    rr->notifyuri, time2str(rr->mtime));
 		}
 		stats.rrdp_repos++;
