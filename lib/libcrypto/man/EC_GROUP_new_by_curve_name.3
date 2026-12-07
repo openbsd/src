@@ -1,4 +1,4 @@
-.\" $OpenBSD: EC_GROUP_new_by_curve_name.3,v 1.4 2025/06/13 18:34:00 schwarze Exp $
+.\" $OpenBSD: EC_GROUP_new_by_curve_name.3,v 1.5 2026/12/07 06:17:45 tb Exp $
 .\"
 .\" Copyright (c) 2024, 2025 Theo Buehler <tb@openbsd.org>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: June 13 2025 $
+.Dd $Mdocdate: December 7 2026 $
 .Dt EC_GROUP_NEW_BY_CURVE_NAME 3
 .Os
 .Sh NAME
@@ -86,8 +86,16 @@ returns a new
 .Vt EC_GROUP
 object representing the named curve corresponding to
 .Fa nid ,
-using the parameters built into the library.
-It is equivalent to passing the appropriate parameters to
+using parameters statically built into the library.
+The parameters of the resulting
+.Vt EC_GROUP
+are immutable, in particular calls to
+.Xr EC_GROUP_set_curve 3
+and
+.Xr EC_GROUP_set_generator 3
+fail.
+Otherwise the group is functionally equivalent to
+the result of passing the appropriate parameters to
 .Xr EC_GROUP_new_curve_GFp 3 ,
 .Xr EC_GROUP_set_curve_name 3 ,
 .Xr EC_GROUP_set_generator 3
