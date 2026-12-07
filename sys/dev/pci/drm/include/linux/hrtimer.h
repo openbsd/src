@@ -18,6 +18,7 @@ struct hrtimer {
 #define hrtimer_cancel(x)		timeout_del_barrier(x)
 #define hrtimer_try_to_cancel(x)	timeout_del(x)	/* XXX ret -1 if running */
 #define hrtimer_active(x)		timeout_pending(x)
+#define hrtimer_is_queued(x)		timeout_pending(x)
 
 u64 hrtimer_forward_now(struct timeout *, ktime_t);
 
