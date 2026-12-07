@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ice.c,v 1.71 2026/07/22 15:36:30 jan Exp $	*/
+/*	$OpenBSD: if_ice.c,v 1.72 2026/12/07 20:13:43 jan Exp $	*/
 
 /*  Copyright (c) 2024, Intel Corporation
  *  All rights reserved.
@@ -14073,6 +14073,8 @@ ice_start(struct ifqueue *ifq)
 				m_freem(m);
 				continue;
 			}
+
+			ether_tso_cksum(&ext, 0);
 		}
 
 		txm = &txq->tx_map[prod];

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip_output.c,v 1.423 2026/12/02 08:32:33 jan Exp $	*/
+/*	$OpenBSD: ip_output.c,v 1.424 2026/12/07 20:13:43 jan Exp $	*/
 /*	$NetBSD: ip_output.c,v 1.28 1996/02/13 23:43:07 christos Exp $	*/
 
 /*
@@ -1843,17 +1843,20 @@ in_proto_cksum_out(struct mbuf *m, struct ifnet *ifp)
 {
 	struct ip *ip = mtod(m, struct ip *);
 
+	/*
+	 * TSO packets need non-standard pseudo checksums.
+	 * The interface will handle it later.
+	 */
+	if (ISSET(m->m_pkthdr.csum_flags, M_TCP_TSO))
+		return;
+
 	/* some hw and in_delayed_cksum need the pseudo header cksum */
 	if (m->m_pkthdr.csum_flags &
 	    (M_TCP_CSUM_OUT|M_UDP_CSUM_OUT|M_ICMP_CSUM_OUT)) {
 		u_int16_t csum = 0, offset;
 
 		offset = ip->ip_hl << 2;
-		if (ISSET(m->m_pkthdr.csum_flags, M_TCP_TSO) &&
-		    in_ifcap_cksum(m, ifp, IFCAP_TSOv4)) {
-			csum = in_cksum_phdr(ip->ip_src.s_addr,
-			    ip->ip_dst.s_addr, htonl(ip->ip_p));
-		} else if (ISSET(m->m_pkthdr.csum_flags,
+		if (ISSET(m->m_pkthdr.csum_flags,
 		    M_TCP_CSUM_OUT|M_UDP_CSUM_OUT)) {
 			csum = in_cksum_phdr(ip->ip_src.s_addr,
 			    ip->ip_dst.s_addr, htonl(ntohs(ip->ip_len) -

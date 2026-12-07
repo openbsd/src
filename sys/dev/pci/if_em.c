@@ -31,7 +31,7 @@ POSSIBILITY OF SUCH DAMAGE.
 
 ***************************************************************************/
 
-/* $OpenBSD: if_em.c,v 1.388 2026/11/08 14:24:42 deraadt Exp $ */
+/* $OpenBSD: if_em.c,v 1.389 2026/12/07 20:13:43 jan Exp $ */
 /* $FreeBSD: if_em.c,v 1.46 2004/09/29 18:28:28 mlaier Exp $ */
 
 #include <dev/pci/if_em.h>
@@ -2477,6 +2477,8 @@ em_tso_setup(struct em_queue *que, struct mbuf *mp, u_int head,
 		goto out;
 
 	vlan_macip_lens |= (sizeof(*ext.eh) << E1000_ADVTXD_MACLEN_SHIFT);
+
+	ether_tso_cksum(&ext, 0);
 
 	if (ext.ip4) {
 		type_tucmd_mlhl |= E1000_ADVTXD_TUCMD_IPV4;

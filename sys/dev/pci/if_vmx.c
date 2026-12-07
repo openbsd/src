@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_vmx.c,v 1.96 2026/06/23 14:40:40 bluhm Exp $	*/
+/*	$OpenBSD: if_vmx.c,v 1.97 2026/12/07 20:13:43 jan Exp $	*/
 
 /*
  * Copyright (c) 2013 Tsubai Masanari
@@ -1621,6 +1621,8 @@ vmxnet3_tx_offload(struct vmxnet3_txdesc *sop, struct mbuf *m)
 
 	if (ext.ip4)
 		ext.ip4->ip_sum = 0;
+
+	ether_tso_cksum(&ext, 0);
 
 	hdrlen += ext.tcphlen;
 	hdrlen &= VMXNET3_TX_HLEN_M;

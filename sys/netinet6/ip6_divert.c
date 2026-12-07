@@ -1,4 +1,4 @@
-/*      $OpenBSD: ip6_divert.c,v 1.110 2026/11/12 13:59:44 henning Exp $ */
+/*      $OpenBSD: ip6_divert.c,v 1.111 2026/12/07 20:13:43 jan Exp $ */
 
 /*
  * Copyright (c) 2009 Michele Marchetto <michele@openbsd.org>
@@ -228,6 +228,7 @@ divert6_packet(struct mbuf *m, int dir, u_int16_t divert_port)
 		 * Calculate protocol checksum for outbound packet diverted
 		 * to userland.  pf out rule diverts before cksum offload.
 		 */
+		CLR(m->m_pkthdr.csum_flags, M_TCP_TSO);
 		in6_proto_cksum_out(m, NULL);
 	}
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_bnxt.c,v 1.70 2026/07/03 03:48:28 jmatthew Exp $	*/
+/*	$OpenBSD: if_bnxt.c,v 1.71 2026/12/07 20:13:43 jan Exp $	*/
 /*-
  * Broadcom NetXtreme-C/E network driver.
  *
@@ -1626,6 +1626,8 @@ bnxt_start(struct ifqueue *ifq)
 
 			ether_extract_headers(m, &ext);
 			if (ext.tcp && m->m_pkthdr.ph_mss > 0) {
+				ether_tso_cksum(&ext, 0);
+
 				lflags |= TX_BD_LONG_LFLAGS_LSO;
 				hdrsize = sizeof(*ext.eh);
 				if (ext.ip4 || ext.ip6)

@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ether.h,v 1.99 2025/12/02 03:24:19 dlg Exp $	*/
+/*	$OpenBSD: if_ether.h,v 1.100 2026/12/07 20:13:43 jan Exp $	*/
 /*	$NetBSD: if_ether.h,v 1.22 1996/05/11 13:00:00 mycroft Exp $	*/
 
 /*
@@ -313,6 +313,7 @@ struct ether_extracted {
 };
 
 void ether_extract_headers(struct mbuf *, struct ether_extracted *);
+void ether_tso_cksum(struct ether_extracted *, uint32_t);
 struct mbuf *ether_offload_ifcap(struct ifnet *, struct mbuf *);
 
 /*

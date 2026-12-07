@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ethersubr.c,v 1.309 2026/11/07 10:00:05 jan Exp $	*/
+/*	$OpenBSD: if_ethersubr.c,v 1.310 2026/12/07 20:13:43 jan Exp $	*/
 /*	$NetBSD: if_ethersubr.c,v 1.19 1996/05/07 02:40:30 thorpej Exp $	*/
 
 /*
@@ -1271,6 +1271,21 @@ ether_extract_headers(struct mbuf *m0, struct ether_extracted *ext)
 	    ext->ip4 ? "ip4," : "", ext->ip6 ? "ip6," : "",
 	    ext->tcp ? "tcp," : "", ext->udp ? "udp," : "",
 	    ext->iplen, ext->iphlen, ext->tcphlen, ext->paylen);
+}
+
+/* Most interfaces require a pseudo checksum w/o length for TSO. */
+void
+ether_tso_cksum(struct ether_extracted *ext, uint32_t len)
+{
+	if (ext->ip4) {
+		ext->tcp->th_sum = in_cksum_phdr(ext->ip4->ip_src.s_addr,
+		    ext->ip4->ip_dst.s_addr, htonl(len + ext->ip4->ip_p));
+#ifdef INET6
+	} else if (ext->ip6) {
+		ext->tcp->th_sum = in6_cksum_phdr(&ext->ip6->ip6_src,
+		    &ext->ip6->ip6_dst, htonl(len), htonl(ext->ip6->ip6_nxt));
+#endif
+	}
 }
 
 struct mbuf *

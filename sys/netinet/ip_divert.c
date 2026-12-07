@@ -1,4 +1,4 @@
-/*      $OpenBSD: ip_divert.c,v 1.109 2026/11/12 13:59:44 henning Exp $ */
+/*      $OpenBSD: ip_divert.c,v 1.110 2026/12/07 20:13:43 jan Exp $ */
 
 /*
  * Copyright (c) 2009 Michele Marchetto <michele@openbsd.org>
@@ -229,6 +229,7 @@ divert_packet(struct mbuf *m, int dir, u_int16_t divert_port)
 		 * Calculate IP and protocol checksums for outbound packet
 		 * diverted to userland.  pf rule diverts before cksum offload.
 		 */
+		CLR(m->m_pkthdr.csum_flags, M_TCP_TSO);
 		in_hdr_cksum_out(m, NULL);
 		in_proto_cksum_out(m, NULL);
 	}

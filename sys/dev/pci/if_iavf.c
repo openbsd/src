@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_iavf.c,v 1.30 2026/10/15 21:17:21 jan Exp $	*/
+/*	$OpenBSD: if_iavf.c,v 1.31 2026/12/07 20:13:43 jan Exp $	*/
 
 /*
  * Copyright (c) 2013-2015, Intel Corporation
@@ -1986,6 +1986,8 @@ iavf_tx_offload(struct mbuf *m, struct iavf_tx_ring *txr, unsigned int prod)
 		if (ext.tcp && m->m_pkthdr.ph_mss > 0) {
 			struct iavf_tx_desc *ring, *txd;
 			uint64_t cmd = 0, paylen, outlen;
+
+			ether_tso_cksum(&ext, 0);
 
 			hlen += ext.tcphlen;
 

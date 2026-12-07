@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ix.c,v 1.230 2026/12/02 16:57:09 jan Exp $	*/
+/*	$OpenBSD: if_ix.c,v 1.231 2026/12/07 20:13:43 jan Exp $	*/
 
 /******************************************************************************
 
@@ -2682,6 +2682,8 @@ ixgbe_tx_offload(struct mbuf *mp, uint32_t *vlan_macip_lens,
 	if (mp->m_pkthdr.csum_flags & M_TCP_TSO) {
 		if (ext.tcp && mp->m_pkthdr.ph_mss > 0) {
 			uint32_t thlen, outlen;
+
+			ether_tso_cksum(&ext, 0);
 
 			thlen = ext.tcphlen;
 

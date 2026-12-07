@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ixl.c,v 1.119 2026/10/15 21:17:21 jan Exp $ */
+/*	$OpenBSD: if_ixl.c,v 1.120 2026/12/07 20:13:43 jan Exp $ */
 
 /*
  * Copyright (c) 2013-2015, Intel Corporation
@@ -2821,6 +2821,8 @@ ixl_tx_setup_offload(struct mbuf *m0, struct ixl_tx_ring *txr,
 		if (ext.tcp && m0->m_pkthdr.ph_mss > 0) {
 			struct ixl_tx_desc *ring, *txd;
 			uint64_t cmd = 0, paylen, outlen;
+
+			ether_tso_cksum(&ext, 0);
 
 			hlen += ext.tcphlen;
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_igc.c,v 1.32 2026/06/23 14:40:40 bluhm Exp $	*/
+/*	$OpenBSD: if_igc.c,v 1.33 2026/12/07 20:13:43 jan Exp $	*/
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
@@ -2098,6 +2098,8 @@ igc_tx_ctx_setup(struct igc_txring *txr, struct mbuf *mp, int prod,
 	if (ISSET(mp->m_pkthdr.csum_flags, M_TCP_TSO)) {
 		if (ext.tcp && mp->m_pkthdr.ph_mss > 0) {
 			uint32_t hdrlen, thlen, paylen, outlen;
+
+			ether_tso_cksum(&ext, 0);
 
 			thlen = ext.tcphlen;
 

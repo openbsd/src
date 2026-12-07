@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_vio.c,v 1.87 2026/12/07 06:51:37 sf Exp $	*/
+/*	$OpenBSD: if_vio.c,v 1.88 2026/12/07 20:13:43 jan Exp $	*/
 
 /*
  * Copyright (c) 2012 Stefan Fritsch, Alexander Fiveg.
@@ -1132,18 +1132,6 @@ vio_stop(struct ifnet *ifp, int disable)
 		vio_ctrl_mq(sc);
 }
 
-static inline uint16_t
-vio_cksum_update(uint32_t cksum, uint16_t paylen)
-{
-	/* Add payload length */
-	cksum += paylen;
-
-	/* Fold back to 16 bit */
-	cksum += cksum >> 16;
-
-	return (uint16_t)(cksum);
-}
-
 void
 vio_tx_offload(struct virtio_net_hdr *hdr, struct mbuf *m)
 {
@@ -1196,18 +1184,14 @@ vio_tx_offload(struct virtio_net_hdr *hdr, struct mbuf *m)
 	hdr->hdr_len = hdr->csum_start + ext.tcphlen;
 	hdr->gso_size = m->m_pkthdr.ph_mss;
 
+	ether_tso_cksum(&ext, ext.iplen - ext.iphlen);
+
 	if (ext.ip4)
 		hdr->gso_type = VIRTIO_NET_HDR_GSO_TCPV4;
 #ifdef INET6
 	else if (ext.ip6)
 		hdr->gso_type = VIRTIO_NET_HDR_GSO_TCPV6;
 #endif
-
-	/*
-	 * VirtIO-Net needs pseudo header cksum with IP-payload length for TSO
-	 */
-	ext.tcp->th_sum = vio_cksum_update(ext.tcp->th_sum,
-	    htons(ext.iplen - ext.iphlen));
 
 	tcpstat_add(tcps_outpkttso,
 	    (ext.paylen + m->m_pkthdr.ph_mss - 1) / m->m_pkthdr.ph_mss);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip6_output.c,v 1.311 2026/11/12 13:59:44 henning Exp $	*/
+/*	$OpenBSD: ip6_output.c,v 1.312 2026/12/07 20:13:43 jan Exp $	*/
 /*	$KAME: ip6_output.c,v 1.172 2001/03/25 09:55:56 itojun Exp $	*/
 
 /*
@@ -2587,6 +2587,13 @@ in6_proto_cksum_out(struct mbuf *m, struct ifnet *ifp)
 {
 	struct ip6_hdr *ip6 = mtod(m, struct ip6_hdr *);
 
+	/*
+	 * TSO packets need non-standard pseudo checksums.
+	 * The interface will handle it later.
+	 */
+	if (ISSET(m->m_pkthdr.csum_flags, M_TCP_TSO))
+		return;
+
 	/* some hw and in6_delayed_cksum need the pseudo header cksum */
 	if (m->m_pkthdr.csum_flags &
 	    (M_TCP_CSUM_OUT|M_UDP_CSUM_OUT|M_ICMP_CSUM_OUT)) {
@@ -2594,14 +2601,8 @@ in6_proto_cksum_out(struct mbuf *m, struct ifnet *ifp)
 		u_int16_t csum;
 
 		offset = ip6_lasthdr(m, 0, IPPROTO_IPV6, &nxt);
-		if (ISSET(m->m_pkthdr.csum_flags, M_TCP_TSO) &&
-		    in_ifcap_cksum(m, ifp, IFCAP_TSOv6)) {
-			csum = in6_cksum_phdr(&ip6->ip6_src, &ip6->ip6_dst,
-			    htonl(0), htonl(nxt));
-		} else {
-			csum = in6_cksum_phdr(&ip6->ip6_src, &ip6->ip6_dst,
-			    htonl(m->m_pkthdr.len - offset), htonl(nxt));
-		}
+		csum = in6_cksum_phdr(&ip6->ip6_src, &ip6->ip6_dst,
+		    htonl(m->m_pkthdr.len - offset), htonl(nxt));
 		if (nxt == IPPROTO_TCP)
 			offset += offsetof(struct tcphdr, th_sum);
 		else if (nxt == IPPROTO_UDP)
