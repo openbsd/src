@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.55 2026/08/04 08:11:05 job Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.56 2026/12/07 08:16:16 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -48,6 +48,7 @@ struct rtr_header {
 #define RTR_DEFAULT_RETRY	600
 #define RTR_DEFAULT_EXPIRE	7200
 #define RTR_DEFAULT_ACTIVE	60
+#define RTR_ERROR_ACTIVE	5
 
 enum rtr_pdu_type {
 	SERIAL_NOTIFY = 0,
@@ -169,6 +170,7 @@ static const char *rtr_eventnames[] = {
 
 enum rtr_state {
 	RTR_STATE_CLOSED,
+	RTR_STATE_OPEN,
 	RTR_STATE_ERROR,
 	/* sessions with a state below this line will poll for incoming data */
 	RTR_STATE_ESTABLISHED,
@@ -178,6 +180,7 @@ enum rtr_state {
 
 static const char *rtr_statenames[] = {
 	"closed",
+	"open",
 	"error",
 	"established",
 	"exchange",
@@ -268,6 +271,10 @@ rtr_max_session_version(struct rtr_session *rs)
 static void
 rtr_reset_cache(struct rtr_session *rs)
 {
+	/* drop lock if still held */
+	rtr_sem_release(rs->active_lock);
+	rs->active_lock = 0;
+
 	/* reset session */
 	rs->session_id = -1;
 	timer_stop(&rs->timers, Timer_Rtr_Expire);
@@ -332,6 +339,21 @@ rtr_send_error(struct rtr_session *rs, struct ibuf *pdu, enum rtr_error err,
 		va_end(ap);
 	}
 
+	/*
+	 * 8210bis requires that the error code MUST be defined in the
+	 * protocol version.
+	 */
+	switch (rs->version) {
+	case 0:
+		if (err == UNEXP_PROTOCOL_VERS)
+			err = UNSUPP_PROTOCOL_VERS;
+		/* FALLTHROUGH */
+	case 1:
+		if (err > UNEXP_PROTOCOL_VERS)
+			err = INTERNAL_ERROR;
+		break;
+	}
+
 	log_warnx("rtr %s: sending error: %s%s%s", log_rtr(rs),
 	    log_rtr_error(err), mlen > 0 ? ": " : "", rs->last_sent_msg);
 
@@ -367,6 +389,7 @@ rtr_send_error(struct rtr_session *rs, struct ibuf *pdu, enum rtr_error err,
  fail:
 	log_warn("rtr %s: send error report", log_rtr(rs));
 	ibuf_free(buf);
+	rtr_fsm(rs, RTR_EVNT_RESET_AND_CLOSE);
 }
 
 static void
@@ -1162,8 +1185,6 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		if (event == RTR_EVNT_RESET_AND_CLOSE ||
 		    rs->active_lock) {
 			rtr_reset_cache(rs);
-			rtr_sem_release(rs->active_lock);
-			rs->active_lock = 0;
 			rtr_recalc();
 		}
 
@@ -1175,6 +1196,10 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 			rtr_imsg_compose(IMSG_SOCKET_TEARDOWN, rs->id, 0,
 			    NULL, 0);
 		}
+
+		/* clear or set timers, keep expire timer running */
+		timer_stop(&rs->timers, Timer_Rtr_Refresh);
+		timer_stop(&rs->timers, Timer_Rtr_Active);
 		/* try to reopen session */
 		if (!rs->errored)
 			timer_set(&rs->timers, Timer_Rtr_Retry,
@@ -1200,6 +1225,8 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 			rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
 			break;
 		case RTR_STATE_CLOSED:
+			rs->state = RTR_STATE_OPEN;
+			/* FALLTHROUGH */
 		case RTR_STATE_NEGOTIATION:
 			timer_set(&rs->timers, Timer_Rtr_Retry, rs->retry);
 			rtr_imsg_compose(IMSG_SOCKET_SETUP, rs->id, 0, NULL, 0);
@@ -1234,18 +1261,21 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		rtr_recalc();
 		break;
 	case RTR_EVNT_TIMER_ACTIVE:
-		log_warnx("rtr %s: activity timer fired", log_rtr(rs));
-		rtr_sem_release(rs->active_lock);
-		rtr_recalc();
-		rs->active_lock = 0;
-		break;
+		log_warnx("rtr %s: state %s, activity timer fired",
+		    log_rtr(rs), rtr_statenames[rs->state]);
+		if (rs->state == RTR_STATE_ERROR)
+			rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
+		else
+			rtr_send_error(rs, NULL, TRANSPORT_ERR,
+			    "exchange timed out");
+		return;
 	case RTR_EVNT_CACHE_RESPONSE:
 		rs->state = RTR_STATE_EXCHANGE;
 		timer_stop(&rs->timers, Timer_Rtr_Refresh);
 		timer_stop(&rs->timers, Timer_Rtr_Retry);
 		timer_set(&rs->timers, Timer_Rtr_Active, rs->active);
 		/* prevent rtr_recalc from running while active */
-		rs->active_lock = 1;
+		rs->active_lock++;
 		rtr_sem_acquire(rs->active_lock);
 		break;
 	case RTR_EVNT_END_OF_DATA:
@@ -1255,8 +1285,8 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		timer_stop(&rs->timers, Timer_Rtr_Active);
 		rs->state = RTR_STATE_ESTABLISHED;
 		rtr_sem_release(rs->active_lock);
-		rtr_recalc();
 		rs->active_lock = 0;
+		rtr_recalc();
 		rs->errored = 0;
 		/* clear the last errors */
 		rs->last_sent_error = NO_ERROR;
@@ -1281,6 +1311,8 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 	case RTR_EVNT_SEND_ERROR:
 		rtr_reset_cache(rs);
 		rtr_recalc();
+		timer_stop(&rs->timers, Timer_Rtr_Refresh);
+		timer_set(&rs->timers, Timer_Rtr_Active, RTR_ERROR_ACTIVE);
 		rs->state = RTR_STATE_ERROR;
 		break;
 	case RTR_EVNT_NEGOTIATION_DONE:
@@ -1464,9 +1496,6 @@ rtr_new(uint32_t id, struct rtr_config_msg *conf)
 	rs->last_recv_error = NO_ERROR;
 	rs->last_sent_error = NO_ERROR;
 
-	/* make sure that some timer is running to abort bad sessions */
-	timer_set(&rs->timers, Timer_Rtr_Expire, rs->expire);
-
 	log_debug("rtr %s: new session, start", log_rtr(rs));
 	TAILQ_INSERT_TAIL(&rtrs, rs, entry);
 	rtr_fsm(rs, RTR_EVNT_START);
@@ -1501,7 +1530,7 @@ rtr_free(struct rtr_session *rs)
 void
 rtr_open(struct rtr_session *rs, int fd)
 {
-	if (rs->state != RTR_STATE_CLOSED &&
+	if (rs->state != RTR_STATE_OPEN &&
 	    rs->state != RTR_STATE_NEGOTIATION) {
 		log_warnx("rtr %s: bad session state", log_rtr(rs));
 		rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
