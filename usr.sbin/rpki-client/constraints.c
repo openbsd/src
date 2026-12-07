@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.6 2026/04/07 10:59:19 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.7 2026/12/07 09:47:26 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -338,10 +338,11 @@ constraints_parse_talid(int talid)
 	struct cert_ip	*allow_ips = NULL, *deny_ips = NULL;
 	size_t		 num_allow_ases = 0, num_allow_ips = 0,
 			 num_deny_as = 0, num_deny_ips = 0;
+	uint8_t		*der = NULL;
 	char		*line = NULL;
 	size_t		 len = 0;
 	ssize_t		 n;
-	int		 fd, have_allow_as = 0, have_allow_ips = 0,
+	int		 der_len = 0, fd, have_allow_as = 0, have_allow_ips = 0,
 			 have_deny_as = 0, have_deny_ips = 0;
 
 	fd = tal_constraints[talid].fd;
@@ -452,16 +453,28 @@ constraints_parse_talid(int talid)
 		errx(1, "%s: failed to canonize AS numbers denylist", fn);
 
 	if (have_allow_as) {
-		if (!sbgp_parse_asids(fn, allow_asids, &allow_ases,
+		der = NULL;
+		if ((der_len = i2d_ASIdentifiers(allow_asids, &der)) <= 0)
+			errx(1, "%s: failed to serialize AS identifiers "
+			    "allowlist", fn);
+		if (!as_identifiers_parse(fn, der, der_len, &allow_ases,
 		    &num_allow_ases))
 			errx(1, "%s: failed to parse AS identifiers allowlist",
 			    fn);
+		free(der);
+		der = NULL;
 	}
 	if (have_deny_as) {
-		if (!sbgp_parse_asids(fn, deny_asids, &deny_ases,
+		der = NULL;
+		if ((der_len = i2d_ASIdentifiers(deny_asids, &der)) <= 0)
+			errx(1, "%s: failed to serialize AS identifiers "
+			    "allowlist", fn);
+		if (!as_identifiers_parse(fn, der, der_len, &deny_ases,
 		    &num_deny_as))
 			errx(1, "%s: failed to parse AS identifiers denylist",
 			    fn);
+		free(der);
+		der = NULL;
 	}
 	if (have_allow_ips) {
 		constraints_normalize_ip_addrblocks(fn, &allow_addrs);

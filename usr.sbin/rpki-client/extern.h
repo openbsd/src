@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.340 2026/12/06 19:22:36 job Exp $ */
+/*	$OpenBSD: extern.h,v 1.341 2026/12/07 09:47:26 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -47,11 +47,10 @@ enum cert_as_type {
 
 /*
  * An AS identifier range.
- * The maximum AS identifier is an unsigned 32 bit integer (RFC 6793).
  */
 struct cert_as_range {
-	uint32_t	 min; /* minimum non-zero */
-	uint32_t	 max; /* maximum */
+	uint32_t	 min;
+	uint32_t	 max;
 };
 
 /*
@@ -811,14 +810,13 @@ int		 as_check_overlap(const struct cert_as *, const char *,
 int		 as_check_covered(uint32_t, uint32_t,
 		    const struct cert_as *, size_t);
 void		 as_warn(const char *, const char *, const struct cert_as *);
+int		 as_identifiers_parse(const char *, const uint8_t *der, size_t,
+		    struct cert_as **, size_t *);
 
 int		 sbgp_as_id(const char *, struct cert_as *, size_t *,
 		    const ASN1_INTEGER *);
 int		 sbgp_as_range(const char *, struct cert_as *, size_t *,
 		    const ASRange *);
-
-int		 sbgp_parse_asids(const char *, const ASIdentifiers *,
-		    struct cert_as **, size_t *);
 
 /* Constraints-specific */
 void		 constraints_load(void);

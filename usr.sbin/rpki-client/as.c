@@ -1,4 +1,4 @@
-/*	$OpenBSD: as.c,v 1.19 2026/05/02 10:36:21 tb Exp $ */
+/*	$OpenBSD: as.c,v 1.20 2026/12/07 09:47:26 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -22,7 +22,9 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "bytestring.h"
 #include "extern.h"
+#include "rpki-der.h"
 
 /* Parse a uint32_t AS identifier from an ASN1_INTEGER. */
 int
@@ -237,98 +239,263 @@ sbgp_as_id(const char *fn, struct cert_as *ases, size_t *num_ases,
 }
 
 static int
-sbgp_as_inherit(const char *fn, struct cert_as *ases, size_t *num_ases)
+as_parse_inherit(const char *fn, CBS *asnum, struct cert_as **out_ases,
+    size_t *num)
 {
-	struct cert_as as;
+	CBS value;
+	struct cert_as *as;
 
-	memset(&as, 0, sizeof(struct cert_as));
-	as.type = CERT_AS_INHERIT;
-
-	return append_as(fn, ases, num_ases, &as);
-}
-
-int
-sbgp_parse_asids(const char *fn, const ASIdentifiers *asidentifiers,
-    struct cert_as **out_as, size_t *out_num_ases)
-{
-	const ASIdOrRanges *aors = NULL;
-	struct cert_as *as = NULL;
-	size_t num_ases = 0, num;
-	int i;
-
-	assert(*out_as == NULL && *out_num_ases == 0);
-
-	if (asidentifiers->rdi != NULL) {
-		warnx("%s: RFC 6487 section 4.8.11: autonomousSysIds: "
-		    "should not have RDI values", fn);
-		goto out;
+	if (!CBS_get_asn1(asnum, &value, CBS_ASN1_NULL) ||
+	    CBS_len(&value) > 0) {
+		warnx("%s: RFC 3779, 3.2.3.3: malformed inherit element", fn);
+		return 0;
+	}
+	if (CBS_len(asnum) > 0) {
+		warnx("%s: RFC 3779, 3.2.3.3: trailing garbage in inherit "
+		    "element", fn);
+		return 0;
 	}
 
-	if (asidentifiers->asnum == NULL) {
-		warnx("%s: RFC 6487 section 4.8.11: autonomousSysIds: "
-		    "no AS number resource set", fn);
-		goto out;
-	}
-
-	switch (asidentifiers->asnum->type) {
-	case ASIdentifierChoice_inherit:
-		num = 1;
-		break;
-	case ASIdentifierChoice_asIdsOrRanges:
-		aors = asidentifiers->asnum->u.asIdsOrRanges;
-		num = sk_ASIdOrRange_num(aors);
-		break;
-	default:
-		warnx("%s: RFC 3779 section 3.2.3.2: ASIdentifierChoice: "
-		    "unknown type %d", fn, asidentifiers->asnum->type);
-		goto out;
-	}
-
-	if (num == 0) {
-		warnx("%s: RFC 6487 section 4.8.11: empty asIdsOrRanges", fn);
-		goto out;
-	}
-	if (num >= MAX_AS_SIZE) {
-		warnx("%s: too many AS number entries: limit %d",
-		    fn, MAX_AS_SIZE);
-		goto out;
-	}
-	as = calloc(num, sizeof(struct cert_as));
-	if (as == NULL)
+	if ((as = calloc(1, sizeof(*as))) == NULL)
 		err(1, NULL);
 
-	if (aors == NULL) {
-		if (!sbgp_as_inherit(fn, as, &num_ases))
-			goto out;
+	as->type = CERT_AS_INHERIT;
+	*out_ases = as;
+	*num = 1;
+
+	return 1;
+}
+
+/*
+ * RFC 3779, 3.2.3.4:
+ * The ASIdOrRange elements must be sorted by increasing numeric values and
+ * must not be adjacent. Check that asid is larger than the previous max + 1.
+ * For ASIds, pass the asid, for ASRanges pass the min (and check min < max).
+ */
+static int
+as_id_allowed(struct cert_as *ases, size_t num, uint32_t asid)
+{
+	const struct cert_as *last;
+	uint32_t max;
+
+	if (num == 0)
+		return 1;
+
+	last = &ases[num - 1];
+	if (last->type == CERT_AS_ID)
+		max = last->id;
+	else
+		max = last->range.max;
+
+	if (max == UINT32_MAX)
+		return 0;
+
+	return asid > max + 1;
+}
+
+static int
+as_parse_asid(const char *fn, CBS *cbs, struct cert_as *ases, size_t num)
+{
+	struct cert_as *as;
+	uint32_t asid;
+
+	if (!cbs_get_asid(cbs, &asid)) {
+		warnx("%s: RFC 3779, 3.2.3.10: malformed ASId", fn);
+		return 0;
+	}
+	if (!as_id_allowed(ases, num, asid)) {
+		warnx("%s: RFC 3779, 3.2.3.4: unsorted ASIdentifiers", fn);
+		return 0;
 	}
 
-	for (i = 0; i < sk_ASIdOrRange_num(aors); i++) {
-		const ASIdOrRange *aor;
+	as = &ases[num];
+	as->type = CERT_AS_ID;
+	as->id = asid;
 
-		aor = sk_ASIdOrRange_value(aors, i);
-		switch (aor->type) {
-		case ASIdOrRange_id:
-			if (!sbgp_as_id(fn, as, &num_ases, aor->u.id))
-				goto out;
-			break;
-		case ASIdOrRange_range:
-			if (!sbgp_as_range(fn, as, &num_ases, aor->u.range))
-				goto out;
-			break;
-		default:
-			warnx("%s: RFC 3779 section 3.2.3.5: ASIdOrRange: "
-			    "unknown type %d", fn, aor->type);
+	return 1;
+}
+
+static int
+as_parse_asrange(const char *fn, CBS *cbs, struct cert_as *ases, size_t num)
+{
+	CBS range;
+	struct cert_as *as;
+	uint32_t min, max;
+
+	/* Per RFC 3779, 3.2.3 an ASRange is a SEQUENCE of two INTEGERs. */
+	if (!CBS_get_asn1(cbs, &range, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 3779, 3.2.3.10: malformed ASRange", fn);
+		return 0;
+	}
+	if (!cbs_get_asid(&range, &min)) {
+		warnx("%s: RFC 3779, 3.2.3.9, malformed ASRange min", fn);
+		return 0;
+	}
+	if (!cbs_get_asid(&range, &max)) {
+		warnx("%s: RFC 3779, 3.2.3.9, malformed ASRange max", fn);
+		return 0;
+	}
+	if (CBS_len(&range) > 0) {
+		warnx("%s: RFC 3779, 3.2.3.9, trailing garbage in ASRange", fn);
+		return 0;
+	}
+
+	/* Disallow inverted or singular ranges per RFC 3779, eid7653 (hfdu). */
+	if (min >= max) {
+		warnx("%s: RFC 3779, 3.2.3.9, ASRange min %u >= max %u",
+		    fn, min, max);
+		return 0;
+	}
+
+	if (!as_id_allowed(ases, num, min)) {
+		warnx("%s: RFC 3779, 3.2.3.4: unsorted ASIdentifiers", fn);
+		return 0;
+	}
+
+	as = &ases[num];
+	as->type = CERT_AS_RANGE;
+	as->range.min = min;
+	as->range.max = max;
+
+	return 1;
+}
+
+static int
+as_parse_asIdsOrRanges(const char *fn, CBS *asnum, struct cert_as **out_ases,
+    size_t *out_num)
+{
+	CBS cbs, child;
+	struct cert_as *ases = NULL;
+	size_t count = 0, num = 0;
+	unsigned int tag;
+	int rc = 0;
+
+	/* asIdsOrRanges        SEQUENCE OF ASIdOrRange */
+	if (!CBS_get_asn1(asnum, &child, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: malformed as_parse_asIdsOrRanges", fn);
+		goto out;
+	}
+
+	CBS_dup(&child, &cbs);
+
+	while (CBS_len(&cbs) > 0) {
+		if (++count >= MAX_AS_SIZE) {
+			warnx("%s: too many AS number entries: limit %d",
+			    fn, MAX_AS_SIZE);
+			goto out;
+		}
+
+		/* ASIDOrRange is a CHOICE of INTEGER or a SEQUENCE */
+		if (!CBS_get_any_asn1_element(&cbs, NULL, &tag, NULL)) {
+			warnx("%s: RFC 3779, 3.2.3 failed to parse ASIdOrRange",
+			    fn);
+			goto out;
+		}
+		if (tag != CBS_ASN1_INTEGER && tag != CBS_ASN1_SEQUENCE) {
+			warnx("%s: RFC 3779, 3.2.3 malformed ASIdOrRange", fn);
 			goto out;
 		}
 	}
 
-	*out_as = as;
-	*out_num_ases = num_ases;
+	if (count == 0) {
+		warnx("%s: RFC 6487, 4.8.11: empty set of AS identifiers", fn);
+		goto out;
+	}
 
-	return 1;
+	if ((ases = calloc(count, sizeof(ases[0]))) == NULL)
+		err(1, NULL);
+
+	CBS_dup(&child, &cbs);
+
+	num = 0;
+	while (CBS_len(&cbs) > 0) {
+		CBS asidorrange;
+
+		if (!CBS_get_any_asn1_element(&cbs, &asidorrange, &tag, NULL)) {
+			warnx("%s: RFC 3779, 3.2.3 failed to parse ASIdOrRange",
+			    fn);
+			goto out;
+		}
+
+		assert(num < count);
+		assert(tag == CBS_ASN1_INTEGER || tag == CBS_ASN1_SEQUENCE);
+
+		if (tag == CBS_ASN1_INTEGER) {
+			if (!as_parse_asid(fn, &asidorrange, ases, num))
+				goto out;
+		} else if (tag == CBS_ASN1_SEQUENCE) {
+			if (!as_parse_asrange(fn, &asidorrange, ases, num))
+				goto out;
+		}
+
+		if (CBS_len(&asidorrange) > 0) {
+			warnx("%s: trailing garbage in ASIdOrRange", fn);
+			goto out;
+		}
+
+		num++;
+	}
+
+	assert(num == count);
+
+	*out_ases = ases;
+	ases = NULL;
+	*out_num = count;
+
+	rc = 1;
 
  out:
-	free(as);
+	free(ases);
 
+	return rc;
+}
+
+int
+as_identifiers_parse(const char *fn, const uint8_t *der, size_t len,
+    struct cert_as **out_ases, size_t *out_num)
+{
+	CBS cbs, child, asnum;
+
+	assert(*out_ases == NULL && *out_num == 0);
+
+	CBS_init(&cbs, der, len);
+
+	/*
+	 * RFC 3779, section 3.2.3:
+	 *
+	 * ASIdentifiers       ::= SEQUENCE {
+	 *     asnum               [0] EXPLICIT ASIdentifierChoice OPTIONAL,
+	 *     rdi                 [1] EXPLICIT ASIdentifierChoice OPTIONAL}
+	 */
+	if (!CBS_get_asn1(&cbs, &child, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 3779, section 3.2.3: malformed ASIdentifiers",
+		    fn);
+		return 0;
+	}
+
+	/* Per RFC 6487, 4.8.11, asnum MUST be present and rdi MUST NOT. */
+	if (!CBS_get_asn1(&child, &asnum,
+	    CBS_ASN1_CONTEXT_SPECIFIC | CBS_ASN1_CONSTRUCTED | 0x00)) {
+		warnx("%s: RFC 6487, section 4.8.11: no AS number resources in "
+		    "ASIdentifiers extension", fn);
+		return 0;
+	}
+	if (CBS_len(&child) > 0) {
+		warnx("%s: RFC 6487, section 4.8.11: ASIdentifiers must not "
+		    "contain anything but AS resources", fn);
+		return 0;
+	}
+
+	/*
+	 * ASIdentifierChoice  ::= CHOICE {
+	 *    inherit              NULL, -- inherit from issuer --
+	 *    asIdsOrRanges        SEQUENCE OF ASIdOrRange }
+	 */
+	if (CBS_peek_asn1_tag(&asnum, CBS_ASN1_NULL))
+		return as_parse_inherit(fn, &asnum, out_ases, out_num);
+	else if (CBS_peek_asn1_tag(&asnum, CBS_ASN1_SEQUENCE))
+		return as_parse_asIdsOrRanges(fn, &asnum, out_ases, out_num);
+
+	warnx("%s: malformed ASIdentifierChoice", fn);
 	return 0;
 }
