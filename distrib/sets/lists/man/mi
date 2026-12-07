@@ -270,7 +270,7 @@
 ./usr/share/man/man1/perl5420delta.1
 ./usr/share/man/man1/perl5421delta.1
 ./usr/share/man/man1/perl5422delta.1
-./usr/share/man/man1/perl5423delta.1
+./usr/share/man/man1/perl5440delta.1
 ./usr/share/man/man1/perl561delta.1
 ./usr/share/man/man1/perl56delta.1
 ./usr/share/man/man1/perl581delta.1
@@ -1065,6 +1065,7 @@
 ./usr/share/man/man3p/Test2::EventFacet::Trace.3p
 ./usr/share/man/man3p/Test2::Formatter.3p
 ./usr/share/man/man3p/Test2::Formatter::TAP.3p
+./usr/share/man/man3p/Test2::Handle.3p
 ./usr/share/man/man3p/Test2::Hub.3p
 ./usr/share/man/man3p/Test2::Hub::Interceptor.3p
 ./usr/share/man/man3p/Test2::Hub::Interceptor::Terminator.3p
@@ -1160,6 +1161,9 @@
 ./usr/share/man/man3p/Test2::Util::Times.3p
 ./usr/share/man/man3p/Test2::Util::Trace.3p
 ./usr/share/man/man3p/Test2::V0.3p
+./usr/share/man/man3p/Test2::V1.3p
+./usr/share/man/man3p/Test2::V1::Base.3p
+./usr/share/man/man3p/Test2::V1::Handle.3p
 ./usr/share/man/man3p/Test2::Workflow.3p
 ./usr/share/man/man3p/Test2::Workflow::BlockBase.3p
 ./usr/share/man/man3p/Test2::Workflow::Build.3p

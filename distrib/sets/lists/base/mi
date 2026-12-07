@@ -793,7 +793,7 @@
 ./usr/lib/libpanel.so.7.0
 ./usr/lib/libpanelw.so.7.0
 ./usr/lib/libpcap.so.11.0
-./usr/lib/libperl.so.27.1
+./usr/lib/libperl.so.28.0
 ./usr/lib/libpthread.so.28.1
 ./usr/lib/libradius.so.2.0
 ./usr/lib/libreadline.so.6.0
@@ -1497,6 +1497,7 @@
 ./usr/libdata/perl5/Test2/Formatter
 ./usr/libdata/perl5/Test2/Formatter.pm
 ./usr/libdata/perl5/Test2/Formatter/TAP.pm
+./usr/libdata/perl5/Test2/Handle.pm
 ./usr/libdata/perl5/Test2/Hub
 ./usr/libdata/perl5/Test2/Hub.pm
 ./usr/libdata/perl5/Test2/Hub/Interceptor
@@ -1608,6 +1609,10 @@
 ./usr/libdata/perl5/Test2/Util/Times.pm
 ./usr/libdata/perl5/Test2/Util/Trace.pm
 ./usr/libdata/perl5/Test2/V0.pm
+./usr/libdata/perl5/Test2/V1
+./usr/libdata/perl5/Test2/V1.pm
+./usr/libdata/perl5/Test2/V1/Base.pm
+./usr/libdata/perl5/Test2/V1/Handle.pm
 ./usr/libdata/perl5/Test2/Workflow
 ./usr/libdata/perl5/Test2/Workflow.pm
 ./usr/libdata/perl5/Test2/Workflow/BlockBase.pm
@@ -1871,7 +1876,7 @@
 ./usr/libdata/perl5/pod/perl5420delta.pod
 ./usr/libdata/perl5/pod/perl5421delta.pod
 ./usr/libdata/perl5/pod/perl5422delta.pod
-./usr/libdata/perl5/pod/perl5423delta.pod
+./usr/libdata/perl5/pod/perl5440delta.pod
 ./usr/libdata/perl5/pod/perl561delta.pod
 ./usr/libdata/perl5/pod/perl56delta.pod
 ./usr/libdata/perl5/pod/perl581delta.pod
@@ -2084,6 +2089,7 @@
 ./usr/libdata/perl5/unicore/To/WB.pl
 ./usr/libdata/perl5/unicore/To/_PerlLB.pl
 ./usr/libdata/perl5/unicore/To/_PerlSCX.pl
+./usr/libdata/perl5/unicore/To/kEHAltSe.pl
 ./usr/libdata/perl5/unicore/To/kEHCat.pl
 ./usr/libdata/perl5/unicore/To/kEHCore.pl
 ./usr/libdata/perl5/unicore/To/kEHDesc.pl
@@ -2093,6 +2099,9 @@
 ./usr/libdata/perl5/unicore/To/kEHIFAO.pl
 ./usr/libdata/perl5/unicore/To/kEHJSesh.pl
 ./usr/libdata/perl5/unicore/To/kEHUniK.pl
+./usr/libdata/perl5/unicore/To/kMandari.pl
+./usr/libdata/perl5/unicore/To/kTotalSt.pl
+./usr/libdata/perl5/unicore/To/kUnihanC.pl
 ./usr/libdata/perl5/unicore/UCD.pl
 ./usr/libdata/perl5/unicore/lib
 ./usr/libdata/perl5/unicore/lib/Age
@@ -2105,6 +2114,7 @@
 ./usr/libdata/perl5/unicore/lib/Age/V140.pl
 ./usr/libdata/perl5/unicore/lib/Age/V150.pl
 ./usr/libdata/perl5/unicore/lib/Age/V160.pl
+./usr/libdata/perl5/unicore/lib/Age/V170.pl
 ./usr/libdata/perl5/unicore/lib/Age/V20.pl
 ./usr/libdata/perl5/unicore/lib/Age/V30.pl
 ./usr/libdata/perl5/unicore/lib/Age/V31.pl
@@ -2170,6 +2180,7 @@
 ./usr/libdata/perl5/unicore/lib/Ccc/ATAR.pl
 ./usr/libdata/perl5/unicore/lib/Ccc/B.pl
 ./usr/libdata/perl5/unicore/lib/Ccc/BR.pl
+./usr/libdata/perl5/unicore/lib/Ccc/DA.pl
 ./usr/libdata/perl5/unicore/lib/Ccc/DB.pl
 ./usr/libdata/perl5/unicore/lib/Ccc/NK.pl
 ./usr/libdata/perl5/unicore/lib/Ccc/NR.pl
@@ -2305,6 +2316,7 @@
 ./usr/libdata/perl5/unicore/lib/In/15_0.pl
 ./usr/libdata/perl5/unicore/lib/In/15_1.pl
 ./usr/libdata/perl5/unicore/lib/In/16_0.pl
+./usr/libdata/perl5/unicore/lib/In/17_0.pl
 ./usr/libdata/perl5/unicore/lib/In/2_0.pl
 ./usr/libdata/perl5/unicore/lib/In/2_1.pl
 ./usr/libdata/perl5/unicore/lib/In/3_0.pl
@@ -2409,6 +2421,7 @@
 ./usr/libdata/perl5/unicore/lib/Lb/CP.pl
 ./usr/libdata/perl5/unicore/lib/Lb/EX.pl
 ./usr/libdata/perl5/unicore/lib/Lb/GL.pl
+./usr/libdata/perl5/unicore/lib/Lb/HH.pl
 ./usr/libdata/perl5/unicore/lib/Lb/ID.pl
 ./usr/libdata/perl5/unicore/lib/Lb/IN.pl
 ./usr/libdata/perl5/unicore/lib/Lb/IS.pl
@@ -2537,6 +2550,7 @@
 ./usr/libdata/perl5/unicore/lib/Perl/_PerlPr2.pl
 ./usr/libdata/perl5/unicore/lib/Perl/_PerlPro.pl
 ./usr/libdata/perl5/unicore/lib/Perl/_PerlQuo.pl
+./usr/libdata/perl5/unicore/lib/Perl/_PerlWor.pl
 ./usr/libdata/perl5/unicore/lib/QMark
 ./usr/libdata/perl5/unicore/lib/QMark/Y.pl
 ./usr/libdata/perl5/unicore/lib/SB
@@ -2653,6 +2667,7 @@
 ./usr/libdata/perl5/unicore/lib/Scx/Mult.pl
 ./usr/libdata/perl5/unicore/lib/Scx/Mymr.pl
 ./usr/libdata/perl5/unicore/lib/Scx/Nand.pl
+./usr/libdata/perl5/unicore/lib/Scx/Newa.pl
 ./usr/libdata/perl5/unicore/lib/Scx/Nko.pl
 ./usr/libdata/perl5/unicore/lib/Scx/Orya.pl
 ./usr/libdata/perl5/unicore/lib/Scx/Osge.pl
@@ -2716,6 +2731,10 @@
 ./usr/libdata/perl5/unicore/lib/XIDC/Y.pl
 ./usr/libdata/perl5/unicore/lib/XIDS
 ./usr/libdata/perl5/unicore/lib/XIDS/Y.pl
+./usr/libdata/perl5/unicore/lib/kEHCore
+./usr/libdata/perl5/unicore/lib/kEHCore/C.pl
+./usr/libdata/perl5/unicore/lib/kEHCore/L.pl
+./usr/libdata/perl5/unicore/lib/kEHCore/N.pl
 ./usr/libdata/perl5/unicore/lib/kEHNoMirror
 ./usr/libdata/perl5/unicore/lib/kEHNoMirror/Y.pl
 ./usr/libdata/perl5/unicore/lib/kEHNoRotate
