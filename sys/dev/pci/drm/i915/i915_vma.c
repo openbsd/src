@@ -70,7 +70,7 @@ static struct i915_vma *i915_vma_alloc(void)
 static void i915_vma_free(struct i915_vma *vma)
 {
 #ifdef __linux__
-	return kmem_cache_free(slab_vmas, vma);
+	kfree_rcu(vma, rcu);
 #else
 	pool_put(&slab_vmas, vma);
 #endif
