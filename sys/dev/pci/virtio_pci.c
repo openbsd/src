@@ -1,4 +1,4 @@
-/*	$OpenBSD: virtio_pci.c,v 1.54 2026/10/11 13:46:08 jan Exp $	*/
+/*	$OpenBSD: virtio_pci.c,v 1.55 2026/12/07 06:48:42 sf Exp $	*/
 /*	$NetBSD: virtio.c,v 1.3 2011/11/02 23:05:52 njoly Exp $	*/
 
 /*
@@ -473,6 +473,10 @@ virtio_pci_attach_10(struct virtio_pci_softc *sc, struct pci_attach_args *pa)
 	for (i = 0; i < nitems(caps); i++) {
 		int bar = caps[i]->bar;
 		bus_size_t len = caps[i]->offset + caps[i]->length;
+		if (len < caps[i]->offset)
+			return ERANGE;
+		if (bar >= nitems(bars))
+			return EINVAL;
 		if (caps[i]->length == 0)
 			continue;
 		if (bars[bar] < len)
