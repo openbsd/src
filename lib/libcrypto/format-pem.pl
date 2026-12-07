@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# $OpenBSD: format-pem.pl,v 1.8 2025/06/16 10:24:55 sthen Exp $
+# $OpenBSD: format-pem.pl,v 1.9 2026/12/07 00:24:38 sthen Exp $
 #
 # Copyright (c) 2016 Stuart Henderson <sthen@openbsd.org>
 #
@@ -22,6 +22,7 @@
 # - perl format-pem.pl < ca-bundle.crt > certnew.pem 2> calist.new
 # Summarize additions/removals for review:
 # - diff calist.old calist.new
+# When committing, also take care of security/jdk-ca-certs
 
 use strict;
 use warnings;
