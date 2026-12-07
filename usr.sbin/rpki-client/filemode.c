@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.100 2026/12/06 19:22:36 job Exp $ */
+/*	$OpenBSD: filemode.c,v 1.101 2026/12/07 06:10:11 tb Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -229,7 +229,8 @@ parse_load_certchain(char *uri)
 			goto fail;
 		}
 		cert->talid = a->cert->talid;
-		a = auth_insert(uri, &auths, cert, a, crl);
+		if ((a = auth_insert(uri, &auths, cert, a, crl)) == NULL)
+			goto fail;
 		uripath_add(uri, cert);
 		stack[i - 1] = NULL;
 	}
@@ -269,7 +270,11 @@ parse_load_ta(struct tal *tal)
 		goto out;
 
 	cert->talid = tal->id;
-	auth_insert(file, &auths, cert, NULL, NULL);
+	if (auth_insert(file, &auths, cert, NULL, NULL) == NULL) {
+		warnx("%s: failed to insert cert into auth tree", file);
+		cert_free(cert);
+		goto out;
+	}
 	for (i = 0; i < tal->num_uris; i++) {
 		if (strncasecmp(tal->uri[i], RSYNC_PROTO, RSYNC_PROTO_LEN) != 0)
 			continue;
