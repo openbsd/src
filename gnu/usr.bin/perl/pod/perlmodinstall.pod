@@ -79,11 +79,11 @@ You can get gzip from L<ftp://prep.ai.mit.edu/pub/gnu/>
 
 Or, you can combine this step with the next to save disk space:
 
-     gzip -dc yourmodule.tar.gz | tar -xf -
+     gzip -dc yourmodule.tar.gz | tar -xof -
 
 B. UNPACK
 
-Unpack the result with C<tar -xf yourmodule.tar>
+Unpack the result with C<tar -xof yourmodule.tar>
 
 C. BUILD
 
@@ -98,7 +98,7 @@ or
 
 to install it locally.  (Remember that if you do this, you'll have to
 put C<use lib "/my/perl_directory";> near the top of the program that
-is to use this module.
+is to use this module.)
 
 D. INSTALL
 

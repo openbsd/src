@@ -806,8 +806,6 @@ the strings?).
             5.40.3       2025-Aug-03
             5.40.4-RC1   2026-Mar-22
             5.40.4       2026-Mar-29
-            5.40.5-RC1   2026-Jul-22
-            5.40.5       2026-Aug-02
 
  Graham K   5.41.0       2024-Jun-10     The 5.41 development track
  Philippe   5.41.1       2024-Jul-02
@@ -833,8 +831,6 @@ the strings?).
             5.42.1       2026-Mar-08
             5.42.2-RC1   2026-Mar-22
             5.42.2       2026-Mar-29
-            5.42.3-RC1   2026-Jul-22
-            5.42.3       2026-Aug-02
 
  Philippe   5.43.0       2025-Jul-03     The 5.43 development track
  Richard L  5.43.1       2025-Jul-20
@@ -851,9 +847,6 @@ the strings?).
  Leon T     5.44.0-RC1   2026-Jun-22
  Leon T     5.44.0-RC2   2026-Jul-08
  Leon T     5.44.0       2026-Jul-15
-
- Leon T     5.45.0       2026-Jul-16     The 5.45 development track
- Paul E     5.45.1       2026-Jul-21
 
 =head2 SELECTED RELEASE SIZES
 

@@ -406,7 +406,7 @@ died, add a short obituary here.
 
 XXX Generate this with:
 
-  perl Porting/acknowledgements.pl v5.42.3..HEAD
+  perl Porting/acknowledgements.pl v5.44.0..HEAD
 
 =head1 Reporting Bugs
 

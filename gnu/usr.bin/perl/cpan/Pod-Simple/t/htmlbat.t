@@ -2,33 +2,24 @@
 use strict;
 use warnings;
 
-use Test::More tests => 15;
+use Test::More tests => 13;
 
-#sub Pod::Simple::HTMLBatch::DEBUG () {5};
+#sub Pod::Simple::HTMLBatch::DEBUG () {5}
 
-my $DEBUG = 0;
+require Pod::Simple::HTMLBatch;
 
-require Pod::Simple::HTMLBatch;;
-
-use File::Spec;
-use Cwd;
-my $cwd = cwd();
-print "# CWD: $cwd\n" if $DEBUG;
-
-use File::Spec;
-use Cwd ();
+use File::Spec ();
 use File::Basename ();
 
 my $t_dir = File::Basename::dirname(File::Spec->rel2abs(__FILE__));
 my $corpus_dir = File::Spec->catdir($t_dir, 'testlib1');
 
-print "# OK, found the test corpus as $corpus_dir\n" if $DEBUG;
-
+my $temp_dir = File::Spec->tmpdir;
 my $outdir;
 while(1) {
-  my $rand = sprintf "%05x", rand( 0x100000 );
-  $outdir = File::Spec->catdir( $t_dir, "delme-$rand-out" );
-  last unless -e $outdir;
+    my $rand = sprintf "%05x", rand( 0x100000 );
+    $outdir = File::Spec->catdir( $temp_dir, "delme-$rand-out" );
+    last unless -e $outdir;
 }
 
 END {
@@ -36,63 +27,53 @@ END {
     rmtree $outdir, 0, 0;
 }
 
-ok 1;
-print "# Output dir: $outdir\n" if $DEBUG;
+note "Output dir: $outdir";
 
 mkdir $outdir, 0777 or die "Can't mkdir $outdir: $!";
 
-print "# Converting $corpus_dir => $outdir\n" if $DEBUG;
+note "Converting $corpus_dir => $outdir";
 my $conv = Pod::Simple::HTMLBatch->new;
 $conv->verbose(0);
 $conv->index(1);
 $conv->batch_convert( [$corpus_dir], $outdir );
-ok 1;
-print "# OK, back from converting.\n" if $DEBUG;
+note "OK, back from converting";
 
 my @files;
 use File::Find;
 find( sub {
-      push @files, $File::Find::name;
-      if (/[.]html$/ && $_ !~ /perl|index/) {
-          # Make sure an index was generated.
-          open HTML, $_ or die "Cannot open $_: $!\n";
-          my $html = do { local $/; <HTML> };
-          close HTML;
-          like $html, qr/<div class='indexgroup'>/;
-      }
-      return;
+    push @files, $File::Find::name;
+    if (/[.]html\z/ && !/perl|index/) {
+        # Make sure an index was generated.
+        open my $fh, '<', $_ or die "Cannot open $_: $!\n";
+        my $html = do { local $/; <$fh> };
+        close $fh;
+        like $html, qr/<div class='indexgroup'>/;
+    }
 }, $outdir );
 
 {
-  my $long = ( grep m/zikzik\./i, @files )[0];
-  ok($long) or print "# How odd, no zikzik file in $outdir!?\n";
-  if($long) {
-    $long =~ s{zikzik\.html?$}{}s;
-    for(@files) { substr($_, 0, length($long)) = '' }
-    @files = grep length($_), @files;
-  }
+    my $long = ( grep m/zikzik\./i, @files )[0];
+    ok($long) or diag "How odd, no zikzik file in $outdir!?";
+    if($long) {
+        $long =~ s{zikzik\.html?\z}{};
+        for(@files) { substr($_, 0, length($long)) = ''; }
+        @files = grep length($_), @files;
+    }
 }
 
-if ($DEBUG) {
-    print "#Produced in $outdir ...\n";
-    foreach my $f (sort @files) {
-        print "#   $f\n";
-    }
-    print "# (", scalar(@files), " items total)\n";
+note "Produced in $outdir ...";
+foreach my $f (sort @files) {
+    note "  $f";
 }
+note "(", scalar(@files), " items total)";
 
 # Some minimal sanity checks:
-ok scalar(grep m/\.css/i, @files) > 5;
-ok scalar(grep m/\.html?/i, @files) > 5;
-ok scalar grep m{squaa\W+Glunk.html?}i, @files;
+cmp_ok scalar(grep m/\.css\z/i, @files), '>', 5;
+cmp_ok scalar(grep m/\.html?\z/i, @files), '>', 5;
+cmp_ok scalar(grep m{squaa\W+Glunk\.html?\z}i, @files), '>', 0;
 
-if (my @long = grep { /^[^.]{9,}/ } map { s{^[^/]/}{} } @files) {
-    ok 0;
-    print "#    File names too long:\n",
-        map { "#         $_\n" } @long;
-} else {
-    ok 1;
+my @long = grep { /^[^.]{9,}/ } map { File::Basename::basename($_) } @files;
+unless (is scalar(@long), 0, "Generated filenames fit in 8.* format") {
+    diag "   File names too long:";
+    diag "        $_" for @long;
 }
-
-# use Pod::Simple;
-# *pretty = \&Pod::Simple::BlackBox::pretty;

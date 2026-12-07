@@ -519,6 +519,7 @@ d_gai_strerror=''
 d_Gconvert=''
 d_getaddrinfo=''
 d_getcwd=''
+d_getentropy=''
 d_getenv_preserves_other_thread=''
 d_getespwnam=''
 d_getfsstat=''
@@ -1052,6 +1053,7 @@ i_quadmath=''
 i_shadow=''
 i_socks=''
 i_stdbool=''
+i_stdckdint=''
 i_stdint=''
 i_stdlib=''
 i_sunmath=''
@@ -1070,6 +1072,7 @@ i_sysmount=''
 i_sysndir=''
 i_sysparam=''
 i_syspoll=''
+i_sysrandom=''
 i_sysresrc=''
 i_syssecrt=''
 i_sysselct=''
@@ -1110,6 +1113,7 @@ installprefix=''
 installprefixexp=''
 installstyle=''
 installusrbinperl=''
+intmaxsize=''
 intsize=''
 longsize=''
 shortsize=''
@@ -1363,7 +1367,6 @@ usedefaultstrict=''
 dtrace=''
 usedtrace=''
 usefaststdio=''
-usegetexecpath=''
 usekernprocpathname=''
 ccflags_uselargefiles=''
 ldflags_uselargefiles=''
@@ -5417,11 +5420,12 @@ echo " ";
 echo "Checking if your compiler accepts $flag" >&4;
 [ "X$sysroot" != "X" ] && echo "For sysroot = $sysroot";
 echo "int main(void) { return 0; }" > gcctest.c;
-if $cc $_sysroot -O2 $flag -o gcctest gcctest.c 2>gcctest.out && $run ./gcctest; then
+if $cc $_sysroot -O2 $flag -o gcctest gcctest.c 2>gcctest_raw.out && $run ./gcctest; then
     echo "Yes, it does." >&4;
+    grep -v "when in C++ mode, this behavior is deprecated" gcctest_raw.out > gcctest.out;
     if $test -s gcctest.out ; then
-        echo "But your platform does not like it:";
-        cat gcctest.out;
+        echo "But your platform does not like it:" >&4;
+        cat gcctest.out >&4;
     else
 	case "$ccflags" in
 	*$check*)
@@ -5461,25 +5465,6 @@ default|recommended)
 	2.[0-8]*) ;;
 	?*)	set strict-aliasing -fno-strict-aliasing
 		eval $checkccflag
-		;;
-	esac
-	case "$gccversion" in
-	1*) ;;
-	2*) ;;
-	?*) 	echo " "
-		echo "Checking if your compiler accepts -fno-delete-null-pointer-checks" 2>&1
-		echo 'int main(void) { return 0; }' > gcctest.c
-		if $cc -O2 -fno-delete-null-pointer-checks -o gcctest gcctest.c; then
-			echo "Yes, it does." 2>&1
-			case "$ccflags" in
-			*delete-null-pointer-checks*)
-				echo "Leaving current flags $ccflags alone." 2>&1
-				;;
-			*) dflt="$dflt -fno-delete-null-pointer-checks" ;;
-			esac
-		else
-			echo "Nope, it doesn't, but that's ok." 2>&1
-		fi
 		;;
 	esac
 	# For gcc, adding -pipe speeds up compilations for some, but apparently
@@ -5774,7 +5759,7 @@ y)
 	;;
 n) echo "OK, that should do.";;
 esac
-$rm_try gcctest gcctest.out
+$rm_try gcctest gcctest.out gcctest_raw.out
 
 : define a shorthand compile call
 compile='
@@ -5794,105 +5779,6 @@ $cc -o ${mc_file} $optimize $ccflags $ldflags $* ${mc_file}.c $libs > /dev/null 
 
 : stub, used only to satisfy other units
 i_stdlib='define'
-
-: check for lengths of integral types
-echo " "
-case "$intsize" in
-'')
-	echo "Checking to see how big your integers are..." >&4
-	$cat >try.c <<EOCP
-#include <stdio.h>
-#$i_stdlib I_STDLIB
-#ifdef I_STDLIB
-#include <stdlib.h>
-#endif
-#include <stdio.h>
-int main()
-{
-	printf("intsize=%d;\n", (int)sizeof(int));
-	printf("longsize=%d;\n", (int)sizeof(long));
-	printf("shortsize=%d;\n", (int)sizeof(short));
-	exit(0);
-}
-EOCP
-	set try
-	if eval $compile_ok && $run ./try > /dev/null; then
-		eval `$run ./try`
-		echo "Your integers are $intsize bytes long."
-		echo "Your long integers are $longsize bytes long."
-		echo "Your short integers are $shortsize bytes long."
-	else
-		$cat >&4 <<EOM
-!
-Help! I can't compile and run the intsize test program: please enlighten me!
-(This is probably a misconfiguration in your system or libraries, and
-you really ought to fix it.  Still, I'll try anyway.)
-!
-EOM
-		dflt=4
-		rp="What is the size of an integer (in bytes)?"
-		. ./myread
-		intsize="$ans"
-		dflt=$intsize
-		rp="What is the size of a long integer (in bytes)?"
-		. ./myread
-		longsize="$ans"
-		dflt=2
-		rp="What is the size of a short integer (in bytes)?"
-		. ./myread
-		shortsize="$ans"
-	fi
-	;;
-esac
-$rm_try
-
-: check for long long
-echo " "
-echo "Checking to see if you have long long..." >&4
-echo 'int main() { long long x = 7; return 0; }' > try.c
-set try
-if eval $compile; then
-	val="$define"
-	echo "You have long long."
-else
-	val="$undef"
-	echo "You do not have long long."
-fi
-$rm_try
-set d_longlong
-eval $setvar
-
-: check for length of long long
-case "${d_longlong}${longlongsize}" in
-$define)
-	echo " "
-	echo "Checking to see how big your long longs are..." >&4
-	$cat >try.c <<'EOCP'
-#include <stdio.h>
-int main()
-{
-    printf("%d\n", (int)sizeof(long long));
-    return(0);
-}
-EOCP
-	set try
-	if eval $compile_ok; then
-		longlongsize=`$run ./try`
-		echo "Your long longs are $longlongsize bytes long."
-	else
-		dflt='8'
-		echo " "
-		echo "(I can't seem to compile the test program.  Guessing...)"
-		rp="What is the size of a long long (in bytes)?"
-		. ./myread
-		longlongsize="$ans"
-	fi
-	if $test "X$longsize" = "X$longlongsize"; then
-		echo "(That isn't any different from an ordinary long.)"
-	fi
-	;;
-esac
-$rm_try
 
 : determine filename position in cpp output
 echo " "
@@ -6005,6 +5891,119 @@ do set $yyy; var=$2; eval "was=\$$2";
 	eval "case \"\$$var\" in $define) . ./whoa; esac"; eval "$var=\$tu";
 	set $yyy; shift; shift; yyy=$@;
 done'
+
+: stdint.h should be available, but this makes sure it gets in config.h
+set stdint.h i_stdint
+eval $inhdr
+
+: check for lengths of integral types
+echo " "
+case "$intsize" in
+'')
+	echo "Checking to see how big your integers are..." >&4
+	$cat >try.c <<EOCP
+#include <stdio.h>
+#$i_stdlib I_STDLIB
+#ifdef I_STDLIB
+#include <stdlib.h>
+#endif
+#$i_stdint I_STDINT
+#ifdef I_STDINT
+#include <stdint.h>
+#endif
+#include <stdio.h>
+int main()
+{
+	printf("intsize=%d;\n", (int)sizeof(int));
+	printf("longsize=%d;\n", (int)sizeof(long));
+	printf("shortsize=%d;\n", (int)sizeof(short));
+	printf("intmaxsize=%d;\n", (int)sizeof(intmax_t));
+	exit(0);
+}
+EOCP
+	set try
+	if eval $compile_ok && $run ./try > /dev/null; then
+		eval `$run ./try`
+		echo "Your integers are $intsize bytes long."
+		echo "Your long integers are $longsize bytes long."
+		echo "Your short integers are $shortsize bytes long."
+		echo "Your longest integers are $intmaxsize bytes long."
+	else
+		$cat >&4 <<EOM
+!
+Help! I can't compile and run the intsize test program: please enlighten me!
+(This is probably a misconfiguration in your system or libraries, and
+you really ought to fix it.  Still, I'll try anyway.)
+!
+EOM
+		dflt=4
+		rp="What is the size of an integer (in bytes)?"
+		. ./myread
+		intsize="$ans"
+		dflt=$intsize
+		rp="What is the size of a long integer (in bytes)?"
+		. ./myread
+		longsize="$ans"
+		dflt=2
+		rp="What is the size of a short integer (in bytes)?"
+		. ./myread
+		shortsize="$ans"
+		dflt=$longsize
+		rp="What is the size of a intmax_t integer (in bytes)?"
+		. ./myread
+		intmaxsize="$ans"
+	fi
+	;;
+esac
+$rm_try
+
+: check for long long
+echo " "
+echo "Checking to see if you have long long..." >&4
+echo 'int main() { long long x = 7; return 0; }' > try.c
+set try
+if eval $compile; then
+	val="$define"
+	echo "You have long long."
+else
+	val="$undef"
+	echo "You do not have long long."
+fi
+$rm_try
+set d_longlong
+eval $setvar
+
+: check for length of long long
+case "${d_longlong}${longlongsize}" in
+$define)
+	echo " "
+	echo "Checking to see how big your long longs are..." >&4
+	$cat >try.c <<'EOCP'
+#include <stdio.h>
+int main()
+{
+    printf("%d\n", (int)sizeof(long long));
+    return(0);
+}
+EOCP
+	set try
+	if eval $compile_ok; then
+		longlongsize=`$run ./try`
+		echo "Your long longs are $longlongsize bytes long."
+	else
+		dflt='8'
+		echo " "
+		echo "(I can't seem to compile the test program.  Guessing...)"
+		rp="What is the size of a long long (in bytes)?"
+		. ./myread
+		longlongsize="$ans"
+	fi
+	if $test "X$longsize" = "X$longlongsize"; then
+		echo "(That isn't any different from an ordinary long.)"
+	fi
+	;;
+esac
+$rm_try
 
 : see if inttypes.h is available
 : we want a real compile instead of Inhdr because some systems
@@ -14388,6 +14387,10 @@ eval $inlibc
 set getcwd d_getcwd
 eval $inlibc
 
+: see if getentropy exists
+set getentropy d_getentropy
+eval $inlibc
+
 : check for getenv behavior
 case "$d_getenv_preserves_other_thread" in
 '')
@@ -17503,16 +17506,16 @@ $rm_try
     esac
 esac
 
+: Check the syntax of LC_ALL when categories are set to different locales
 case "$perl_lc_all_separator$perl_lc_all_category_positions_init" in
   "")
-: Check the syntax of LC_ALL when categories are set to different locales
-echo " "
-$echo "Checking the syntax of LC_ALL when categories are set to different locales..." >&4
+    echo " "
+    $echo "Checking the syntax of LC_ALL when categories are set to different locales..." >&4
 
-case $d_setlocale in
-    $define)
-$rm -f try try.*
-$cat >try.c <<'EOF'
+    case $d_setlocale in
+      $define)
+        $rm -f try try.*
+        $cat >try.c <<'EOF'
 #include <limits.h>
 #include <locale.h>
 #include <stdlib.h>
@@ -17842,47 +17845,47 @@ main (const int argc, const char ** argv)
 
 #endif
 EOF
-set try
-if eval $compile_ok; then
-    output=`$run ./try 2>/dev/null`
-    separator=`echo "$output" | $sed 1q`
-    case $separator in
-	"\"=;\"")
-          d_perl_lc_all_uses_name_value_pairs="$define"
-          d_perl_lc_all_separator="$undef"
-            perl_lc_all_separator=
-	  d_perl_lc_all_category_positions_init="$undef"
-	    perl_lc_all_category_positions_init=
-	    ;;
-	"") d_perl_lc_all_uses_name_value_pairs="$undef"
-            d_perl_lc_all_separator="$undef"
-              perl_lc_all_separator=
-	    d_perl_lc_all_category_positions_init="$undef"
-	      perl_lc_all_category_positions_init=
-	    ;;
-        *)  d_perl_lc_all_uses_name_value_pairs="$undef"
-            d_perl_lc_all_separator="$define"
-              perl_lc_all_separator="$separator"
-	    d_perl_lc_all_category_positions_init="$define"
-	      perl_lc_all_category_positions_init=`echo "$output" | sed -n 2p`
-	    ;;
-    esac
-else
-    $echo "Failed to compile lc_all probe" >&4
-fi
-$rm -f try try.*
-;;
-*)        d_perl_lc_all_separator="$undef"
-            perl_lc_all_separator=
-	  d_perl_lc_all_category_positions_init="$undef"
-	    perl_lc_all_category_positions_init=
+        set try
+        if eval $compile_ok; then
+            output=`$run ./try 2>/dev/null`
+            separator=`echo "$output" | $sed 1q`
+            case $separator in
+                "\"=;\"")
+                  d_perl_lc_all_uses_name_value_pairs="$define"
+                  d_perl_lc_all_separator="$undef"
+                    perl_lc_all_separator=
+                  d_perl_lc_all_category_positions_init="$undef"
+                    perl_lc_all_category_positions_init=
+                    ;;
+                "") d_perl_lc_all_uses_name_value_pairs="$undef"
+                    d_perl_lc_all_separator="$undef"
+                      perl_lc_all_separator=
+                    d_perl_lc_all_category_positions_init="$undef"
+                      perl_lc_all_category_positions_init=
+                    ;;
+                *)  d_perl_lc_all_uses_name_value_pairs="$undef"
+                    d_perl_lc_all_separator="$define"
+                      perl_lc_all_separator="$separator"
+                    d_perl_lc_all_category_positions_init="$define"
+                      perl_lc_all_category_positions_init=`echo "$output" | sed -n 2p`
+                    ;;
+            esac
+        else
+            $echo "Failed to compile lc_all probe" >&4
+        fi
+        $rm -f try try.*
+        ;;
+    *)        d_perl_lc_all_separator="$undef"
+                perl_lc_all_separator=
+              d_perl_lc_all_category_positions_init="$undef"
+                perl_lc_all_category_positions_init=
 
-          # No setlocale(), but using this default allows our code to compile
-          # and run without having to have a bunch more #ifdef's
-          d_perl_lc_all_uses_name_value_pairs="$define"
-;;
-esac
-;;
+              # No setlocale(), but using this default allows our code to
+              # compile and run without having to have a bunch more #ifdef's
+              d_perl_lc_all_uses_name_value_pairs="$define"
+    ;;
+    esac    # case on $d_setlocale
+  ;;
 
   *)    # Has an lc_all definition passed-in
      case "$perl_lc_all_separator" in
@@ -21395,9 +21398,9 @@ case "$ccflags" in
 	;;
 esac
 
-randfunc=drand48
-drand01="drand48()"
-seedfunc="srand48"
+randfunc=Perl_drand48
+drand01="Perl_drand48()"
+seedfunc="Perl_drand48_init"
 randbits=48
 randseedtype=U32
 
@@ -23561,44 +23564,6 @@ esac
 set usedefaultstrict
 eval $setvar
 
-: Determine if we can use getexecpath to find executing program
-echo " "
-echo "Determining whether we can use getexecpath to find executing program..." >&4
-$cat >try.c <<'EOM'
-
-#include <sys/param.h>
-#include <unistd.h>
-
-int
-main(int argc, char **argv) {
-    char buf[MAXPATHLEN];
-
-    if (getexecpath(buf, sizeof(buf)) != 0)
-	return 2;
-
-    return 0;
-}
-EOM
-
-val=$undef
-set try
-if eval $compile; then
-	if $run ./try; then
-		echo "You can use getexecpath to find the executing program." >&4
-		val="$define"
-	else
-		echo "Nope, getexecpath doesn't work here." >&4
-		val="$undef"
-	fi
-else
-	echo "I'm unable to compile the test program." >&4
-	echo "I'll assume no getexecpath here." >&4
-	val="$undef"
-fi
-$rm_try
-set usegetexecpath
-eval $setvar
-
 : Determine if we can use sysctl with KERN_PROC_PATHNAME to find executing program
 echo " "
 echo "Determining whether we can use sysctl with KERN_PROC_PATHNAME to find executing program..." >&4
@@ -24303,9 +24268,42 @@ $rm_try
 set i_stdbool
 eval $setvar
 
-: see if stdint is available
-set stdint.h i_stdint
-eval $inhdr
+: see if C23 stdckdint is available
+: we want a real compile instead of Inhdr because some FreeBSD systems
+: have stdckdint.h, but it is not compatible with C++.
+case "$i_stdckdint" in
+'')
+    echo " "
+    $cat >try.c <<EOCP
+#include <stdio.h>
+#include <stdckdint.h>
+int func(long *resultptr, long a, long b)
+{
+    return (ckd_add(resultptr, a, b) ||
+	    ckd_sub(resultptr, a, b) ||
+	    ckd_mul(resultptr, a, b)) ? 1 : 0;
+}
+int main(int argc, char **argv)
+{
+    long result;
+    return func(&result, 42L, 53L);
+}
+EOCP
+    set try
+    if eval $compile; then
+	echo "<stdckdint.h> found." >&4
+	val="$define"
+    else
+	echo "<stdckdint.h> NOT found." >&4
+	val="$undef"
+    fi ;;
+*)
+    val="$i_stdckdint" ;;
+esac
+
+$rm_try
+set i_stdckdint
+eval $setvar
 
 : see if sys/access.h is available
 set sys/access.h i_sysaccess
@@ -24362,6 +24360,10 @@ eval $inhdr
 
 : see if there is a sys/poll.h file
 set sys/poll.h i_syspoll
+eval $inhdr
+
+: see if this is a sys/random.h system
+set sys/random.h i_sysrandom
 eval $inhdr
 
 : see if sys/resource.h has to be included
@@ -24430,7 +24432,6 @@ xs_extensions=''
 find_extensions='
     for xxx in *; do
 	case "$xxx" in
-	    CVS) ;;
 	    DynaLoader|dynaload) ;;
 	    *)
 	    this_ext=`echo "$xxx" | $sed -e s/-/\\\//g`;
@@ -24660,8 +24661,6 @@ esac
 nonxs_ext=''
 for xxx in $nonxs_extensions ; do
 	case "$xxx" in
-	CVS|RCS|SCCS|.svn)
-		;;
 	VMS*)
 		;;
 	*)	nonxs_ext="$nonxs_ext $xxx"
@@ -25167,6 +25166,7 @@ d_gdbm_ndbm_h_uses_prototypes='$d_gdbm_ndbm_h_uses_prototypes'
 d_gdbmndbm_h_uses_prototypes='$d_gdbmndbm_h_uses_prototypes'
 d_getaddrinfo='$d_getaddrinfo'
 d_getcwd='$d_getcwd'
+d_getentropy='$d_getentropy'
 d_getenv_preserves_other_thread='$d_getenv_preserves_other_thread'
 d_getespwnam='$d_getespwnam'
 d_getfsstat='$d_getfsstat'
@@ -25716,6 +25716,7 @@ i_sgtty='$i_sgtty'
 i_shadow='$i_shadow'
 i_socks='$i_socks'
 i_stdbool='$i_stdbool'
+i_stdckdint='$i_stdckdint'
 i_stdint='$i_stdint'
 i_stdlib='$i_stdlib'
 i_sunmath='$i_sunmath'
@@ -25732,6 +25733,7 @@ i_sysmount='$i_sysmount'
 i_sysndir='$i_sysndir'
 i_sysparam='$i_sysparam'
 i_syspoll='$i_syspoll'
+i_sysrandom='$i_sysrandom'
 i_sysresrc='$i_sysresrc'
 i_syssecrt='$i_syssecrt'
 i_sysselct='$i_sysselct'
@@ -25794,6 +25796,7 @@ installvendorlib='$installvendorlib'
 installvendorman1dir='$installvendorman1dir'
 installvendorman3dir='$installvendorman3dir'
 installvendorscript='$installvendorscript'
+intmaxsize='$intmaxsize'
 intsize='$intsize'
 issymlink='$issymlink'
 ivdformat='$ivdformat'
@@ -26085,7 +26088,6 @@ usedevel='$usedevel'
 usedl='$usedl'
 usedtrace='$usedtrace'
 usefaststdio='$usefaststdio'
-usegetexecpath='$usegetexecpath'
 useithreads='$useithreads'
 usekernprocpathname='$usekernprocpathname'
 uselanginfo='$uselanginfo'
