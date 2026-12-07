@@ -1,4 +1,4 @@
-/*	$OpenBSD: sti.c,v 1.90 2026/11/30 06:06:45 miod Exp $	*/
+/*	$OpenBSD: sti.c,v 1.91 2026/12/07 17:07:06 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -264,11 +264,12 @@ sti_region_setup(struct sti_rom *rom, bus_space_handle_t romh,
 	 */
 
 	for (regno = 0, r = regions; regno < regcnt; regno++, r++) {
-		if (r->length == 0)
+		rom->sizes[regno] = size = r->length << STI_PGSHIFT;
+
+		if (size == 0)
 			continue;
 
 		addr = bases[regno] + (r->offset << STI_PGSHIFT);
-		size = r->length << STI_PGSHIFT;
 
 #ifdef STIDEBUG
 		printf("  %08lx @ 0x%08lx%s%s%s%s",
@@ -335,7 +336,6 @@ sti_region_setup(struct sti_rom *rom, bus_space_handle_t romh,
 		}
 
 		rom->regions[regno] = addr;
-		rom->sizes[regno] = size;
 	}
 
 #ifdef STIDEBUG
