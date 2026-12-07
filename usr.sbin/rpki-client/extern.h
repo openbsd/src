@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.341 2026/12/07 09:47:26 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.342 2026/12/07 13:03:59 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -810,7 +810,7 @@ int		 as_check_overlap(const struct cert_as *, const char *,
 int		 as_check_covered(uint32_t, uint32_t,
 		    const struct cert_as *, size_t);
 void		 as_warn(const char *, const char *, const struct cert_as *);
-int		 as_identifiers_parse(const char *, const uint8_t *der, size_t,
+int		 as_identifiers_parse(const char *, const uint8_t *, size_t,
 		    struct cert_as **, size_t *);
 
 int		 sbgp_as_id(const char *, struct cert_as *, size_t *,
