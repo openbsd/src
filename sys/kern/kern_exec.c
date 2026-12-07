@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_exec.c,v 1.276 2026/10/10 22:05:36 deraadt Exp $	*/
+/*	$OpenBSD: kern_exec.c,v 1.277 2026/12/07 16:06:04 mvs Exp $	*/
 /*	$NetBSD: kern_exec.c,v 1.75 1996/02/09 18:59:28 christos Exp $	*/
 
 /*-
@@ -93,12 +93,6 @@ int exec_timekeep_map(struct process *);
  * Free exec-package allocations owned by image-format loaders.
  */
 void exec_free_package(struct exec_package *);
-
-/*
- * If non-zero, stackgap_random specifies the upper limit of the random gap size
- * added to the fixed stack position. Must be n^2.
- */
-int stackgap_random = STACKGAP_RANDOM;
 
 void
 exec_free_package(struct exec_package *pack)
@@ -479,16 +473,12 @@ sys_execve(struct proc *p, void *v, register_t *retval)
 	dp = (char *)(((long)dp + _STACKALIGNBYTES) & ~_STACKALIGNBYTES);
 
 	/*
-	 * If we have enabled random stackgap, the stack itself has already
-	 * been moved from a random location, but is still aligned to a page
-	 * boundary.  Provide the lower bits of random placement now.
+	 * The stack itself has already been moved from a random location,
+	 * but is still aligned to a page boundary.  Provide the lower
+	 * bits of random placement now.
 	 */
-	if (stackgap_random == 0) {
-		sgap = 0;
-	} else {
-		sgap = arc4random() & PAGE_MASK;
-		sgap = (sgap + _STACKALIGNBYTES) & ~_STACKALIGNBYTES;
-	}
+	sgap = arc4random() & PAGE_MASK;
+	sgap = (sgap + _STACKALIGNBYTES) & ~_STACKALIGNBYTES;
 
 	/* Now check if args & environ fit into new stack */
 	len = ((argc + envc + 2 + ELF_AUX_WORDS) * sizeof(char *) +

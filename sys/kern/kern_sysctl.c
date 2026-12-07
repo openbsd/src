@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.506 2026/11/30 20:02:07 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.507 2026/12/07 16:06:04 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -826,21 +826,6 @@ kern_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 
 	switch (name[0]) {
 #ifndef SMALL_KERNEL
-	case KERN_STACKGAPRANDOM: {
-		int error, stackgap = stackgap_random;
-
-		error = sysctl_int(oldp, oldlenp, newp, newlen, &stackgap);
-		if (error)
-			return (error);
-		/*
-		 * Safety harness.
-		 */
-		if ((stackgap < ALIGNBYTES && stackgap != 0) ||
-		    !powerof2(stackgap) || stackgap >= MAXSSIZ)
-			return (EINVAL);
-		stackgap_random = stackgap;
-		return (0);
-	    }
 	case KERN_CACHEPCT: {
 		u_int64_t pages;
 		int error, opct, pgs;

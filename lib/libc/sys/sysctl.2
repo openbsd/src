@@ -1,4 +1,4 @@
-.\"	$OpenBSD: sysctl.2,v 1.76 2026/10/19 18:16:24 mglocker Exp $
+.\"	$OpenBSD: sysctl.2,v 1.77 2026/12/07 16:06:04 mvs Exp $
 .\"
 .\" Copyright (c) 1993
 .\"	The Regents of the University of California.  All rights reserved.
@@ -27,7 +27,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd $Mdocdate: October 19 2026 $
+.Dd $Mdocdate: December 7 2026 $
 .Dt SYSCTL 2
 .Os
 .Sh NAME
@@ -539,7 +539,6 @@ information.
 .It Dv KERN_SOMAXCONN Ta "integer" Ta "yes"
 .It Dv KERN_SOMINCONN Ta "integer" Ta "yes"
 .It Dv KERN_SPLASSERT Ta "int" Ta "yes"
-.It Dv KERN_STACKGAPRANDOM Ta "integer" Ta "yes"
 .It Dv KERN_SYSVIPC_INFO Ta "node" Ta "not applicable"
 .It Dv KERN_SYSVMSG Ta "integer" Ta "no"
 .It Dv KERN_SYSVSEM Ta "integer" Ta "no"
@@ -1057,13 +1056,6 @@ Any other value causes a system panic on errors.
 See
 .Xr splassert 9
 for more information.
-.It Dv KERN_STACKGAPRANDOM Pq Va kern.stackgap_random
-Sets the range of the random value added to the stack pointer on each
-program execution.
-The random value is added to make buffer overflow exploitation slightly
-harder.
-The bigger the number, the harder it is to brute force this added protection,
-but it also means bigger waste of memory.
 .It Dv KERN_SYSVIPC_INFO Pq Va kern.sysvipc_info
 Return System V style IPC configuration and run-time information.
 The third level name selects the System V style IPC facility.

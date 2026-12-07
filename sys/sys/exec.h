@@ -1,4 +1,4 @@
-/*	$OpenBSD: exec.h,v 1.62 2026/10/10 22:05:36 deraadt Exp $	*/
+/*	$OpenBSD: exec.h,v 1.63 2026/12/07 16:06:04 mvs Exp $	*/
 /*	$NetBSD: exec.h,v 1.59 1996/02/09 18:25:09 christos Exp $	*/
 
 /*-
@@ -194,12 +194,6 @@ void	new_vmcmd(struct exec_vmcmd_set *evsp,
 extern const struct	execsw execsw[];
 extern int	nexecs;
 extern int	exec_maxhdrsz;
-
-/*
- * If non-zero, stackgap_random specifies the upper limit of the random gap size
- * added to the fixed stack position. Must be n^2.
- */
-extern int	stackgap_random;
 
 /* Limit on total PT_OPENBSD_RANDOMIZE bytes. */
 #define ELF_RANDOMIZE_LIMIT 1024*1024

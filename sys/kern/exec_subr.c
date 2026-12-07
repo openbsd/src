@@ -1,4 +1,4 @@
-/*	$OpenBSD: exec_subr.c,v 1.72 2026/08/15 18:52:28 kettenis Exp $	*/
+/*	$OpenBSD: exec_subr.c,v 1.73 2026/12/07 16:06:04 mvs Exp $	*/
 /*	$NetBSD: exec_subr.c,v 1.9 1994/12/04 03:10:42 mycroft Exp $	*/
 
 /*
@@ -394,10 +394,7 @@ exec_setup_stack(struct proc *p, struct exec_package *epp)
 	else
 		dist = (vsize_t)arc4random_uniform(dist >> PAGE_SHIFT) << PAGE_SHIFT;
 #else
-	if (stackgap_random != 0) {
-		dist = arc4random() & (stackgap_random - 1);
-		dist = trunc_page(dist);
-	}
+	dist = trunc_page(arc4random() & (STACKGAP_RANDOM - 1));
 #endif
 
 #ifdef MACHINE_STACK_GROWS_UP

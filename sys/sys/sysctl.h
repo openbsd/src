@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysctl.h,v 1.248 2026/04/16 14:47:24 deraadt Exp $	*/
+/*	$OpenBSD: sysctl.h,v 1.249 2026/12/07 16:06:04 mvs Exp $	*/
 /*	$NetBSD: sysctl.h,v 1.16 1996/04/09 20:55:36 cgd Exp $	*/
 
 /*
@@ -151,7 +151,7 @@ struct ctlname {
 #define	KERN_NPROCS		47	/* int: number of processes */
 #define	KERN_MSGBUF		48	/* message buffer, KERN_MSGBUFSIZE */
 #define	KERN_POOL		49	/* struct: pool information */
-#define	KERN_STACKGAPRANDOM	50	/* int: stackgap_random */
+/* was KERN_STACKGAPRANDOM	50	*/
 #define	KERN_SYSVIPC_INFO	51	/* struct: SysV sem/shm/msg info */
 #define KERN_ALLOWKMEM		52	/* int: allowkmem */
 #define KERN_WITNESSWATCH	53	/* int: witnesswatch */
@@ -246,7 +246,7 @@ struct ctlname {
 	{ "nprocs", CTLTYPE_INT }, \
 	{ "msgbuf", CTLTYPE_STRUCT }, \
 	{ "pool", CTLTYPE_NODE }, \
-	{ "stackgap_random", CTLTYPE_INT }, \
+	{ "gap", 0 }, \
 	{ "sysvipc_info", CTLTYPE_INT }, \
 	{ "allowkmem", CTLTYPE_INT }, \
 	{ "witnesswatch", CTLTYPE_INT }, \
