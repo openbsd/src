@@ -1,4 +1,4 @@
-/* $OpenBSD: rkdrm.c,v 1.26 2026/10/05 08:20:26 jsg Exp $ */
+/* $OpenBSD: rkdrm.c,v 1.27 2026/12/07 18:21:21 martin Exp $ */
 /* $NetBSD: rk_drm.c,v 1.3 2019/12/15 01:00:58 mrg Exp $ */
 /*-
  * Copyright (c) 2019 Jared D. McNeill <jmcneill@invisible.ca>
@@ -430,7 +430,7 @@ rkdrm_attachhook(struct device *dev)
 
 	sfb = to_rkdrm_framebuffer(helper->fb);
 	ri->ri_bits = sfb->obj->vaddr;
-	ri->ri_flg = RI_CENTER | RI_VCONS;
+	ri->ri_flg = RI_CENTER | RI_VCONS | RI_WRONLY;
 	ri->ri_depth = helper->fb->format->depth;
 	ri->ri_width = helper->fb->width;
 	ri->ri_height = helper->fb->height;
