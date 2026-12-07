@@ -4669,6 +4669,9 @@ Perl_seed(pTHX)
 {
     PERL_ARGS_ASSERT_SEED;
 
+#if defined(__OpenBSD__)
+    return arc4random();
+#else
    /*
     * Attempt to read from /dev/urandom to generate a pseudo-random number.
     * If that does not work, or it is unavailable, we fall back to gathering
@@ -4743,6 +4746,7 @@ Perl_seed(pTHX)
     /* PerlIO_printf(Perl_debug_log, "SEED: %lu\n", ret); */
 
     return ret;
+#endif
 }
 
 void
