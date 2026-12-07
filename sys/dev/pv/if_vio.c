@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_vio.c,v 1.86 2026/11/25 12:34:19 jan Exp $	*/
+/*	$OpenBSD: if_vio.c,v 1.87 2026/12/07 06:51:37 sf Exp $	*/
 
 /*
  * Copyright (c) 2012 Stefan Fritsch, Alexander Fiveg.
@@ -2072,7 +2072,7 @@ vio_ctrleof(struct virtqueue *vq)
 	s = splnet();
 again:
 	ret = virtio_dequeue(vsc, vq, &slot, NULL);
-	if (ret == ENOENT)
+	if (ret != 0)
 		goto out;
 	virtio_dequeue_commit(vq, slot);
 	r++;

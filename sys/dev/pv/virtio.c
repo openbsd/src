@@ -1,4 +1,4 @@
-/*	$OpenBSD: virtio.c,v 1.40 2026/10/11 13:46:08 jan Exp $	*/
+/*	$OpenBSD: virtio.c,v 1.41 2026/12/07 06:51:37 sf Exp $	*/
 /*	$NetBSD: virtio.c,v 1.3 2011/11/02 23:05:52 njoly Exp $	*/
 
 /*
@@ -335,6 +335,7 @@ virtio_init_vq(struct virtio_softc *sc, struct virtqueue *vq)
 		SLIST_INSERT_HEAD(&vq->vq_freelist, &vq->vq_entries[i],
 		    qe_list);
 		vq->vq_entries[i].qe_index = i;
+		vq->vq_entries[i].qe_queued = 0;
 	}
 
 	bus_dmamap_sync(sc->sc_dmat, vq->vq_dmamap, 0, vq->vq_bytesize,
@@ -754,6 +755,8 @@ virtio_enqueue_commit(struct virtio_softc *sc, struct virtqueue *vq, int slot,
 		goto notify;
 	vq_sync_descs(sc, vq, BUS_DMASYNC_PREWRITE);
 	qe1 = &vq->vq_entries[slot];
+	VIRTIO_ASSERT(qe1->qe_queued == 0);
+	qe1->qe_queued = 1;
 	if (qe1->qe_indirect)
 		vq_sync_indirect(sc, vq, slot, BUS_DMASYNC_PREWRITE);
 	vq->vq_avail->ring[(vq->vq_avail_idx++) & vq->vq_mask] = slot;
@@ -853,7 +856,8 @@ int
 virtio_dequeue(struct virtio_softc *sc, struct virtqueue *vq,
     int *slotp, int *lenp)
 {
-	uint16_t slot, usedidx;
+	uint16_t usedidx;
+	uint32_t slot;
 	struct vq_entry *qe;
 
 	if (vq->vq_used_idx == vq->vq_used->idx)
@@ -864,7 +868,13 @@ virtio_dequeue(struct virtio_softc *sc, struct virtqueue *vq,
 	virtio_membar_consumer();
 	vq_sync_uring(sc, vq, BUS_DMASYNC_POSTREAD);
 	slot = vq->vq_used->ring[usedidx].id;
+	if (slot >= vq->vq_num || !vq->vq_entries[slot].qe_queued) {
+		printf("%s: Not queued: vq:%u usedidx:%u slot=%u\n",
+		    sc->sc_dev.dv_xname, vq->vq_index, usedidx, slot);
+		return EINVAL;
+	}
 	qe = &vq->vq_entries[slot];
+	qe->qe_queued = 0;
 
 	if (qe->qe_indirect)
 		vq_sync_indirect(sc, vq, slot, BUS_DMASYNC_POSTWRITE);
