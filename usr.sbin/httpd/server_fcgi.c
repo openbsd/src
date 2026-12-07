@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.108 2026/12/03 19:34:04 armani Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.109 2026/12/07 19:13:25 armani Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -617,8 +617,16 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 					return;
 				}
 				if (req->req_fcgi.type == FCGI_END_REQUEST) {
+					/* Close if the body was not read */
+					if (clt->clt_bev->readcb !=
+					    server_read_http) {
+						clt->clt_persist = 0;
+						bufferevent_disable(
+						    clt->clt_bev, EV_READ);
+					}
 					bufferevent_enable(clt->clt_bev,
-					    EV_READ|EV_WRITE);
+					    clt->clt_persist ?
+					    EV_READ|EV_WRITE : EV_WRITE);
 					if (clt->clt_persist)
 						clt->clt_toread =
 						    TOREAD_HTTP_HEADER;
