@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.7 2026/12/07 09:47:26 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.8 2026/12/08 19:23:33 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -468,7 +468,7 @@ constraints_parse_talid(int talid)
 		der = NULL;
 		if ((der_len = i2d_ASIdentifiers(deny_asids, &der)) <= 0)
 			errx(1, "%s: failed to serialize AS identifiers "
-			    "allowlist", fn);
+			    "denylist", fn);
 		if (!as_identifiers_parse(fn, der, der_len, &deny_ases,
 		    &num_deny_as))
 			errx(1, "%s: failed to parse AS identifiers denylist",
