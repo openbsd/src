@@ -1,4 +1,4 @@
-/*	$OpenBSD: video.c,v 1.64 2026/10/19 18:33:50 kirill Exp $	*/
+/*	$OpenBSD: video.c,v 1.65 2026/12/08 15:43:59 kirill Exp $	*/
 
 /*
  * Copyright (c) 2008 Robert Nagy <robert@openbsd.org>
@@ -396,6 +396,11 @@ videoioctl(dev_t dev, u_long cmd, caddr_t data, int flags, struct proc *p)
 		    (struct v4l2_buffer *)data);
 		if (error)
 			break;
+		/* the buffers may have been freed while dqbuf slept */
+		if (sc->sc_fbuffer_mmap == NULL) {
+			error = EINVAL;
+			break;
+		}
 		if (!atomic_load_int(&video_record_enable))
 			bzero(sc->sc_fbuffer_mmap + vb->m.offset, vb->length);
 		mtx_enter(&sc->sc_mtx);
@@ -645,6 +650,7 @@ video_stop(struct video_softc *sc)
 		error = sc->hw_if->close(sc->hw_hdl);
 
 	sc->sc_vidmode = VIDMODE_NONE;
+	sc->sc_fbuffer_mmap = NULL;
 	mtx_enter(&sc->sc_mtx);
 	sc->sc_frames_ready = 0;
 	mtx_leave(&sc->sc_mtx);
