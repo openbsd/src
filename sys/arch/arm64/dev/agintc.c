@@ -1,4 +1,4 @@
-/* $OpenBSD: agintc.c,v 1.68 2026/11/25 11:31:25 tobhe Exp $ */
+/* $OpenBSD: agintc.c,v 1.69 2026/12/08 22:54:23 tobhe Exp $ */
 /*
  * Copyright (c) 2007, 2009, 2011, 2017 Dale Rahn <drahn@dalerahn.com>
  * Copyright (c) 2018 Mark Kettenis <kettenis@openbsd.org>
@@ -1216,13 +1216,19 @@ agintc_intr_establish_fdt(void *cookie, int *cell, int level,
 	/* 2nd cell contains the interrupt number */
 	irq = cell[1];
 
-	/* 1st cell contains type: 0 SPI (32-X), 1 PPI (16-31) */
+	/*
+	 * 1st cell contains type:
+	 * 0 SPI (32-X), 1 PPI (16-31), * 2 ESPI (4096 - 5119)
+	 */
 	if (cell[0] == 0)
 		irq += SPI_BASE;
 	else if (cell[0] == 1)
 		irq += PPI_BASE;
+	else if (cell[0] == 2)
+		irq += ESPI_BASE;
 	else
-		panic("%s: bogus interrupt type", sc->sc_sbus.sc_dev.dv_xname);
+		panic("%s: bogus interrupt type %d",
+		    sc->sc_sbus.sc_dev.dv_xname, cell[0]);
 
 	/* SPIs are only active-high level or low-to-high edge */
 	if (cell[2] & 0x3)
