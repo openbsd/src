@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: syspatch.sh,v 1.174 2026/11/02 15:31:39 phessler Exp $
+# $OpenBSD: syspatch.sh,v 1.175 2026/12/08 12:27:18 stsp Exp $
 #
 # Copyright (c) 2016, 2017 Antoine Jacoutot <ajacoutot@openbsd.org>
 #
@@ -189,7 +189,7 @@ ls_missing()
 		# no earlier version of _all_ files contained in the tgz
 		# exists on the system, it means a missing set: skip it;
 		# otherwise stop ftp(1) and tell pipefail it's not an error
-		{ unpriv "ftp -N syspatch -MVo - \
+		{ unpriv "ftp ${AF} -N syspatch -MVo - \
 			${_MIRROR}/syspatch${_OSrev}-${_p}.tgz" |
 			(cd ${TMPDIR:-/tmp} && unpriv "tar tzf -") |
 			while read _f; do
