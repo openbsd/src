@@ -1,4 +1,4 @@
-#	$OpenBSD: files.hppa,v 1.104 2026/12/04 17:48:06 miod Exp $
+#	$OpenBSD: files.hppa,v 1.105 2026/12/08 20:15:52 miod Exp $
 #
 # hppa-specific configuration info
 
@@ -193,6 +193,10 @@ file	arch/hppa/dev/artist.c			artist
 device	fgl: wsemuldisplaydev, rasops8
 attach	fgl at sti
 file	arch/hppa/dev/fgl.c			fgl
+
+device	pinnacle: wsemuldisplaydev, rasops8
+attach	pinnacle at sti
+file	arch/hppa/dev/pinnacle.c		pinnacle
 
 device	summitfb: wsemuldisplaydev, rasops8
 attach	summitfb at sti

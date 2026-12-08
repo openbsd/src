@@ -1,4 +1,4 @@
-#	$OpenBSD: GENERIC,v 1.189 2026/12/04 17:48:06 miod Exp $
+#	$OpenBSD: GENERIC,v 1.190 2026/12/08 20:15:52 miod Exp $
 #
 # For further information on compiling OpenBSD kernels, see the config(8)
 # man page.
@@ -189,6 +189,7 @@ sti*	at pci?			# EG-PCI, FX*
 stifb*	at sti?
 artist*	at sti?			# Artist, Visualize_EG
 fgl*	at sti?			# FireGL-UX
+pinnacle* at sti?		# FXe
 summitfb* at sti?		# FX2/4/6
 
 # internal i/o space
@@ -321,6 +322,7 @@ ukphy*		at mii?		# generic unknown PHYs
 wsdisplay*	at stifb?
 wsdisplay*	at artist?
 wsdisplay*	at fgl?
+wsdisplay*	at pinnacle?
 wsdisplay*	at summitfb?
 wskbd*		at pckbd? mux 1
 wskbd*		at hilkbd? mux 1

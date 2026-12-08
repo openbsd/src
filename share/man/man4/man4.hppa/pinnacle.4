@@ -1,0 +1,44 @@
+.\"	$OpenBSD: pinnacle.4,v 1.1 2026/12/08 20:15:52 miod Exp $
+.\"
+.\" Copyright (c) 2026, Miodrag Vallat.
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 8 2026 $
+.Dt PINNACLE 4 hppa
+.Os
+.Sh NAME
+.Nm pinnacle
+.Nd Visualize-EG frame buffer
+.Sh SYNOPSIS
+.Cd "pinnacle*  at sti?"
+.Cd "wsdisplay* at pinnacle?"
+.Sh DESCRIPTION
+.Nm
+is an alternative driver to the usual
+.Xr stifb 4
+driver, providing a better-featured text console.
+.Pp
+The
+.Nm
+driver does not provide direct device driver entry points, but instead provides
+a
+.Xr wsdisplay 4
+interface.
+.Sh SEE ALSO
+.Xr intro 4 ,
+.Xr stifb 4 ,
+.Xr wsdisplay 4
+.Sh BUGS
+Too little is currently known about the operation of the frame buffer to be
+able to run the X server on it.
