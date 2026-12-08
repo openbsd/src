@@ -1,4 +1,4 @@
-/*	$OpenBSD: audio.c,v 1.216 2026/12/08 07:27:30 armani Exp $	*/
+/*	$OpenBSD: audio.c,v 1.217 2026/12/08 07:29:56 armani Exp $	*/
 /*
  * Copyright (c) 2015 Alexandre Ratchov <alex@caoua.org>
  *
@@ -378,7 +378,7 @@ void
 audio_buf_wcommit(struct audio_buf *buf, size_t count)
 {
 #ifdef AUDIO_DEBUG
-	if (count > (buf->klen - buf->used)) {
+	if (count > (buf->ulen - buf->used)) {
 		panic("audio_buf_wcommit: bad count = %zu, "
 		    "start = %zu, used = %zu", count, buf->start, buf->used);
 	}
