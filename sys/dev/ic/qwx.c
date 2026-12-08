@@ -1,4 +1,4 @@
-/*	$OpenBSD: qwx.c,v 1.152 2026/12/08 08:17:44 stsp Exp $	*/
+/*	$OpenBSD: qwx.c,v 1.153 2026/12/08 09:29:47 stsp Exp $	*/
 
 /*
  * Copyright 2023 Stefan Sperling <stsp@openbsd.org>
@@ -25601,25 +25601,48 @@ qwx_hal_tx_cmd_desc_setup(struct qwx_softc *sc, void *cmd,
 #endif
 }
 
-void
-qwx_dp_tx_encap_nwifi(struct mbuf *m)
+int
+qwx_dp_tx_encap_nwifi(struct mbuf **mp)
 {
-	struct ieee80211_frame *wh = mtod(m, struct ieee80211_frame *);
-	struct ieee80211_qosframe *qwh;
+	struct mbuf *m = *mp;
+	struct ieee80211_frame *wh;
 	uint8_t *qos_ctl;
+	int hdrlen;
 
-	if (!ieee80211_has_qos(wh))
-		return;
+	if (m->m_len < sizeof(*wh) &&
+	    (m = m_pullup(m, sizeof(*wh))) == NULL) {
+		*mp = NULL;
+		return ENOBUFS;
+	}
 
-	/* Trim QoS info. */
-	qwh = (struct ieee80211_qosframe *)wh;
-	qos_ctl = &qwh->i_qos[0];
-	memmove(mtod(m, void *) + 2, mtod(m, void *),
-	    (void *)qos_ctl - mtod(m, void *));
-	m_adj(m, 2);
+	wh = mtod(m, struct ieee80211_frame *);
+	if (!ieee80211_has_qos(wh)) {
+		*mp = m;
+		return 0;
+	}
+
+	hdrlen = ieee80211_get_hdrlen(wh);
+	if (m->m_len < hdrlen &&
+	    (m = m_pullup(m, hdrlen)) == NULL) {
+		*mp = NULL;
+		return ENOBUFS;
+	}
+
+	wh = mtod(m, struct ieee80211_frame *);
+	if (ieee80211_has_addr4(wh))
+		qos_ctl = ((struct ieee80211_qosframe_addr4 *)wh)->i_qos;
+	else
+		qos_ctl = ((struct ieee80211_qosframe *)wh)->i_qos;
+
+	memmove(mtod(m, uint8_t *) + sizeof(uint16_t), mtod(m, uint8_t *),
+	    qos_ctl - mtod(m, uint8_t *));
+	m_adj(m, sizeof(uint16_t));
 
 	wh = mtod(m, struct ieee80211_frame *);
 	wh->i_fc[0] &= ~IEEE80211_FC0_SUBTYPE_QOS;
+
+	*mp = m;
+	return 0;
 }
 
 int
@@ -25744,7 +25767,11 @@ qwx_dp_tx(struct qwx_softc *sc, struct qwx_vif *arvif, uint8_t pdev_id,
 	ti.tid = qwx_dp_tx_get_tid(m);
 	switch (ti.encap_type) {
 	case HAL_TCL_ENCAP_TYPE_NATIVE_WIFI:
-		qwx_dp_tx_encap_nwifi(m);
+		ret = qwx_dp_tx_encap_nwifi(&m);
+		if (ret) {
+			m_freem(m);
+			return ret;
+		}
 		break;
 	case HAL_TCL_ENCAP_TYPE_RAW:
 		if (!test_bit(ATH11K_FLAG_RAW_MODE, sc->sc_flags)) {
