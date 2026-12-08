@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.507 2026/12/07 16:06:04 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.508 2026/12/08 14:50:20 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -686,6 +686,34 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 
 		return (error);
 	}
+	case KERN_CACHEPCT: {
+		int oldval, newval;
+
+		oldval = newval = atomic_load_int(&bufcachepercent);
+		error = sysctl_int(oldp, oldlenp, newp, newlen, &newval);
+
+		if (error == 0 && oldval != newval) {
+			uint64_t pages;
+			int pgs;
+
+			if (newval > 90 || newval < 5) {
+				return (EINVAL);
+			}
+
+			KERNEL_LOCK();
+
+			atomic_store_int(&bufcachepercent, newval);
+
+			pages = uvm_pagecount(&no_constraint);
+			pgs = (uint64_t)bufcachepercent * pages / 100;
+			bufadjust(pgs); /* adjust bufpages */
+			bufhighpages = bufpages; /* set high water mark */
+
+			KERNEL_UNLOCK();
+		}
+
+		return (error);
+	}
 	case KERN_MBSTAT: {
 		uint64_t counters[mbs_ncounters];
 		struct mbstat mbs;
@@ -825,28 +853,6 @@ kern_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	dev_t dev;
 
 	switch (name[0]) {
-#ifndef SMALL_KERNEL
-	case KERN_CACHEPCT: {
-		u_int64_t pages;
-		int error, opct, pgs;
-		opct = bufcachepercent;
-		error = sysctl_int(oldp, oldlenp, newp, newlen,
-		    &bufcachepercent);
-		if (error)
-			return(error);
-		if (bufcachepercent > 90 || bufcachepercent < 5) {
-			bufcachepercent = opct;
-			return (EINVAL);
-		}
-		pages = uvm_pagecount(&no_constraint);
-		if (bufcachepercent != opct) {
-			pgs = bufcachepercent * pages / 100;
-			bufadjust(pgs); /* adjust bufpages */
-			bufhighpages = bufpages; /* set high water mark */
-		}
-		return(0);
-	}
-#endif /* SMALL_KERNEL */
 	case KERN_CONSDEV:
 		if (cn_tab != NULL)
 			dev = cn_tab->cn_dev;
