@@ -1,4 +1,4 @@
-/*	$OpenBSD: bgpd.h,v 1.552 2026/12/03 07:29:04 claudio Exp $ */
+/*	$OpenBSD: bgpd.h,v 1.553 2026/12/08 08:37:54 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -1720,6 +1720,7 @@ void		 bitmap_id_put(struct bitmap *, uint32_t);
 void		 bitmap_init(struct bitmap *);
 void		 bitmap_reset(struct bitmap *);
 
+uint32_t	 bitmap_get_size(struct bitmap *);
 void		 bitmap_get_stats(long long *, long long *);
 
 /* rde_sets.c */

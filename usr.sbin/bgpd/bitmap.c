@@ -1,4 +1,4 @@
-/*	$OpenBSD: bitmap.c,v 1.9 2026/12/07 08:34:44 claudio Exp $	*/
+/*	$OpenBSD: bitmap.c,v 1.10 2026/12/08 08:37:54 claudio Exp $	*/
 /*
  * Copyright (c) 2025 Claudio Jeker <claudio@openbsd.org>
  *
@@ -253,6 +253,17 @@ bitmap_reset(struct bitmap *map)
 {
 	bitmap_free(map);
 	bitmap_init(map);
+}
+
+uint32_t
+bitmap_get_size(struct bitmap *map)
+{
+	uint64_t *ptr;
+	uint32_t  max;
+
+	bitmap_getset(map, &ptr, &max);
+
+	return max * BITMAP_BITS - 1;
 }
 
 void
