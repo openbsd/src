@@ -1,4 +1,4 @@
-/*	$OpenBSD: qwx.c,v 1.151 2026/11/20 18:00:18 mglocker Exp $	*/
+/*	$OpenBSD: qwx.c,v 1.152 2026/12/08 08:17:44 stsp Exp $	*/
 
 /*
  * Copyright 2023 Stefan Sperling <stsp@openbsd.org>
@@ -27210,7 +27210,7 @@ qwx_rx_agg_stop(struct qwx_softc *sc, struct ieee80211_node *ni, uint8_t tid,
 		return;
 
 	ret = qwx_peer_rx_tid_reo_update(sc, peer,
-	    peer->rx_tid, 1, 0, false);
+	    &peer->rx_tid[tid], 1, 0, false);
 	if (ret) {
 		printf("%s: failed to update reo for rx tid %d: %d\n",
 		    sc->sc_dev.dv_xname, tid, ret);
