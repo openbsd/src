@@ -1,4 +1,4 @@
-/*	$OpenBSD: summitfb.c,v 1.2 2026/12/08 14:15:42 miod Exp $	*/
+/*	$OpenBSD: summitfb.c,v 1.3 2026/12/08 16:04:44 miod Exp $	*/
 /*	$NetBSD: summitfb.c,v 1.43 2026/07/12 10:16:36 macallan Exp $	*/
 /*	$NetBSD: summitreg.h,v 1.21 2026/07/10 22:24:02 andvar Exp $	*/
 
@@ -348,6 +348,7 @@ void	summitfb_setup_fb(struct summitfb_softc *);
 void 	summitfb_clearfb(struct summitfb_softc *);
 void	summitfb_rectfill(struct summitfb_softc *, int, int, int, int,
 	    uint32_t);
+void	summitfb_rectinvert(struct summitfb_softc *, int, int, int, int);
 void	summitfb_bitblt(struct summitfb_softc *, int, int, int, int, int, int,
 	    int);
 
@@ -752,7 +753,7 @@ summitfb_do_cursor(struct rasops_info *ri)
 	he = font->fontheight;
 	x = ri->ri_ccol * wi + ri->ri_xorigin;
 	y = ri->ri_crow * he + ri->ri_yorigin;
-	summitfb_bitblt(sc, x, y, x, y, wi, he, RopInv);
+	summitfb_rectinvert(sc, x, y, wi, he);
 
 	return 0;
 }
@@ -1020,18 +1021,31 @@ summitfb_rectfill(struct summitfb_softc *sc, int x, int y, int wi, int he,
 }
 
 void
+summitfb_rectinvert(struct summitfb_softc *sc, int x, int y, int wi, int he)
+{
+	struct sti_rom *rom = sc->sc_rom;
+
+	if (sc->sc_is_lego) {
+		summitfb_read_mode(sc, OTC32 | VISFX_WRITE_MODE_MASK);
+		summitfb_write_mode(sc, OTC32 | 0x80);
+		summitfb_wait_fifo(rom, 10);
+		summitfb_write4(rom, VISFX_IBO, 0x02000006);
+		summitfb_write4(rom, VISFX_FG_COLOUR, 0xffffffff);
+		summitfb_write4(rom, VISFX_START, (x << 16) | y);
+		summitfb_write4(rom, VISFX_SIZE, (wi << 16) | he);
+	} else
+		summitfb_bitblt(sc, x, y, x, y, wi, he, RopInv);
+}
+
+void
 summitfb_bitblt(struct summitfb_softc *sc, int xs, int ys, int xd, int yd,
     int wi, int he, int rop)
 {
 	struct sti_rom *rom = sc->sc_rom;
-	uint32_t read_mode, write_mode;
 
-	read_mode = OTC04 | BIN8I;
-	write_mode = OTC04 | BIN8I;
-	summitfb_write_mode(sc, write_mode);
-	summitfb_read_mode(sc, read_mode);
+	summitfb_write_mode(sc, VISFX_WRITE_MODE_PLAIN);
+	summitfb_read_mode(sc, VISFX_WRITE_MODE_PLAIN);
 	summitfb_wait_fifo(rom, 10);
-	/* XXX rop is ignored on LEGO */
 	summitfb_write4(rom, VISFX_IBO, rop);
 	summitfb_write4(rom, VISFX_COPY_SRC, (xs << 16) | ys);
 	summitfb_write4(rom, VISFX_COPY_WH, (wi << 16) | he);
@@ -1046,18 +1060,9 @@ int
 summitfb_match(struct device *parent, void *vcf, void *aux)
 {
 	struct sti_attach_args *saa = (struct sti_attach_args *)aux;
-	struct cfdata *cf = (struct cfdata *)vcf;
 
 	switch (saa->rom->rom_dd.dd_grid[0]) {
 	case STI_DD_LEGO:
-		/*
-		 * Do not match yet until textmode cursor works,
-		 * unless the expert user doesn't mind (and probably
-		 * want to be able to run X11).
-		 */
-		if (cf->cf_flags == 0)
-			break;
-		/* FALLTHROUGH */
 	case STI_DD_SUMMIT:
 		return 10;
 	default:
