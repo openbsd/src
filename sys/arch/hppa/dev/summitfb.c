@@ -1,4 +1,4 @@
-/*	$OpenBSD: summitfb.c,v 1.1 2026/12/01 18:35:20 miod Exp $	*/
+/*	$OpenBSD: summitfb.c,v 1.2 2026/12/08 14:15:42 miod Exp $	*/
 /*	$NetBSD: summitfb.c,v 1.43 2026/07/12 10:16:36 macallan Exp $	*/
 /*	$NetBSD: summitreg.h,v 1.21 2026/07/10 22:24:02 andvar Exp $	*/
 
@@ -341,8 +341,8 @@ int	summitfb_getcmap(struct summitfb_softc *, struct wsdisplay_cmap *);
 
 void 	summitfb_setup(struct summitfb_softc *);
 void	summitfb_restore_palette(struct summitfb_softc *);
-inline int summitfb_putpalreg(struct summitfb_softc *, uint8_t, uint8_t,
-	    uint8_t, uint8_t);
+inline int summitfb_putpalreg(struct sti_rom *, uint8_t, uint8_t, uint8_t,
+	    uint8_t);
 
 void	summitfb_setup_fb(struct summitfb_softc *);
 void 	summitfb_clearfb(struct summitfb_softc *);
@@ -351,17 +351,16 @@ void	summitfb_rectfill(struct summitfb_softc *, int, int, int, int,
 void	summitfb_bitblt(struct summitfb_softc *, int, int, int, int, int, int,
 	    int);
 
-inline void summitfb_wait(struct summitfb_softc *);
-inline void summitfb_wait_fifo(struct summitfb_softc *, uint32_t);
+inline void summitfb_wait(struct sti_rom *);
+inline void summitfb_wait_fifo(struct sti_rom *, uint32_t);
 
 /*
  * low-level hardware ops
  */
 
 inline uint32_t
-summitfb_read4(struct summitfb_softc *sc, uint32_t offset)
+summitfb_read4(struct sti_rom *rom, uint32_t offset)
 {
-	struct sti_rom *rom = sc->sc_rom;
 	bus_space_tag_t memt = rom->memt;
 	bus_space_handle_t memh = rom->regh[2];
 	uint32_t val;
@@ -371,9 +370,8 @@ summitfb_read4(struct summitfb_softc *sc, uint32_t offset)
 }
 
 inline void
-summitfb_write4(struct summitfb_softc *sc, uint32_t offset, uint32_t val)
+summitfb_write4(struct sti_rom *rom, uint32_t offset, uint32_t val)
 {
-	struct sti_rom *rom = sc->sc_rom;
 	bus_space_tag_t memt = rom->memt;
 	bus_space_handle_t memh = rom->regh[2];
 
@@ -382,39 +380,43 @@ summitfb_write4(struct summitfb_softc *sc, uint32_t offset, uint32_t val)
 }
 
 inline void
-summitfb_wait(struct summitfb_softc *sc)
+summitfb_wait(struct sti_rom *rom)
 {
-	while (summitfb_read4(sc, VISFX_STATUS) != 0)
+	while (summitfb_read4(rom, VISFX_STATUS) != 0)
 		continue;
 }
 
 inline void
-summitfb_wait_fifo(struct summitfb_softc *sc, uint32_t slots)
+summitfb_wait_fifo(struct sti_rom *rom, uint32_t slots)
 {
 	uint32_t reg;
 
 	do {
-		reg = summitfb_read4(sc, VISFX_FIFO);
+		reg = summitfb_read4(rom, VISFX_FIFO);
 	} while (reg < slots);
 }
 
 inline void
 summitfb_write_mode(struct summitfb_softc *sc, uint32_t mode)
 {
+	struct sti_rom *rom = sc->sc_rom;
+
 	if (sc->sc_write_mode == mode)
 		return;
-	summitfb_wait(sc);
-	summitfb_write4(sc, VISFX_VRAM_WRITE_MODE, mode);
+	summitfb_wait(rom);
+	summitfb_write4(rom, VISFX_VRAM_WRITE_MODE, mode);
 	sc->sc_write_mode = mode;
 }
 
 inline void
 summitfb_read_mode(struct summitfb_softc *sc, uint32_t mode)
 {
+	struct sti_rom *rom = sc->sc_rom;
+
 	if (sc->sc_read_mode == mode)
 		return;
-	summitfb_wait(sc);
-	summitfb_write4(sc, VISFX_VRAM_READ_MODE, mode);
+	summitfb_wait(rom);
+	summitfb_write4(rom, VISFX_VRAM_READ_MODE, mode);
 	sc->sc_read_mode = mode;
 }
 
@@ -530,17 +532,18 @@ void
 summitfb_set_video(void *v, u_int on, u_int flags)
 {
 	struct summitfb_softc *sc = (struct summitfb_softc *)v;
+	struct sti_rom *rom = sc->sc_rom;
 
 	if (sc->sc_video_on == on)
 		return;
 
 	sc->sc_video_on = on;
 
-	summitfb_wait(sc);
+	summitfb_wait(rom);
 	if (on)
-		summitfb_write4(sc, VISFX_MPC, MPC_VIDEO_ON);
+		summitfb_write4(rom, VISFX_MPC, MPC_VIDEO_ON);
 	else
-		summitfb_write4(sc, VISFX_MPC, MPC_VSYNC_OFF | MPC_HSYNC_OFF);
+		summitfb_write4(rom, VISFX_MPC, MPC_VSYNC_OFF | MPC_HSYNC_OFF);
 }
 
 int
@@ -596,6 +599,7 @@ summitfb_putchar(void *emulcookie, int row, int col, u_int uc, uint32_t attr)
 	struct rasops_info *ri = (struct rasops_info *)emulcookie;
 	struct wsdisplay_font *font = ri->ri_font;
 	struct summitfb_softc *sc = (struct summitfb_softc *)ri->ri_hw;
+	struct sti_rom *rom = sc->sc_rom;
 	uint8_t *data;
 	int i, x, y, wi, he;
 	int fg, bg, ul;
@@ -618,14 +622,14 @@ summitfb_putchar(void *emulcookie, int row, int col, u_int uc, uint32_t attr)
 	}
 
 	summitfb_write_mode(sc, VISFX_WRITE_MODE_EXPAND);
-	summitfb_wait_fifo(sc, 12);
-	summitfb_write4(sc, VISFX_IBO, RopSrc);
-	summitfb_write4(sc, VISFX_FG_COLOUR, ri->ri_devcmap[fg]);
-	summitfb_write4(sc, VISFX_BG_COLOUR, ri->ri_devcmap[bg]);
+	summitfb_wait_fifo(rom, 12);
+	summitfb_write4(rom, VISFX_IBO, RopSrc);
+	summitfb_write4(rom, VISFX_FG_COLOUR, ri->ri_devcmap[fg]);
+	summitfb_write4(rom, VISFX_BG_COLOUR, ri->ri_devcmap[bg]);
 	mask = 0xffffffffU << (32 - wi);
-	summitfb_write4(sc, VISFX_PIXEL_MASK, mask);
+	summitfb_write4(rom, VISFX_PIXEL_MASK, mask);
 	/* not a tpyo, coordinates *are* backwards for this register */
-	summitfb_write4(sc, VISFX_VRAM_WRITE_DEST, (y << 16) | x);
+	summitfb_write4(rom, VISFX_VRAM_WRITE_DEST, (y << 16) | x);
 
 	data = (uint8_t *)font->data +
 	    (uc - font->firstchar) * ri->ri_fontscale;
@@ -633,7 +637,7 @@ summitfb_putchar(void *emulcookie, int row, int col, u_int uc, uint32_t attr)
 		uint8_t *data8 = data;
 		for (i = 0; i < he; i++) {
 			mask = *data8;
-			summitfb_write4(sc, VISFX_VRAM_WRITE_DATA_INCRY,
+			summitfb_write4(rom, VISFX_VRAM_WRITE_DATA_INCRY,
 			    mask << 24);
 			data8++;
 		}
@@ -641,16 +645,16 @@ summitfb_putchar(void *emulcookie, int row, int col, u_int uc, uint32_t attr)
 		uint16_t *data16 = (uint16_t *)data;
 		for (i = 0; i < he; i++) {
 			mask = *data16;
-			summitfb_write4(sc, VISFX_VRAM_WRITE_DATA_INCRY,
+			summitfb_write4(rom, VISFX_VRAM_WRITE_DATA_INCRY,
 			    mask << 16);
 			data16++;
 		}
 	}
 	if (ul) {
-		summitfb_wait_fifo(sc, 2);
-		summitfb_write4(sc, VISFX_VRAM_WRITE_DEST,
+		summitfb_wait_fifo(rom, 2);
+		summitfb_write4(rom, VISFX_VRAM_WRITE_DEST,
 		    ((y + he - 1) << 16) | x);
-		summitfb_write4(sc, VISFX_VRAM_WRITE_DATA_INCRY,
+		summitfb_write4(rom, VISFX_VRAM_WRITE_DATA_INCRY,
 		    0xffffffff << (32 - wi));
 	}
 
@@ -760,30 +764,32 @@ summitfb_do_cursor(struct rasops_info *ri)
 void
 summitfb_setup_fb(struct summitfb_softc *sc)
 {
-	summitfb_wait(sc);
+	struct sti_rom *rom = sc->sc_rom;
+
+	summitfb_wait(rom);
 	if (sc->sc_wsmode == WSDISPLAYIO_MODE_EMUL) {
 		if (sc->sc_is_lego) {
 			/* turn off swapping */
-			summitfb_write4(sc, B2_DMA_BSCFB, SWAP_0123);
-			summitfb_write4(sc, B2_PDU_BSCFB, SWAP_0123);
+			summitfb_write4(rom, B2_DMA_BSCFB, SWAP_0123);
+			summitfb_write4(rom, B2_PDU_BSCFB, SWAP_0123);
 		}
 		summitfb_write_mode(sc, VISFX_WRITE_MODE_PLAIN);
 		summitfb_read_mode(sc, VISFX_WRITE_MODE_PLAIN);
-		summitfb_write4(sc, VISFX_APERTURE_ACCESS, VISFX_DEPTH_8);
+		summitfb_write4(rom, VISFX_APERTURE_ACCESS, VISFX_DEPTH_8);
 		/* make overlay opaque */
-		summitfb_write4(sc, VISFX_OTR, OTR_T | OTR_L1 | OTR_L0);
+		summitfb_write4(rom, VISFX_OTR, OTR_T | OTR_L1 | OTR_L0);
 	} else {
 		if (sc->sc_is_lego) {
 			/* on FX5/10 we use the image planes in 8bit for now */
 			summitfb_write_mode(sc, OTC04 | BIN8I | BUFFL);
 			summitfb_read_mode(sc, OTC04 | BIN8I | BUFFL);
-			summitfb_write4(sc, VISFX_APERTURE_ACCESS,
+			summitfb_write4(rom, VISFX_APERTURE_ACCESS,
 			    VISFX_DEPTH_8);
 			/* turn off overlay */
-			summitfb_write4(sc, VISFX_OTR, OTR_A);
+			summitfb_write4(rom, VISFX_OTR, OTR_A);
 			/* turn on swapping */
-			summitfb_write4(sc, B2_DMA_BSCFB, SWAP_3210);
-			summitfb_write4(sc, B2_PDU_BSCFB, SWAP_3210);
+			summitfb_write4(rom, B2_DMA_BSCFB, SWAP_3210);
+			summitfb_write4(rom, B2_PDU_BSCFB, SWAP_3210);
 		} else {
 			/*
 			 * on FX2/4/6 turn off the overlay and expose the
@@ -791,87 +797,88 @@ summitfb_setup_fb(struct summitfb_softc *sc)
 			 */
 			summitfb_write_mode(sc, OTC01 | BIN8F | BUFFL);
 			summitfb_read_mode(sc, OTC01 | BIN8F | BUFFL);
-			summitfb_write4(sc, VISFX_APERTURE_ACCESS,
+			summitfb_write4(rom, VISFX_APERTURE_ACCESS,
 			    VISFX_DEPTH_32);
 			/* make overlay transparent */
-			summitfb_write4(sc, VISFX_OTR, OTR_A);
+			summitfb_write4(rom, VISFX_OTR, OTR_A);
 		}
 	}
-	summitfb_write4(sc, VISFX_IBO, RopSrc);
+	summitfb_write4(rom, VISFX_IBO, RopSrc);
 	summitfb_restore_palette(sc);
 }
 
 void
 summitfb_setup(struct summitfb_softc *sc)
 {
+	struct sti_rom *rom = sc->sc_rom;
 	int i;
 
 	sc->sc_video_on = 1;
 
-	summitfb_wait(sc);
+	summitfb_wait(rom);
 #if 1
 	/* these control byte swapping */
 	if (sc->sc_is_lego) {
 		/* disable blanket swapper */
-		summitfb_write4(sc, B2_DMA_BSCSAV, 0);
-		summitfb_write4(sc, B2_DMA_BSCBLK, 0);
+		summitfb_write4(rom, B2_DMA_BSCSAV, 0);
+		summitfb_write4(rom, B2_DMA_BSCBLK, 0);
 		/* no swapping for buffered access */
-		summitfb_write4(sc, B2_DMA_BSCFB, SWAP_0123);
-		summitfb_write4(sc, B2_PDU_BSCFB, SWAP_0123);
+		summitfb_write4(rom, B2_DMA_BSCFB, SWAP_0123);
+		summitfb_write4(rom, B2_PDU_BSCFB, SWAP_0123);
 		/* no swapping for unbuffered */
-		summitfb_write4(sc, UB_DMA_UBSCFB, SWAP_0123);
-		summitfb_write4(sc, UB_PDU_UBSCFB, SWAP_0123);
+		summitfb_write4(rom, UB_DMA_UBSCFB, SWAP_0123);
+		summitfb_write4(rom, UB_PDU_UBSCFB, SWAP_0123);
 		/* don't swap register accesses */
-		summitfb_write4(sc, B2_MFU_BSCTD, SWAP_0123);
-		summitfb_write4(sc, B2_MFU_BSCCTL, SWAP_0123);
+		summitfb_write4(rom, B2_MFU_BSCTD, SWAP_0123);
+		summitfb_write4(rom, B2_MFU_BSCCTL, SWAP_0123);
 		/*  */
-		summitfb_write4(sc, VISFX_RBS, SWAP_3210);
+		summitfb_write4(rom, VISFX_RBS, SWAP_3210);
 	} else {
-		summitfb_write4(sc, B2_MFU_BSCTD, 0x1b);
-		summitfb_write4(sc, B2_MFU_BSCCTL, 0x1b);
-		summitfb_write4(sc, 0x920860, 0xe4);	/* FBC_RBS */
+		summitfb_write4(rom, B2_MFU_BSCTD, 0x1b);
+		summitfb_write4(rom, B2_MFU_BSCCTL, 0x1b);
+		summitfb_write4(rom, 0x920860, 0xe4);	/* FBC_RBS */
 	}
 
-	summitfb_write4(sc, 0x921114, 0);	/* CPE, clip plane enable */
-	summitfb_write4(sc, 0x9211d8, 0);	/* FCDA */
+	summitfb_write4(rom, 0x921114, 0);	/* CPE, clip plane enable */
+	summitfb_write4(rom, 0x9211d8, 0);	/* FCDA */
 
-	summitfb_write4(sc, 0xa00818, 0);	/* WORG window origin */
-	summitfb_write4(sc, 0xa0081c, 0);	/* FBS front buffer select*/
-	summitfb_write4(sc, 0xa00850, 0);	/* MISC_CTL */
-	summitfb_write4(sc, 0xa0086c, 0);	/* WCE window clipping enable */
+	summitfb_write4(rom, 0xa00818, 0);	/* WORG window origin */
+	summitfb_write4(rom, 0xa0081c, 0);	/* FBS front buffer select*/
+	summitfb_write4(rom, 0xa00850, 0);	/* MISC_CTL */
+	summitfb_write4(rom, 0xa0086c, 0);	/* WCE window clipping enable */
 #endif
 	/* initialize drawing engine */
-	summitfb_wait(sc);
-	summitfb_write4(sc, VISFX_CONTROL, 0);	/* clear WFC */
-	summitfb_write4(sc, VISFX_APERTURE_ACCESS, VISFX_DEPTH_8);
-	summitfb_write4(sc, VISFX_PIXEL_MASK, 0xffffffff);
-	summitfb_write4(sc, VISFX_PLANE_MASK, 0xffffffff);
-	summitfb_write4(sc, VISFX_FOE, FOE_BLEND_ROP);
-	summitfb_write4(sc, VISFX_IBO, RopSrc);
+	summitfb_wait(rom);
+	summitfb_write4(rom, VISFX_CONTROL, 0);	/* clear WFC */
+	summitfb_write4(rom, VISFX_APERTURE_ACCESS, VISFX_DEPTH_8);
+	summitfb_write4(rom, VISFX_PIXEL_MASK, 0xffffffff);
+	summitfb_write4(rom, VISFX_PLANE_MASK, 0xffffffff);
+	summitfb_write4(rom, VISFX_FOE, FOE_BLEND_ROP);
+	summitfb_write4(rom, VISFX_IBO, RopSrc);
 	summitfb_write_mode(sc, VISFX_WRITE_MODE_PLAIN);
 	summitfb_read_mode(sc, OTC04 | BIN8I | BUFovl);
-	summitfb_write4(sc, VISFX_CLIP_TL, 0);
-	summitfb_write4(sc, VISFX_CLIP_WH,
+	summitfb_write4(rom, VISFX_CLIP_TL, 0);
+	summitfb_write4(rom, VISFX_CLIP_WH,
 	    (sc->sc_fbwidth << 16) | sc->sc_fbheight);
 	/* turn off the cursor sprite */
-	summitfb_write4(sc, VISFX_CURSOR_POS, 0);
+	summitfb_write4(rom, VISFX_CURSOR_POS, 0);
 	/* disable throttling by moving the throttle window way off screen */
-	summitfb_write4(sc, VISFX_TCR, 0x10001000);
+	summitfb_write4(rom, VISFX_TCR, 0x10001000);
 
 	/* make sure the overlay is opaque */
-	summitfb_write4(sc, VISFX_OTR, OTR_T | OTR_L1 | OTR_L0);
+	summitfb_write4(rom, VISFX_OTR, OTR_T | OTR_L1 | OTR_L0);
 
 	/* zero the attribute plane */
 	summitfb_write_mode(sc, OTC32 | BINapln);
-	summitfb_wait_fifo(sc, 12);
-	summitfb_write4(sc, VISFX_PLANE_MASK, 0xff);
-	summitfb_write4(sc, VISFX_IBO, RopSrc);
-	summitfb_write4(sc, VISFX_FG_COLOUR, 0);
-	summitfb_write4(sc, VISFX_START, 0);
-	summitfb_write4(sc, VISFX_SIZE,
+	summitfb_wait_fifo(rom, 12);
+	summitfb_write4(rom, VISFX_PLANE_MASK, 0xff);
+	summitfb_write4(rom, VISFX_IBO, RopSrc);
+	summitfb_write4(rom, VISFX_FG_COLOUR, 0);
+	summitfb_write4(rom, VISFX_START, 0);
+	summitfb_write4(rom, VISFX_SIZE,
 	    (sc->sc_fbwidth << 16) | sc->sc_fbheight);
-	summitfb_wait(sc);
-	summitfb_write4(sc, VISFX_PLANE_MASK, 0xffffffff);
+	summitfb_wait(rom);
+	summitfb_write4(rom, VISFX_PLANE_MASK, 0xffffffff);
 
 	/*
 	 * initialize XLUT, I mean attribute table
@@ -883,19 +890,19 @@ summitfb_setup(struct summitfb_softc *sc)
 		 * do it on FX2/4/6
 		 */
 		for (i = 0; i < 16; i++) {
-			summitfb_write4(sc, VISFX_IAA(i), IAA_8F | IAA_CFS1);
+			summitfb_write4(rom, VISFX_IAA(i), IAA_8F | IAA_CFS1);
 			/* RGB8, no LUT */
-			summitfb_write4(sc, VISFX_CFS(i), CFS_8F | CFS_BYPASS);
+			summitfb_write4(rom, VISFX_CFS(i), CFS_8F | CFS_BYPASS);
 		}
 		/* overlay is 8bit, uses LUT 0 */
-		summitfb_write4(sc, VISFX_CFS(16), CFS_8I | CFS_LUT0);
-		summitfb_write4(sc, VISFX_CFS(17), CFS_8I | CFS_LUT0);
+		summitfb_write4(rom, VISFX_CFS(16), CFS_8I | CFS_LUT0);
+		summitfb_write4(rom, VISFX_CFS(17), CFS_8I | CFS_LUT0);
 
 		/* turn off force attr so the above takes effect */
-		summitfb_write4(sc, VISFX_FATTR, 0);
+		summitfb_write4(rom, VISFX_FATTR, 0);
 	} else {
-		summitfb_write4(sc, VISFX_CFS(1), CFS_8I | CFS_LUT1);
-		summitfb_write4(sc, VISFX_FATTR, 0x91919191);
+		summitfb_write4(rom, VISFX_CFS(1), CFS_8I | CFS_LUT1);
+		summitfb_write4(rom, VISFX_FATTR, 0x91919191);
 	}
 	summitfb_setup_fb(sc);
 }
@@ -903,6 +910,7 @@ summitfb_setup(struct summitfb_softc *sc)
 int
 summitfb_putcmap(struct summitfb_softc *sc, struct wsdisplay_cmap *cm)
 {
+	struct sti_rom *rom = sc->sc_rom;
 	uint8_t *r, *g, *b;
 	u_int index = cm->index;
 	u_int count = cm->count;
@@ -930,7 +938,7 @@ summitfb_putcmap(struct summitfb_softc *sc, struct wsdisplay_cmap *cm)
 	b = &sc->sc_cmap_blue[index];
 
 	for (i = 0; i < count; i++) {
-		summitfb_putpalreg(sc, index, *r, *g, *b);
+		summitfb_putpalreg(rom, index, *r, *g, *b);
 		index++;
 		r++, g++, b++;
 	}
@@ -963,6 +971,7 @@ summitfb_getcmap(struct summitfb_softc *sc, struct wsdisplay_cmap *cm)
 void
 summitfb_restore_palette(struct summitfb_softc *sc)
 {
+	struct sti_rom *rom = sc->sc_rom;
 	const uint8_t *cmap = rasops_cmap;
 	uint8_t *r, *g, *b;
 	int i;
@@ -976,23 +985,23 @@ summitfb_restore_palette(struct summitfb_softc *sc)
 			*r++ = cmap[0];
 			*g++ = cmap[1];
 			*b++ = cmap[2];
-			summitfb_putpalreg(sc, i, cmap[0], cmap[1], cmap[2]);
+			summitfb_putpalreg(rom, i, cmap[0], cmap[1], cmap[2]);
 			cmap += 3;
 		}
 	} else {
 		/* 32-bit ramp */
 		for (i = 0; i < 256; i++)
-			summitfb_putpalreg(sc, i, i, i, i);
+			summitfb_putpalreg(rom, i, i, i, i);
 	}
 }
 
 inline int
-summitfb_putpalreg(struct summitfb_softc *sc, uint8_t idx,
-    uint8_t r, uint8_t g, uint8_t b)
+summitfb_putpalreg(struct sti_rom *rom, uint8_t idx, uint8_t r, uint8_t g,
+    uint8_t b)
 {
-	summitfb_write4(sc, VISFX_COLOR_INDEX, idx);
-	summitfb_write4(sc, VISFX_COLOR_VALUE, (r << 16) | (g << 8) | b);
-	summitfb_write4(sc, VISFX_COLOR_MASK, 0xff);
+	summitfb_write4(rom, VISFX_COLOR_INDEX, idx);
+	summitfb_write4(rom, VISFX_COLOR_VALUE, (r << 16) | (g << 8) | b);
+	summitfb_write4(rom, VISFX_COLOR_MASK, 0xff);
 	return 0;
 }
 
@@ -1000,30 +1009,33 @@ void
 summitfb_rectfill(struct summitfb_softc *sc, int x, int y, int wi, int he,
     uint32_t bg)
 {
+	struct sti_rom *rom = sc->sc_rom;
+
 	summitfb_write_mode(sc, VISFX_WRITE_MODE_FILL);
-	summitfb_wait_fifo(sc, 10);
-	summitfb_write4(sc, VISFX_IBO, RopSrc);
-	summitfb_write4(sc, VISFX_FG_COLOUR, bg);
-	summitfb_write4(sc, VISFX_START, (x << 16) | y);
-	summitfb_write4(sc, VISFX_SIZE, (wi << 16) | he);
+	summitfb_wait_fifo(rom, 10);
+	summitfb_write4(rom, VISFX_IBO, RopSrc);
+	summitfb_write4(rom, VISFX_FG_COLOUR, bg);
+	summitfb_write4(rom, VISFX_START, (x << 16) | y);
+	summitfb_write4(rom, VISFX_SIZE, (wi << 16) | he);
 }
 
 void
 summitfb_bitblt(struct summitfb_softc *sc, int xs, int ys, int xd, int yd,
     int wi, int he, int rop)
 {
+	struct sti_rom *rom = sc->sc_rom;
 	uint32_t read_mode, write_mode;
 
 	read_mode = OTC04 | BIN8I;
 	write_mode = OTC04 | BIN8I;
 	summitfb_write_mode(sc, write_mode);
 	summitfb_read_mode(sc, read_mode);
-	summitfb_wait_fifo(sc, 10);
+	summitfb_wait_fifo(rom, 10);
 	/* XXX rop is ignored on LEGO */
-	summitfb_write4(sc, VISFX_IBO, rop);
-	summitfb_write4(sc, VISFX_COPY_SRC, (xs << 16) | ys);
-	summitfb_write4(sc, VISFX_COPY_WH, (wi << 16) | he);
-	summitfb_write4(sc, VISFX_COPY_DST, (xd << 16) | yd);
+	summitfb_write4(rom, VISFX_IBO, rop);
+	summitfb_write4(rom, VISFX_COPY_SRC, (xs << 16) | ys);
+	summitfb_write4(rom, VISFX_COPY_WH, (wi << 16) | he);
+	summitfb_write4(rom, VISFX_COPY_DST, (xd << 16) | yd);
 }
 
 /*
