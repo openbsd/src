@@ -1,4 +1,4 @@
-# $OpenBSD: GENERIC,v 1.320 2026/12/02 04:46:28 mglocker Exp $
+# $OpenBSD: GENERIC,v 1.321 2026/12/08 23:02:58 tobhe Exp $
 #
 # GENERIC machine description file
 #
@@ -95,7 +95,7 @@ pci*		at pciecam?
 sdhc*		at fdt?
 sdmmc*		at sdhc?
 bwfm*		at sdmmc?	# Broadcom FullMAC
-smmu*		at fdt?
+smmu*		at fdt? early 1
 xhci*		at fdt?
 ccp*		at fdt?		# AMD Cryptographic Co-processor
 ipmi*		at fdt?
