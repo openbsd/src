@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.508 2026/12/08 14:50:20 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.509 2026/12/08 17:55:15 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -597,6 +597,18 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 
 		return (error);
 	}
+	case KERN_CONSDEV: {
+		dev_t dev;
+
+		KERNEL_LOCK();
+		if (cn_tab != NULL)
+			dev = cn_tab->cn_dev;
+		else
+			dev = NODEV;
+		KERNEL_UNLOCK();
+
+		return sysctl_rdstruct(oldp, oldlenp, newp, &dev, sizeof(dev));
+	}
 	case KERN_CONSBUF:
 		if ((error = suser(p)))
 			return (error);
@@ -850,15 +862,7 @@ int
 kern_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
     void *newp, size_t newlen, struct proc *p)
 {
-	dev_t dev;
-
 	switch (name[0]) {
-	case KERN_CONSDEV:
-		if (cn_tab != NULL)
-			dev = cn_tab->cn_dev;
-		else
-			dev = NODEV;
-		return sysctl_rdstruct(oldp, oldlenp, newp, &dev, sizeof(dev));
 	case KERN_UTC_OFFSET:
 		return (sysctl_utc_offset(oldp, oldlenp, newp, newlen));
 	default:
