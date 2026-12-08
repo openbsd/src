@@ -1,4 +1,4 @@
-/*	$OpenBSD: parse.y,v 1.507 2026/10/05 07:17:49 claudio Exp $ */
+/*	$OpenBSD: parse.y,v 1.508 2026/12/08 10:19:25 claudio Exp $ */
 
 /*
  * Copyright (c) 2002, 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -5392,6 +5392,7 @@ get_rule(enum action_types type)
 }
 
 struct set_table *curset;
+
 static int
 new_as_set(char *name)
 {
