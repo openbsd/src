@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_vio.c,v 1.88 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_vio.c,v 1.89 2026/12/08 07:38:05 sf Exp $	*/
 
 /*
  * Copyright (c) 2012 Stefan Fritsch, Alexander Fiveg.
@@ -1598,9 +1598,17 @@ vio_rxeof(struct vio_queue *vioq)
 				    vioq->viq_ifiq->ifiq_idx;
 				SET(m->m_pkthdr.csum_flags, M_FLOWID);
 			}
-			if (virtio_has_feature(vsc, VIRTIO_NET_F_MRG_RXBUF))
+			if (virtio_has_feature(vsc, VIRTIO_NET_F_MRG_RXBUF)) {
+				if (hdr->num_buffers == 0) {
+					DPRINTF("%s: invalid num_buffers=0\n",
+					    __func__);
+					ifp->if_ierrors++;
+					m_freem(m0);
+					m0 = NULL;
+					continue;
+				}
 				bufs_left = hdr->num_buffers - 1;
-			else
+			} else
 				bufs_left = 0;
 		} else {
 			m->m_flags &= ~M_PKTHDR;
