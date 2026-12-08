@@ -1,4 +1,4 @@
-/*	$OpenBSD: audio.c,v 1.215 2026/12/04 08:21:58 ratchov Exp $	*/
+/*	$OpenBSD: audio.c,v 1.216 2026/12/08 07:27:30 armani Exp $	*/
 /*
  * Copyright (c) 2015 Alexandre Ratchov <alex@caoua.org>
  *
@@ -1368,7 +1368,7 @@ audio_activate(struct device *self, int act)
 				audio_fill_sil(sc, sc->play.data, sc->play.klen);
 			}
 			if (sc->mode & AUMODE_RECORD) {
-				sc->rec.start = sc->rec.ulen - sc->rec.used;
+				sc->rec.start = sc->rec.klen - sc->rec.used;
 				audio_fill_sil(sc, sc->rec.data, sc->rec.klen);
 			}
 			if (sc->active)
