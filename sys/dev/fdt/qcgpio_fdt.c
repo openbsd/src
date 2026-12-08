@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcgpio_fdt.c,v 1.13 2026/12/03 12:12:50 mglocker Exp $	*/
+/*	$OpenBSD: qcgpio_fdt.c,v 1.14 2026/12/08 23:06:30 tobhe Exp $	*/
 /*
  * Copyright (c) 2022 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -178,6 +178,8 @@ qcgpio_fdt_attach(struct device *parent, struct device *self, void *aux)
 		sc->sc_npins = 175;
 	else if (OF_is_compatible(faa->fa_node, "qcom,sc8280xp-tlmm"))
 		sc->sc_npins = 230;
+	else if (OF_is_compatible(faa->fa_node, "qcom,glymur-tlmm"))
+		sc->sc_npins = 250;
 	else
 		sc->sc_npins = 239;
 	sc->sc_pin_ih = mallocarray(sc->sc_npins,
