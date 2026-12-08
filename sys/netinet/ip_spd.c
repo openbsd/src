@@ -1,4 +1,4 @@
-/* $OpenBSD: ip_spd.c,v 1.123 2026/10/10 19:06:34 miod Exp $ */
+/* $OpenBSD: ip_spd.c,v 1.124 2026/12/08 12:40:34 bluhm Exp $ */
 /*
  * The author of this code is Angelos D. Keromytis (angelos@cis.upenn.edu)
  *
@@ -33,6 +33,9 @@
 #include <netinet/ip.h>
 #include <netinet/ip6.h>
 #include <netinet/ip_ipsp.h>
+#ifdef INET6
+#include <netinet6/ip6_var.h>
+#endif
 #include <net/pfkeyv2.h>
 
 int	ipsp_spd_inp(struct mbuf *, const struct ipsec_level *,
@@ -158,6 +161,9 @@ ipsp_spd_lookup(struct mbuf *m, int af, int hlen, int direction,
 	struct ipsec_policy *ipo;
 	struct ipsec_ids *ids = NULL;
 	int error, signore = 0, dignore = 0;
+#ifdef INET6
+	int off, nxt;
+#endif
 	u_int rdomain;
 
 	NET_ASSERT_LOCKED();
@@ -253,9 +259,20 @@ ipsp_spd_lookup(struct mbuf *m, int af, int hlen, int direction,
 		m_copydata(m, offsetof(struct ip6_hdr, ip6_dst),
 		    sizeof(struct in6_addr),
 		    (caddr_t) &(ddst->sen_ip6_dst));
-		m_copydata(m, offsetof(struct ip6_hdr, ip6_nxt),
-		    sizeof(u_int8_t),
+		m_copydata(m, ip6_get_prevhdr(m, hlen), sizeof(u_int8_t),
 		    (caddr_t) &(ddst->sen_ip6_proto));
+
+		while (ddst->sen_ip6_proto == IPPROTO_HOPOPTS ||
+		    ddst->sen_ip6_proto == IPPROTO_ROUTING ||
+		    ddst->sen_ip6_proto == IPPROTO_DSTOPTS ||
+		    ddst->sen_ip6_proto == IPPROTO_FRAGMENT) {
+			nxt = ddst->sen_ip6_proto;
+			off = ip6_nexthdr(m, hlen, nxt, &nxt);
+			if (off < 0)
+				break;
+			hlen = off;
+			ddst->sen_ip6_proto = nxt;
+		}
 
 		sdst.sin6.sin6_family = ssrc.sin6.sin6_family = AF_INET6;
 		sdst.sin6.sin6_len = ssrc.sin6.sin6_len =
