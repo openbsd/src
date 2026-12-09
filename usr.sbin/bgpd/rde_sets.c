@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_sets.c,v 1.14 2026/09/21 19:06:16 claudio Exp $ */
+/*	$OpenBSD: rde_sets.c,v 1.15 2026/12/09 08:26:42 claudio Exp $ */
 
 /*
  * Copyright (c) 2018 Claudio Jeker <claudio@openbsd.org>
@@ -184,12 +184,12 @@ set_get(struct set_table *set, size_t *nelms)
 static int
 set_cmp(const void *ap, const void *bp)
 {
-	const uint32_t *a = ap;
-	const uint32_t *b = bp;
+	uint32_t a = *(const uint32_t *)ap;
+	uint32_t b = *(const uint32_t *)bp;
 
-	if (*a > *b)
+	if (a > b)
 		return 1;
-	else if (*a < *b)
+	else if (a < b)
 		return -1;
 	return 0;
 }

@@ -1,4 +1,4 @@
-/*	$OpenBSD: parse.y,v 1.509 2026/12/09 08:07:21 claudio Exp $ */
+/*	$OpenBSD: parse.y,v 1.510 2026/12/09 08:26:42 claudio Exp $ */
 
 /*
  * Copyright (c) 2002, 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -5548,12 +5548,12 @@ insert_rtr(struct rtr_config *new)
 static int
 as_cmp(const void *ap, const void *bp)
 {
-	const uint32_t *a = ap;
-	const uint32_t *b = bp;
+	uint32_t a = *(const uint32_t *)ap;
+	uint32_t b = *(const uint32_t *)bp;
 
-	if (*a > *b)
+	if (a > b)
 		return 1;
-	else if (*a < *b)
+	else if (a < b)
 		return -1;
 	return 0;
 }
