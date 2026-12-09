@@ -1,4 +1,4 @@
-.\" $OpenBSD: bsd.port.mk.5,v 1.658 2026/10/21 09:09:47 kirill Exp $
+.\" $OpenBSD: bsd.port.mk.5,v 1.659 2026/12/09 17:17:52 sthen Exp $
 .\"
 .\" Copyright (c) 2000-2008 Marc Espie
 .\"
@@ -24,7 +24,7 @@
 .\" (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 .\" THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 .\"
-.Dd $Mdocdate: October 21 2026 $
+.Dd $Mdocdate: December 9 2026 $
 .Dt BSD.PORT.MK 5
 .Os
 .Sh NAME
@@ -4122,31 +4122,33 @@ In the preceding example, the packing-list template for FULLPKGNAME-lib
 must be in PLIST-lib.
 .Pp
 The following variables are subpackage dependent:
+.Ev CATEGORIES ,
 .Ev COMMENT ,
-.Ev PKG_ARCH ,
+.Ev DESCR ,
+.Ev EPOCH ,
+.Ev FULLPKGNAME ,
+.Ev FULLPKGPATH ,
+.Ev HOMEPAGE ,
+.Ev IGNORE ,
+.Ev LIB_DEPENDS ,
+.Ev MESSAGE ,
+.Ev NOT_FOR_ARCHS ,
+.Ev ONLY_FOR_ARCHS ,
 .Ev PERMIT_PACKAGE ,
 .Ev PKGFILE ,
 .Ev PKGNAME ,
+.Ev PKGSPEC ,
 .Ev PKGSTEM ,
-.Ev FULLPKGNAME ,
-.Ev REVISION ,
-.Ev EPOCH ,
-.Ev FULLPKGPATH ,
-.Ev RUN_DEPENDS ,
-.Ev WANTLIB ,
-.Ev LIB_DEPENDS ,
-.Ev IGNORE ,
-.Ev ONLY_FOR_ARCHS ,
-.Ev NOT_FOR_ARCHS ,
+.Ev PKG_ARCH ,
 .Ev PKG_ARGS ,
-.Ev PREFIX ,
-.Ev CATEGORIES ,
-.Ev MESSAGE ,
-.Ev UNMESSAGE ,
-.Ev DESCR ,
 .Ev PLIST ,
+.Ev PREFIX ,
+.Ev REVISION ,
+.Ev RUN_DEPENDS ,
 .Ev STATIC_PLIST ,
-.Ev PKGSPEC .
+.Ev SUBST_CMD ,
+.Ev UNMESSAGE ,
+.Ev WANTLIB .
 .Pp
 The usual non-MULTI_PACKAGES variables are simply used as default values
 for all subpackages.
