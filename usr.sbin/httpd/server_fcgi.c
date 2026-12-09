@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.109 2026/12/07 19:13:25 armani Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.110 2026/12/09 22:50:48 armani Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -129,7 +129,8 @@ server_fcgi(struct httpd *env, struct server_request *req)
 		goto fail;
 	}
 
-	close(req->req_fd);
+	if (req->req_fd != -1)
+		close(req->req_fd);
 	req->req_fd = fd;
 
 	if (req->req_srvbev != NULL)
