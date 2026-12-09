@@ -1,4 +1,4 @@
-/*	$OpenBSD: print.c,v 1.87 2026/12/09 11:30:58 job Exp $ */
+/*	$OpenBSD: print.c,v 1.88 2026/12/09 11:36:25 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -743,7 +743,10 @@ print_ccr_mftstate(struct ccr *ccr)
 			json_do_string("aki", aki);
 			json_do_string("seqnum", ccr_mft->seqnum);
 			json_do_int("thisupdate", ccr_mft->thisupdate);
+
+			json_do_array("locations");
 			json_do_string("sia", ccr_mft->sia);
+			json_do_end(); /* locations */
 
 			json_do_array("subordinates");
 			SIMPLEQ_FOREACH(sub, &ccr_mft->subordinates, entry) {
