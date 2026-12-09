@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.110 2026/12/09 22:50:48 armani Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.111 2026/12/09 22:59:35 armani Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -564,6 +564,11 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 
 		if (req->req_fcgi.toread != 0)
 			return;
+
+		if (!server_resp_writable(req)) {
+			bufferevent_disable(bev, EV_READ);
+			req->req_srvbev_throttled = 1;
+		}
 
 		switch (req->req_fcgi.state) {
 		case FCGI_READ_HEADER:
