@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_dwxe.c,v 1.25 2026/11/20 16:02:09 kettenis Exp $	*/
+/*	$OpenBSD: if_dwxe.c,v 1.26 2026/12/09 16:08:13 kettenis Exp $	*/
 /*
  * Copyright (c) 2008 Mark Kettenis
  * Copyright (c) 2017 Patrick Wildt <patrick@blueri.se>
@@ -518,8 +518,7 @@ dwxe_phy_setup_emac(struct dwxe_softc *sc)
 	struct regmap *rm;
 	uint32_t syscon;
 	uint32_t tx_delay, rx_delay;
-	char *phy_mode;
-	int len;
+	char phy_mode[16] = { 0 };
 
 	rm = regmap_byphandle(OF_getpropint(sc->sc_node, "syscon", 0));
 	if (rm == NULL)
@@ -530,10 +529,7 @@ dwxe_phy_setup_emac(struct dwxe_softc *sc)
 	syscon &= ~(SYSCON_ETXDC_MASK | SYSCON_ERXDC_MASK);
 	syscon &= ~SYSCON_H3_EPHY_SELECT;
 
-	if ((len = OF_getproplen(sc->sc_node, "phy-mode")) <= 0)
-		return;
-	phy_mode = malloc(len, M_TEMP, M_WAITOK);
-	OF_getprop(sc->sc_node, "phy-mode", phy_mode, len);
+	OF_getprop(sc->sc_node, "phy-mode", phy_mode, sizeof(phy_mode));
 	if (!strncmp(phy_mode, "rgmii", strlen("rgmii")))
 		syscon |= SYSCON_EPIT | SYSCON_ETCS_INT_GMII;
 	else if (!strncmp(phy_mode, "rmii", strlen("rmii")))
@@ -549,7 +545,6 @@ dwxe_phy_setup_emac(struct dwxe_softc *sc)
 		syscon &= ~SYSCON_H3_EPHY_ADDR_MASK;
 		syscon |= (sc->sc_phyloc << SYSCON_H3_EPHY_ADDR_SHIFT);
 	}
-	free(phy_mode, M_TEMP, len);
 
 	tx_delay = OF_getpropint(sc->sc_node, "allwinner,tx-delay-ps", 0);
 	rx_delay = OF_getpropint(sc->sc_node, "allwinner,rx-delay-ps", 0);
@@ -565,8 +560,7 @@ dwxe_phy_setup_gmac(struct dwxe_softc *sc)
 	struct regmap *rm;
 	uint32_t syscon;
 	uint32_t rx_delay;
-	char *phy_mode;
-	int len;
+	char phy_mode[16] = { 0 };
 
 	rm = regmap_byphandle(OF_getpropint(sc->sc_node, "syscon", 0));
 	if (rm == NULL)
@@ -575,15 +569,11 @@ dwxe_phy_setup_gmac(struct dwxe_softc *sc)
 	syscon = regmap_read_4(rm, SYSCON_GMAC);
 	syscon &= ~(SYSCON_GTCS_MASK|SYSCON_GPIT|SYSCON_ERXDC_MASK);
 
-	if ((len = OF_getproplen(sc->sc_node, "phy-mode")) <= 0)
-		return;
-	phy_mode = malloc(len, M_TEMP, M_WAITOK);
-	OF_getprop(sc->sc_node, "phy-mode", phy_mode, len);
+	OF_getprop(sc->sc_node, "phy-mode", phy_mode, sizeof(phy_mode));
 	if (!strncmp(phy_mode, "rgmii", strlen("rgmii")))
 		syscon |= SYSCON_GPIT | SYSCON_GTCS_INT_GMII;
 	else if (!strncmp(phy_mode, "rmii", strlen("rmii")))
 		syscon |= SYSCON_GPIT | SYSCON_GTCS_EXT_GMII;
-	free(phy_mode, M_TEMP, len);
 
 	rx_delay = OF_getpropint(sc->sc_node, "allwinner,rx-delay-ps", 0);
 	syscon |= ((rx_delay / 100) << SYSCON_ERXDC_SHIFT) & SYSCON_ERXDC_MASK;
