@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.6 2026/12/07 17:08:56 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.7 2026/12/09 16:16:13 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -1034,12 +1034,20 @@ stifb_mmap(void *v, off_t offset, int prot)
 		offset &= (1 << 28) - 1;
 		if (offset >= rom->sizes[regno])
 			return -1;
+		if (regno == 0 && rom->rom_copy != NULL) {
+			if (prot & PROT_WRITE)
+				return -1;
+			if (pmap_extract(pmap_kernel(),
+			    (vaddr_t)rom->regions[0] + offset, &pa) == FALSE)
+				return -1;
+		} else {
 #if 0 /* XXX not all platforms provide bus_space_mmap() yet */
-		pa = bus_space_mmap(rom->memt, rom->regions[regno], offset,
-		    prot, BUS_SPACE_MAP_LINEAR);
+			pa = bus_space_mmap(rom->memt, rom->regions[regno],
+			    offset, prot, BUS_SPACE_MAP_LINEAR);
 #else
-		pa = rom->regions[regno] + offset;
+			pa = rom->regions[regno] + offset;
 #endif
+		}
 	} else {
 		if (offset >= sc->fblen)
 			return -1;
