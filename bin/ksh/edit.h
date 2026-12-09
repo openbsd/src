@@ -1,4 +1,4 @@
-/*	$OpenBSD: edit.h,v 1.14 2026/05/22 18:11:08 kirill Exp $	*/
+/*	$OpenBSD: edit.h,v 1.15 2026/12/09 15:36:10 kirill Exp $	*/
 
 /* NAME:
  *      edit.h - globals for edit modes
@@ -39,6 +39,8 @@ extern X_chars edchars;
 #define XCF_COMMAND_FILE (XCF_COMMAND|XCF_FILE)
 
 /* edit.c */
+void	check_sigwinch(void);
+extern void (*x_resize_cb)(void);
 int	x_getc(void);
 void	x_flush(void);
 int	x_putc(int);
