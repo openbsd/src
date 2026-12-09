@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.52 2026/11/26 09:01:52 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.53 2026/12/09 09:11:23 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -21,6 +21,7 @@
 
 #include <assert.h>
 #include <err.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -1594,6 +1595,8 @@ ccr_parse(const char *fn, const unsigned char *der, size_t len)
 	int nid, ptype, rc = 0;
 
 	if (der == NULL)
+		return NULL;
+	if (len > INT_MAX)
 		return NULL;
 
 	oder = der;

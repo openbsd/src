@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.101 2026/12/07 06:10:11 tb Exp $ */
+/*	$OpenBSD: filemode.c,v 1.102 2026/12/09 09:11:23 tb Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -351,6 +351,9 @@ rtype_from_der(const char *fn, const unsigned char *der, size_t len)
 
 	/* Does der parse as a CMS ContentInfo? Is it a known signed object? */
 	if ((rtype = cms_rtype_from_der(fn, der, len)) != RTYPE_INVALID)
+		goto out;
+
+	if (len > INT_MAX)
 		goto out;
 
 	/* Does der parse as a certificate? */

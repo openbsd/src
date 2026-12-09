@@ -1,4 +1,4 @@
-/*	$OpenBSD: cms.c,v 1.76 2026/12/06 19:22:36 job Exp $ */
+/*	$OpenBSD: cms.c,v 1.77 2026/12/09 09:11:23 tb Exp $ */
 
 /*
  * Copyright (c) 2026 Theo Buehler <tb@openbsd.org>
@@ -18,6 +18,7 @@
 
 #include <assert.h>
 #include <err.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -822,6 +823,10 @@ cms_parse_validate(struct cert **out_cert, const char *fn, enum rtype rtype,
 
 	/* just fail for empty buffers, the warning was printed elsewhere */
 	if (der == NULL)
+		goto out;
+
+	/* Overlong files should not reach OpenSSL d2i in sobj->parse(). */
+	if (len > INT_MAX)
 		goto out;
 
 	CBS_init(&cbs, der, len);

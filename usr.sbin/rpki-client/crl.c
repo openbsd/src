@@ -1,4 +1,4 @@
-/*	$OpenBSD: crl.c,v 1.55 2026/11/10 11:04:01 claudio Exp $ */
+/*	$OpenBSD: crl.c,v 1.56 2026/12/09 09:11:23 tb Exp $ */
 /*
  * Copyright (c) 2024 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -210,6 +210,9 @@ crl_parse(const char *fn, const unsigned char *der, size_t len)
 
 	/* just fail for empty buffers, the warning was printed elsewhere */
 	if (der == NULL)
+		return NULL;
+
+	if (len > INT_MAX)
 		return NULL;
 
 	if ((crl = calloc(1, sizeof(*crl))) == NULL)
