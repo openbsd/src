@@ -1,4 +1,4 @@
-# $OpenBSD: RAMDISK,v 1.243 2026/12/02 12:13:28 mglocker Exp $
+# $OpenBSD: RAMDISK,v 1.244 2026/12/09 06:59:42 phessler Exp $
 
 machine		arm64
 maxusers	4
@@ -81,7 +81,7 @@ pci*		at pciecam?
 sdhc*		at fdt?
 sdmmc*		at sdhc?
 bwfm*		at sdmmc?	# Broadcom FullMAC
-smmu*		at fdt?
+smmu*		at fdt? early 1
 xhci*		at fdt?
 ccp*		at fdt?		# AMD Cryptographic Co-processor
 ufshci*		at fdt?
