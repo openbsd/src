@@ -1,4 +1,4 @@
-/* $OpenBSD: if_aq_pci.c,v 1.41 2026/12/06 03:41:28 jmatthew Exp $ */
+/* $OpenBSD: if_aq_pci.c,v 1.42 2026/12/09 10:35:15 kettenis Exp $ */
 /*	$NetBSD: if_aq.c,v 1.27 2021/06/16 00:21:18 riastradh Exp $	*/
 
 /*
@@ -3319,6 +3319,7 @@ aq_start(struct ifqueue *ifq)
 	struct aq_txring *tx = &aq->q_tx;
 	struct aq_tx_desc *ring, *txd;
 	struct aq_slot *as;
+	bus_dmamap_t map;
 	struct mbuf *m;
 	uint32_t idx, free, used, ctl1, ctl2;
 	int error, i;
@@ -3347,8 +3348,9 @@ aq_start(struct ifqueue *ifq)
 			break;
 
 		as = &tx->tx_slots[idx];
+		map = as->as_map;
 
-		error = bus_dmamap_load_mbuf(sc->sc_dmat, as->as_map, m,
+		error = bus_dmamap_load_mbuf(sc->sc_dmat, map, m,
 		    BUS_DMA_STREAMING | BUS_DMA_NOWAIT);
 		if (error == EFBIG) {
 			if (m_defrag(m, M_DONTWAIT)) {
@@ -3356,7 +3358,7 @@ aq_start(struct ifqueue *ifq)
 				break;
 			}
 
-			error = bus_dmamap_load_mbuf(sc->sc_dmat, as->as_map,
+			error = bus_dmamap_load_mbuf(sc->sc_dmat, map,
 			    m, BUS_DMA_STREAMING | BUS_DMA_NOWAIT);
 		}
 		if (error != 0) {
@@ -3364,14 +3366,12 @@ aq_start(struct ifqueue *ifq)
 			break;
 		}
 
-		as->as_m = m;
-
 #if NBPFILTER > 0
 		if (ifq->ifq_if->if_bpf)
 			bpf_mtap_ether(ifq->ifq_if->if_bpf, m, BPF_DIRECTION_OUT);
 #endif
-		bus_dmamap_sync(sc->sc_dmat, as->as_map, 0,
-		    as->as_map->dm_mapsize, BUS_DMASYNC_PREWRITE);
+		bus_dmamap_sync(sc->sc_dmat, map, 0,
+		    map->dm_mapsize, BUS_DMASYNC_PREWRITE);
 
 		ctl2 = m->m_pkthdr.len << AQ_TXDESC_CTL2_LEN_SHIFT;
 		ctl1 = AQ_TXDESC_CTL1_TYPE_TXD | AQ_TXDESC_CTL1_CMD_FCS;
@@ -3398,16 +3398,20 @@ aq_start(struct ifqueue *ifq)
 		if (m->m_pkthdr.csum_flags & (M_TCP_CSUM_OUT | M_UDP_CSUM_OUT))
 			ctl1 |= AQ_TXDESC_CTL1_CMD_L4CSUM;
 
-		for (i = 0; i < as->as_map->dm_nsegs; i++) {
+		for (i = 0; i < map->dm_nsegs; i++) {
 
-			if (i == as->as_map->dm_nsegs - 1)
+			if (i == map->dm_nsegs - 1) {
 				ctl1 |= AQ_TXDESC_CTL1_CMD_EOP |
 				    AQ_TXDESC_CTL1_CMD_WB;
+				as->as_map = tx->tx_slots[idx].as_map;
+				tx->tx_slots[idx].as_map = map;
+				tx->tx_slots[idx].as_m = m;
+			}
 
 			txd = ring + idx;
-			txd->buf_addr = htole64(as->as_map->dm_segs[i].ds_addr);
+			txd->buf_addr = htole64(map->dm_segs[i].ds_addr);
 			txd->ctl1 = htole32(ctl1 |
-			    (as->as_map->dm_segs[i].ds_len <<
+			    (map->dm_segs[i].ds_len <<
 			    AQ_TXDESC_CTL1_BLEN_SHIFT));
 			txd->ctl2 = htole32(ctl2);
 
