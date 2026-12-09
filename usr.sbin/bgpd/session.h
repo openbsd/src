@@ -1,4 +1,4 @@
-/*	$OpenBSD: session.h,v 1.199 2026/07/21 08:23:44 claudio Exp $ */
+/*	$OpenBSD: session.h,v 1.200 2026/12/09 08:17:11 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -239,7 +239,7 @@ void			 rtr_show(struct rtr_session *, pid_t);
 void	rtr_sem_acquire(int);
 void	rtr_sem_release(int);
 void	rtr_roa_insert(struct roa_tree *, struct roa *);
-void	rtr_aspa_insert(struct aspa_tree *, struct aspa_set *);
+void	rtr_aspa_insert(struct aspa_tree *, struct aspa_set *, const char *);
 void	rtr_main(int, int);
 void	rtr_imsg_compose(int, uint32_t, pid_t, void *, size_t);
 void	rtr_recalc(void);

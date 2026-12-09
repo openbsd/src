@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr.c,v 1.36 2026/07/24 05:01:01 claudio Exp $ */
+/*	$OpenBSD: rtr.c,v 1.37 2026/12/09 08:17:11 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -119,52 +119,83 @@ rtr_roa_insert(struct roa_tree *rt, struct roa *in)
 {
 	struct roa *roa;
 
-	if ((roa = malloc(sizeof(*roa))) == NULL)
-		fatal("roa alloc");
-	memcpy(roa, in, sizeof(*roa));
-	if (RB_INSERT(roa_tree, rt, roa) != NULL)
-		/* just ignore duplicates */
-		free(roa);
+	roa = RB_FIND(roa_tree, rt, in);
+	if (roa == NULL) {
+		if ((roa = malloc(sizeof(*roa))) == NULL)
+			fatal("roa alloc");
+		memcpy(roa, in, sizeof(*roa));
+		RB_INSERT(roa_tree, rt, roa);
+	}
 }
 
 /*
- * Add an asnum to the aspa_set. The aspa_set is sorted by asnum.
+ * Merge the two sorted provider sets into the aspa_set.
  */
-static void
-aspa_set_entry(struct aspa_set *aspa, uint32_t asnum)
+static int
+aspa_set_merge(struct aspa_set *aspa, struct aspa_set *mergeset)
 {
-	uint32_t i, num, *newtas;
+	uint32_t i, j, max, num, *newtas;
+	uint32_t prev = 0;
 
-	for (i = 0; i < aspa->num; i++) {
-		if (asnum < aspa->tas[i])
-			break;
-		if (asnum == aspa->tas[i])
-			return;
-	}
-
-	num = aspa->num + 1;
-	newtas = reallocarray(aspa->tas, num, sizeof(uint32_t));
+	max = aspa->num + mergeset->num;
+	newtas = calloc(max, sizeof(uint32_t));
 	if (newtas == NULL)
 		fatal("aspa_set merge");
 
-	if (i < aspa->num) {
-		memmove(newtas + i + 1, newtas + i,
-		    (aspa->num - i) * sizeof(uint32_t));
-	}
-	newtas[i] = asnum;
+	num = 0;
+	for (i = 0, j = 0; i < mergeset->num && j < aspa->num;) {
+		uint32_t add, new, old;
 
-	aspa->num = num;
+		new = mergeset->tas[i];
+		old = aspa->tas[j];
+
+		/* ensure set is sorted the way we expect */
+		if (i > 0 && new <= prev)
+			goto unsorted;
+		prev = new;
+
+		/* Advance the array with the smaller provider, or both. */
+		if (new <= old) {
+			i++;
+			add = new;
+		}
+		if (new >= old) {
+			j++;
+			add = old;
+		}
+
+		newtas[num++] = add;
+	}
+
+	/* Add the remainder of providers from either set, if any. */
+	for (; i < mergeset->num; i++) {
+		/* ensure set is sorted the way we expect */
+		if (mergeset->tas[i] <= prev)
+			goto unsorted;
+		prev = newtas[num++] = mergeset->tas[i];
+	}
+	for (; j < aspa->num; j++)
+		newtas[num++] = aspa->tas[j];
+
+	free(aspa->tas);
 	aspa->tas = newtas;
+	aspa->num = num;
+
+	return 0;
+
+ unsorted:
+	free(newtas);
+	return -1;
 }
 
 /*
  * Insert and merge an aspa_set into the aspa_tree at.
  */
 void
-rtr_aspa_insert(struct aspa_tree *at, struct aspa_set *mergeset)
+rtr_aspa_insert(struct aspa_tree *at, struct aspa_set *mergeset,
+    const char *src)
 {
 	struct aspa_set *aspa, needle = { .as = mergeset->as };
-	uint32_t i;
 
 	aspa = RB_FIND(aspa_tree, at, &needle);
 	if (aspa == NULL) {
@@ -174,8 +205,14 @@ rtr_aspa_insert(struct aspa_tree *at, struct aspa_set *mergeset)
 		RB_INSERT(aspa_tree, at, aspa);
 	}
 
-	for (i = 0; i < mergeset->num; i++)
-		aspa_set_entry(aspa, mergeset->tas[i]);
+	if (aspa_set_merge(aspa, mergeset) == -1) {
+		log_warnx("%s: customer-as %u: provider-set not sorted",
+		    src, aspa->as);
+		if (aspa->num == 0) {
+			RB_REMOVE(aspa_tree, at, aspa);
+			free_aspa(aspa);
+		}
+	}
 }
 
 void
@@ -530,7 +567,7 @@ rtr_recalc(void)
 	free_roatree(&rt);
 
 	RB_FOREACH(aspa, aspa_tree, &conf->aspa)
-		rtr_aspa_insert(&at, aspa);
+		rtr_aspa_insert(&at, aspa, "aspa-set");
 	rtr_aspa_merge(&at);
 
 	RB_FOREACH(aspa, aspa_tree, &at) {

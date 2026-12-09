@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.57 2026/12/09 08:11:40 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.58 2026/12/09 08:17:11 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -1594,7 +1594,7 @@ rtr_aspa_merge(struct aspa_tree *at)
 
 	TAILQ_FOREACH(rs, &rtrs, entry) {
 		RB_FOREACH(aspa, aspa_tree, &rs->aspa)
-			rtr_aspa_insert(at, aspa);
+			rtr_aspa_insert(at, aspa, log_rtr(rs));
 	}
 }
 
