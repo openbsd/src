@@ -1,4 +1,4 @@
-/*	$OpenBSD: ofw_clock.h,v 1.8 2026/11/06 01:39:54 kettenis Exp $	*/
+/*	$OpenBSD: ofw_clock.h,v 1.9 2026/12/09 16:09:37 kettenis Exp $	*/
 /*
  * Copyright (c) 2016 Mark Kettenis
  *
@@ -56,6 +56,8 @@ clock_disable_all(int node)
 {
 	clock_disable_idx(node, -1);
 }
+
+#define MAX_RESET_CELLS		3
 
 struct reset_device {
 	int	rd_node;

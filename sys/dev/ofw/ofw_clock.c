@@ -1,4 +1,4 @@
-/*	$OpenBSD: ofw_clock.c,v 1.12 2026/11/06 01:39:54 kettenis Exp $	*/
+/*	$OpenBSD: ofw_clock.c,v 1.13 2026/12/09 16:09:37 kettenis Exp $	*/
 /*
  * Copyright (c) 2016 Mark Kettenis
  *
@@ -342,45 +342,23 @@ reset_assert_cells(uint32_t *cells, int assert)
 		rd->rd_reset(rd->rd_cookie, &cells[1], assert);
 }
 
-uint32_t *
-reset_next_reset(uint32_t *cells)
-{
-	uint32_t phandle = cells[0];
-	int node, ncells;
-
-	node = OF_getnodebyphandle(phandle);
-	if (node == 0)
-		return NULL;
-
-	ncells = OF_getpropint(node, "#reset-cells", 0);
-	return cells + ncells + 1;
-}
-
 void
 reset_do_assert_idx(int node, int idx, int assert)
 {
-	uint32_t *resets;
-	uint32_t *reset;
-	int len;
+	uint32_t reset[MAX_RESET_CELLS];
+	int offset = 0;
 
-	len = OF_getproplen(node, "resets");
-	if (len <= 0)
-		return;
-
-	resets = malloc(len, M_TEMP, M_WAITOK);
-	OF_getpropintarray(node, "resets", resets, len);
-
-	reset = resets;
-	while (reset && reset < resets + (len / sizeof(uint32_t))) {
+	for (;;) {
+		offset = OF_getnextcells(node, "resets",
+		    "#reset-cells", offset, reset, sizeof(reset));
+		if (offset < 0)
+			break;
 		if (idx <= 0)
 			reset_assert_cells(reset, assert);
 		if (idx == 0)
 			break;
-		reset = reset_next_reset(reset);
 		idx--;
 	}
-
-	free(resets, M_TEMP, len);
 }
 
 void
