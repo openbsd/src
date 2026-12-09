@@ -1,4 +1,4 @@
-/*	$OpenBSD: sys_process.c,v 1.108 2026/09/19 16:29:14 gnezdo Exp $	*/
+/*	$OpenBSD: sys_process.c,v 1.109 2026/12/09 13:15:22 claudio Exp $	*/
 /*	$NetBSD: sys_process.c,v 1.55 1996/05/15 06:17:47 tls Exp $	*/
 
 /*-
@@ -501,7 +501,7 @@ ptrace_ctrl(struct proc *p, int req, pid_t pid, caddr_t addr, int data)
 
 		mtx_enter(&tr->ps_mtx);
 		process_untrace(tr);
-		atomic_clearbits_int(&tr->ps_flags, PS_WAITED);
+		atomic_clearbits_int(&tr->ps_flags, PS_WAITMASK);
 		mtx_leave(&tr->ps_mtx);
 
 	sendsig:

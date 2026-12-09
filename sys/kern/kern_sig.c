@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sig.c,v 1.367 2026/12/02 10:44:04 claudio Exp $	*/
+/*	$OpenBSD: kern_sig.c,v 1.368 2026/12/09 13:15:22 claudio Exp $	*/
 /*	$NetBSD: kern_sig.c,v 1.54 1996/04/22 01:38:32 christos Exp $	*/
 
 /*
@@ -1078,6 +1078,8 @@ ptsignal_locked(struct proc *p, int signum, enum signal_type type)
 			/* Raise priority to at least PUSER. */
 			if (p->p_usrpri > PUSER)
 				p->p_usrpri = PUSER;
+			atomic_clearbits_int(&pr->ps_flags,
+			    PS_STOPPING | PS_WAITMASK);
 			unsleep(p);
 			setrunnable(p);
 			goto out;
@@ -1093,9 +1095,9 @@ ptsignal_locked(struct proc *p, int signum, enum signal_type type)
 			 * handle the signal itself.  At the end continue
 			 * the process.
 			 */
-			atomic_setbits_int(&pr->ps_flags, PS_CONTINUED);
 			atomic_clearbits_int(&pr->ps_flags,
-			    PS_WAITED | PS_STOPPED | PS_STOPPING | PS_TRAPPED);
+			    PS_STOPPING | PS_WAITMASK);
+			atomic_setbits_int(&pr->ps_flags, PS_CONTINUED);
 			if (action == SIG_DFL)
 				mask = 0;
 			if (action == SIG_CATCH) {
@@ -1506,7 +1508,7 @@ proc_trap(struct proc *p, int signum)
 	 */
 	proc_suspend_check_locked(p, 0);
 
-	atomic_setbits_int(&pr->ps_flags, PS_STOPPING | PS_TRAPPED);
+	atomic_setbits_int(&pr->ps_flags, PS_STOPPING);
 	SCHED_LOCK();
 	process_stop(pr, P_SUSPSIG, SINGLE_SUSPEND);
 	atomic_setbits_int(&p->p_flag, P_SUSPSIG);
@@ -1522,8 +1524,7 @@ proc_trap(struct proc *p, int signum)
 	 * just calls setrunnable on the thread without clearing anything.
 	 */
 	atomic_clearbits_int(&p->p_flag, P_SUSPSIG);
-	atomic_clearbits_int(&pr->ps_flags,
-	    PS_WAITED | PS_STOPPED | PS_TRAPPED);
+	atomic_clearbits_int(&pr->ps_flags, PS_WAITMASK);
 
 	signum = pr->ps_xsig;
 	pr->ps_xsig = 0;
@@ -1713,9 +1714,13 @@ process_suspend_signal(struct process *pr)
 		return;
 
 	if (pr->ps_single == NULL) {
-		atomic_clearbits_int(&pr->ps_flags,
-		    PS_STOPPING | PS_WAITED | PS_CONTINUED);
-		atomic_setbits_int(&pr->ps_flags, PS_STOPPED);
+		int trapped = 0;
+
+		if (pr->ps_trapped != NULL)
+			trapped = PS_TRAPPED;
+
+		atomic_clearbits_int(&pr->ps_flags, PS_STOPPING | PS_WAITMASK);
+		atomic_setbits_int(&pr->ps_flags, PS_STOPPED | trapped);
 
 		if ((pr->ps_pptr->ps_sigacts->ps_sigflags & SAS_NOCLDSTOP) == 0)
 			prsignal(pr->ps_pptr, SIGCHLD);

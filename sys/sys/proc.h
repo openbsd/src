@@ -1,4 +1,4 @@
-/*	$OpenBSD: proc.h,v 1.401 2026/09/19 17:53:49 gnezdo Exp $	*/
+/*	$OpenBSD: proc.h,v 1.402 2026/12/09 13:15:22 claudio Exp $	*/
 /*	$NetBSD: proc.h,v 1.44 1996/04/22 01:23:21 christos Exp $	*/
 
 /*-
@@ -327,6 +327,9 @@ struct process {
 #define	PS_CONTINUED	0x20000000	/* Continued proc not yet waited for */
 #define	PS_STOPPED	0x40000000	/* Stopped process */
 #define	PS_TRAPPED	0x80000000	/* Stopped due to tracing event */
+
+/* flags used by dowait6 which should be cleared before setting a new one */
+#define PS_WAITMASK	(PS_WAITED | PS_STOPPED | PS_TRAPPED | PS_CONTINUED)
 
 #define	PS_BITS \
     ("\20" "\01CONTROLT" "\02EXEC" "\03INEXEC" "\04EXITING" "\05SUGID" \
