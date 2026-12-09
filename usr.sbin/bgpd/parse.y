@@ -1,4 +1,4 @@
-/*	$OpenBSD: parse.y,v 1.508 2026/12/08 10:19:25 claudio Exp $ */
+/*	$OpenBSD: parse.y,v 1.509 2026/12/09 08:07:21 claudio Exp $ */
 
 /*
  * Copyright (c) 2002, 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -5546,10 +5546,23 @@ insert_rtr(struct rtr_config *new)
 }
 
 static int
+as_cmp(const void *ap, const void *bp)
+{
+	const uint32_t *a = ap;
+	const uint32_t *b = bp;
+
+	if (*a > *b)
+		return 1;
+	else if (*a < *b)
+		return -1;
+	return 0;
+}
+
+static int
 merge_aspa_set(uint32_t as, struct aspa_tas_l *tas, time_t expires)
 {
 	struct aspa_set	*aspa, needle = { .as = as };
-	uint32_t i, num, *newtas;
+	uint32_t i, j, num, *newtas;
 
 	aspa = RB_FIND(aspa_tree, &conf->aspa, &needle);
 	if (aspa == NULL) {
@@ -5574,9 +5587,21 @@ merge_aspa_set(uint32_t as, struct aspa_tas_l *tas, time_t expires)
 	}
 	/* fill starting at the end since the tas list is reversed */
 	if (num > 0) {
-		for (i = num - 1; tas; tas = tas->next, i--)
+		for (i = aspa->num; i < num && tas; tas = tas->next, i++)
 			newtas[i] = tas->as;
 	}
+
+	/* sort then ... */
+	qsort(newtas, num, sizeof(newtas[0]), as_cmp);
+	/* ... drop duplicates */
+	for (i = 0, j = 0; i + j < num; i++) {
+		for (; i + j < num; j++) {
+			if (i == 0 || newtas[i - 1] != newtas[i + j])
+				break;
+		}
+		newtas[i] = newtas[i + j];
+	}
+	num = i;
 
 	aspa->num = num;
 	aspa->tas = newtas;
