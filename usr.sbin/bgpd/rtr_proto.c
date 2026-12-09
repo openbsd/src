@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.56 2026/12/07 08:16:16 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.57 2026/12/09 08:11:40 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -868,7 +868,7 @@ rtr_parse_aspa(struct rtr_session *rs, struct ibuf *pdu)
 			}
 			if (i > 0 && aspa->tas[i] <= aspa->tas[i - 1]) {
 				rtr_send_error(rs, NULL, ASPA_LIST_ERR,
-				    "incorrect ASPA providers list");
+				    "unsorted ASPA providers list");
 				free_aspa(aspa);
 				return -1;
 			}
