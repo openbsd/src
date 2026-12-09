@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcpdc.c,v 1.3 2022/12/21 23:26:54 patrick Exp $	*/
+/*	$OpenBSD: qcpdc.c,v 1.4 2026/12/09 01:55:16 tobhe Exp $	*/
 /*
  * Copyright (c) 2022 Patrick Wildt <patrick@blueri.se>
  *
@@ -25,6 +25,9 @@
 #include <dev/ofw/openfirm.h>
 #include <dev/ofw/fdt.h>
 
+#define PDC_VERSION		0x1000
+#define PDC_VERSION_3_2		0x030200
+
 #define PDC_INTR_ENABLE(x)	(0x10 + (sizeof(uint32_t) * ((x) / 32)))
 #define  PDC_INTR_ENABLE_BIT(x)		(1U << ((x) % 32))
 #define PDC_INTR_CONFIG(x)	(0x110 + (sizeof(uint32_t) * (x)))
@@ -33,6 +36,8 @@
 #define  PDC_INTR_CONFIG_LEVEL_HIGH	0x4
 #define  PDC_INTR_CONFIG_EDGE_RISING	0x6
 #define  PDC_INTR_CONFIG_EDGE_BOTH	0x7
+#define  PDC_INTR_CONFIG_MASK		0x7
+#define  PDC_INTR_CONFIG_ENABLE		0x8
 
 #define HREAD4(sc, reg)							\
 	(bus_space_read_4((sc)->sc_iot, (sc)->sc_ioh, (reg)))
@@ -60,6 +65,7 @@ struct qcpdc_softc {
 	bus_space_tag_t			 sc_iot;
 	bus_space_handle_t		 sc_ioh;
 	int				 sc_node;
+	unsigned int			 sc_version;
 
 	struct qcpdc_pin_region		*sc_pr;
 	int				 sc_npr;
@@ -127,10 +133,16 @@ qcpdc_attach(struct device *parent, struct device *self, void *aux)
 		return;
 	}
 
+	sc->sc_version = HREAD4(sc, PDC_VERSION);
 	for (i = 0; i < sc->sc_npr; i++) {
 		for (j = 0; j < sc->sc_pr[i].count; j++) {
-			HCLR4(sc, PDC_INTR_ENABLE(sc->sc_pr[i].pin_base + j),
-			    PDC_INTR_ENABLE_BIT(sc->sc_pr[i].pin_base + j));
+			if (sc->sc_version < PDC_VERSION_3_2) {
+				HCLR4(sc, PDC_INTR_ENABLE(sc->sc_pr[i].pin_base + j),
+				    PDC_INTR_ENABLE_BIT(sc->sc_pr[i].pin_base + j));
+			} else {
+				HCLR4(sc, PDC_INTR_CONFIG(sc->sc_pr[i].pin_base + j),
+				    PDC_INTR_CONFIG_ENABLE);
+			}
 		}
 	}
 
@@ -158,6 +170,7 @@ qcpdc_intr_establish(void *aux, int *cells, int ipl,
 	int pin = cells[0];
 	int level = cells[1];
 	int i, s;
+	uint32_t reg, val;
 
 	for (i = 0; i < sc->sc_npr; i++) {
 		if (pin >= sc->sc_pr[i].pin_base &&
@@ -169,25 +182,29 @@ qcpdc_intr_establish(void *aux, int *cells, int ipl,
 
 	switch (level) {
 	case 1:
-		HWRITE4(sc, PDC_INTR_CONFIG(pin), PDC_INTR_CONFIG_EDGE_RISING);
+		val = PDC_INTR_CONFIG_EDGE_RISING;
 		break;
 	case 2:
-		HWRITE4(sc, PDC_INTR_CONFIG(pin), PDC_INTR_CONFIG_EDGE_FALLING);
+		val = PDC_INTR_CONFIG_EDGE_FALLING;
 		break;
 	case 3:
-		HWRITE4(sc, PDC_INTR_CONFIG(pin), PDC_INTR_CONFIG_EDGE_BOTH);
+		val = PDC_INTR_CONFIG_EDGE_BOTH;
 		break;
 	case 4:
-		HWRITE4(sc, PDC_INTR_CONFIG(pin), PDC_INTR_CONFIG_LEVEL_HIGH);
+		val = PDC_INTR_CONFIG_LEVEL_HIGH;
 		break;
 	case 8:
-		HWRITE4(sc, PDC_INTR_CONFIG(pin), PDC_INTR_CONFIG_LEVEL_LOW);
+		val = PDC_INTR_CONFIG_LEVEL_LOW;
 		break;
 	default:
 		printf("%s: unsupported interrupt mode/polarity\n",
 		    sc->sc_dev.dv_xname);
 		return NULL;
 	}
+
+	reg = HREAD4(sc, PDC_INTR_CONFIG(pin));
+	val |= reg & ~PDC_INTR_CONFIG_MASK;
+	HWRITE4(sc, PDC_INTR_CONFIG(pin), val);
 
 	pcells[0] = 0; /* GIC-SPI */
 	pcells[1] = pin - sc->sc_pr[i].pin_base + sc->sc_pr[i].gic_base;
@@ -204,7 +221,10 @@ qcpdc_intr_establish(void *aux, int *cells, int ipl,
 	ih->ih_pin = pin;
 
 	s = splhigh();
-	HSET4(sc, PDC_INTR_ENABLE(pin), PDC_INTR_ENABLE_BIT(pin));
+	if (sc->sc_version < PDC_VERSION_3_2)
+		HSET4(sc, PDC_INTR_ENABLE(pin), PDC_INTR_ENABLE_BIT(pin));
+	else
+		HSET4(sc, PDC_INTR_CONFIG(pin), PDC_INTR_CONFIG_ENABLE);
 	splx(s);
 
 	return ih;
@@ -218,7 +238,10 @@ qcpdc_intr_disestablish(void *cookie)
 	int s;
 
 	s = splhigh();
-	HCLR4(sc, PDC_INTR_ENABLE(ih->ih_pin), PDC_INTR_ENABLE_BIT(ih->ih_pin));
+	if (sc->sc_version < PDC_VERSION_3_2)
+		HCLR4(sc, PDC_INTR_ENABLE(ih->ih_pin), PDC_INTR_ENABLE_BIT(ih->ih_pin));
+	else
+		HCLR4(sc, PDC_INTR_CONFIG(ih->ih_pin), PDC_INTR_CONFIG_ENABLE);
 	splx(s);
 
 	fdt_intr_parent_disestablish(ih->ih_cookie);
