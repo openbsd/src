@@ -1,4 +1,4 @@
-/*	$OpenBSD: print.c,v 1.86 2026/12/06 19:22:36 job Exp $ */
+/*	$OpenBSD: print.c,v 1.87 2026/12/09 11:30:58 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -559,14 +559,15 @@ roa_print(const struct cert *c, const struct roa *p)
 			    p->ips[i].superfluous);
 			json_do_end();
 		} else {
-			const char *superfluous = "";
-
 			if (i > 0)
 				printf("%26s", "");
+			printf("%s", buf);
+			if (p->ips[i].addr.prefixlen != p->ips[i].maxlength ||
+			    p->ips[i].superfluous)
+				printf(" maxlen: %hhu", p->ips[i].maxlength);
 			if (p->ips[i].superfluous)
-				superfluous = " (superfluous maxlen)";
-			printf("%s maxlen: %hhu%s\n", buf, p->ips[i].maxlength,
-			    superfluous);
+				printf(" (superfluous maxlen)");
+			printf("\n");
 		}
 	}
 	if (outformats & FORMAT_JSON)
