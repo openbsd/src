@@ -1,4 +1,4 @@
-#	$OpenBSD: rc,v 1.597 2026/12/06 15:31:24 visa Exp $
+#	$OpenBSD: rc,v 1.598 2026/12/10 17:51:02 job Exp $
 
 # System startup script run by init on autoboot or after single-user.
 # Output and error are redirected to console by init, and the console is the
@@ -131,7 +131,7 @@ make_keys() {
 	local _isakmpd_pub=/etc/isakmpd/local.pub
 	local _iked_key=/etc/iked/private/local.key
 	local _iked_pub=/etc/iked/local.pub
-	local _ssh_pub=/etc/ssh/ssh_host_ed25519_key.pub _show_ssh_fp=false
+	local _ssh_pub=/etc/ssh/ssh_host_mldsa44_ed25519_key.pub _show_ssh_fp=false
 
 	if [[ ! -f $_isakmpd_key ]]; then
 		echo -n "openssl: generating isakmpd RSA keys... "
