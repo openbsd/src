@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_prefix.c,v 1.65 2026/12/03 13:58:14 claudio Exp $ */
+/*	$OpenBSD: rde_prefix.c,v 1.66 2026/12/10 11:34:48 denis Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Claudio Jeker <claudio@openbsd.org>
@@ -585,9 +585,17 @@ pt_prefix_cmp(const struct pt_entry *a, const struct pt_entry *b)
 			return (-1);
 		return (0);
 	case AID_EVPN:
-		/* XXXX Need different comparator for different types */
+		/* XXX Need different comparator for different types ? */
 		ea = (const struct pt_entry_evpn *)a;
 		eb = (const struct pt_entry_evpn *)b;
+		if (ea->type > eb->type)
+			return (1);
+		if (ea->type < eb->type)
+			return (-1);
+		if (be64toh(ea->rd) > be64toh(eb->rd))
+			return (1);
+		if (be64toh(ea->rd) < be64toh(eb->rd))
+			return (-1);
 		if (ea->ethtag > eb->ethtag)
 			return (1);
 		if (ea->ethtag < eb->ethtag)
