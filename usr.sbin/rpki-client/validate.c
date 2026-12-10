@@ -1,4 +1,4 @@
-/*	$OpenBSD: validate.c,v 1.100 2026/12/02 09:51:25 tb Exp $ */
+/*	$OpenBSD: validate.c,v 1.101 2026/12/10 14:08:53 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -214,7 +214,7 @@ valid_filename(const char *fn, size_t len)
 	const unsigned char *c;
 	size_t i;
 
-	if (len > MAX_FN_LENGTH)
+	if (len == 0 || len > MAX_FN_LENGTH)
 		return 0;
 
 	for (c = fn, i = 0; i < len; i++, c++)
