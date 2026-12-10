@@ -1,4 +1,4 @@
-/*	$OpenBSD: name2id.c,v 1.15 2026/12/08 08:41:19 claudio Exp $ */
+/*	$OpenBSD: name2id.c,v 1.16 2026/12/10 08:24:01 claudio Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Henning Brauer <henning@openbsd.org>
@@ -129,6 +129,14 @@ _idlookup(struct n2id_labels *head, uint16_t id)
 	return (&head->labels[id]);
 }
 
+static void
+_free(struct n2id_labels *head, struct n2id_label *label, uint16_t id)
+{
+	bitmap_id_put(&head->bitmap, id);
+	free(label->name);
+	label->name = NULL;
+}
+
 /*
  * Try to convert a name into id. If something fails 0 is returned which
  * is the ID of the empty label.
@@ -172,7 +180,7 @@ _name2id(struct n2id_labels *head, const char *name)
 
 	label = &head->labels[id];
 	if ((label->name = strdup(name)) == NULL) {
-		free(label);
+		_free(head, label, id);
 		return (0);
 	}
 	label->ref++;
@@ -189,14 +197,6 @@ _id2name(struct n2id_labels *head, uint16_t id)
 		return (label->name);
 
 	return ("");
-}
-
-static void
-_free(struct n2id_labels *head, struct n2id_label *label, uint16_t id)
-{
-	bitmap_id_put(&head->bitmap, id);
-	free(label->name);
-	label->name = NULL;
 }
 
 static void
