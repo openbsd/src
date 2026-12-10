@@ -1,4 +1,4 @@
-/*	$OpenBSD: device.h,v 1.74 2026/11/08 08:42:55 miod Exp $	*/
+/*	$OpenBSD: device.h,v 1.75 2026/12/10 11:57:13 kirill Exp $	*/
 /*	$NetBSD: device.h,v 1.15 1996/04/09 20:55:24 cgd Exp $	*/
 
 /*
@@ -61,7 +61,7 @@ enum devclass {
 
 /*
  * Actions for ca_activate.
- * *** SLEEP IS NOT ALLOWED DURING DVACT_SUSPEND or DVACT_RESUME ***
+ * *** SLEEP IS NOT ALLOWED DURING DVACT_SUSPEND, DVACT_RESUME or DVACT_POWERDOWN ***
  */
 #define	DVACT_DEACTIVATE	1	/* deactivate the device */
 #define	DVACT_QUIESCE		2	/* warn the device about suspend */
