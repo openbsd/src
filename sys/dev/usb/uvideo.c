@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvideo.c,v 1.269 2026/12/06 08:25:14 armani Exp $ */
+/*	$OpenBSD: uvideo.c,v 1.270 2026/12/10 10:28:01 mglocker Exp $ */
 
 /*
  * Copyright (c) 2008 Robert Nagy <robert@openbsd.org>
@@ -4169,16 +4169,19 @@ uvideo_dqbuf(void *v, struct v4l2_buffer *dqb)
 	    dqb->memory != V4L2_MEMORY_MMAP)
 		return (EINVAL);
 
-	if (SIMPLEQ_EMPTY(&sc->sc_mmap_q)) {
-		/* mmap queue is empty, block until first frame is queued */
-		error = tsleep_nsec(sc, 0, "vid_mmap", SEC_TO_NSEC(10));
-		if (error)
+	/*
+	 * mmap queue is empty, block until a frame is queued.  Another
+	 * thread may take the frame first, so check the queue again.
+	 */
+	while (SIMPLEQ_EMPTY(&sc->sc_mmap_q)) {
+		error = tsleep_nsec(sc, PCATCH, "vid_mmap", SEC_TO_NSEC(10));
+		if (error == EWOULDBLOCK)
 			return (EINVAL);
+		if (error)
+			return (error);
 	}
 
 	mmap = SIMPLEQ_FIRST(&sc->sc_mmap_q);
-	if (mmap == NULL)
-		panic("uvideo_dqbuf: NULL pointer!");
 
 	bcopy(&mmap->v4l2_buf, dqb, sizeof(struct v4l2_buffer));
 
