@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr.c,v 1.37 2026/12/09 08:17:11 claudio Exp $ */
+/*	$OpenBSD: rtr.c,v 1.38 2026/12/10 12:26:52 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -170,7 +170,7 @@ aspa_set_merge(struct aspa_set *aspa, struct aspa_set *mergeset)
 	/* Add the remainder of providers from either set, if any. */
 	for (; i < mergeset->num; i++) {
 		/* ensure set is sorted the way we expect */
-		if (mergeset->tas[i] <= prev)
+		if (i > 0 && mergeset->tas[i] <= prev)
 			goto unsorted;
 		prev = newtas[num++] = mergeset->tas[i];
 	}
