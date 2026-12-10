@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap.c,v 1.186 2026/11/12 21:58:37 kirill Exp $	*/
+/*	$OpenBSD: uvm_swap.c,v 1.187 2026/12/10 13:32:15 renaud Exp $	*/
 /*	$NetBSD: uvm_swap.c,v 1.40 2000/11/17 11:39:39 mrg Exp $	*/
 
 /*
@@ -943,7 +943,8 @@ swap_on(struct proc *p, struct swapdev *sdp)
 	vref(vp);
 
 #ifdef UVM_SWAP_ENCRYPT
-	if (uvm_doswapencrypt)
+	/* the decrypt bitmap is used once a page has been encrypted */
+	if (uvm_doswapencrypt || swap_encrypt_initialized)
 		uvm_swap_initcrypt(sdp, npages);
 #endif
 	/* now add the new swapdev to the drum and enable. */
