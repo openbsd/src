@@ -1,4 +1,4 @@
-/*	$OpenBSD: exec_elf.c,v 1.209 2026/12/10 15:54:54 deraadt Exp $	*/
+/*	$OpenBSD: exec_elf.c,v 1.210 2026/12/10 16:08:48 deraadt Exp $	*/
 
 /*
  * Copyright (c) 1996 Per Fogelstrom
@@ -217,7 +217,7 @@ elf_load_psection(struct exec_vmcmd_set *vcset, struct vnode *vp,
 	 */
 	if (ph->p_flags & PF_W) {
 		psize = trunc_page(lsize);
-		if (psize > 0)
+		if (psize > 0 || (flags & VMCMD_BASE))
 			NEW_VMCMD2(vcset, vmcmd_map_pagedvn, psize, base, vp,
 			    offset, *prot, flags);
 		if (psize != lsize) {
