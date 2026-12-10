@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_rge.c,v 1.51 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_rge.c,v 1.52 2026/12/10 08:57:53 kevlo Exp $	*/
 
 /*
  * Copyright (c) 2019, 2020, 2023-2026
@@ -92,6 +92,8 @@ int		rge_rx_dma_alloc(struct rge_softc *, struct rge_queues *);
 int		rge_tx_dma_alloc(struct rge_softc *, struct rge_queues *);
 int		rge_newbuf(struct rge_queues *);
 int		rge_rxrinfo(struct rge_softc *, struct if_rxrinfo *);
+uint16_t	rge_get_rx_fifo_empty_r26(struct rge_softc *);
+uint16_t	rge_get_rx_fifo_full_r26(struct rge_softc *);
 void		rge_rx_list_init(struct rge_queues *);
 void		rge_tx_list_init(struct rge_queues *);
 void		rge_fill_rx_ring(struct rge_queues *);
@@ -143,7 +145,7 @@ void		rge_phy_config_mcu(struct rge_softc *, uint16_t);
 void		rge_set_macaddr(struct rge_softc *, const uint8_t *);
 void		rge_get_macaddr(struct rge_softc *, uint8_t *);
 void		rge_hw_init(struct rge_softc *);
-void		rge_hw_reset(struct rge_softc *);
+int		rge_hw_reset(struct rge_softc *);
 void		rge_disable_phy_ocp_pwrsave(struct rge_softc *);
 void		rge_patch_phy_mcu(struct rge_softc *, int);
 void		rge_add_media_types(struct rge_softc *);
@@ -272,10 +274,14 @@ rge_attach(struct device *parent, struct device *self, void *aux)
 	case 0x64900000:
 		sc->rge_type = MAC_R26_1;
 		sc->sc_fwname = RGE_RTL8126_1_FW;
+		sc->sc_linkvec = RGE_LINK_VECTOR_8126;
+		sc->rge_flags |= RGE_FLAG_DESCV2;
 		break;
 	case 0x64a00000:
 		sc->rge_type = MAC_R26_2;
 		sc->sc_fwname = RGE_RTL8126_2_FW;
+		sc->sc_linkvec = RGE_LINK_VECTOR_8126;
+		sc->rge_flags |= RGE_FLAG_DESCV2;
 		break;
 	case 0x68800000:
 		sc->rge_type = MAC_R25D_1;
@@ -296,7 +302,6 @@ rge_attach(struct device *parent, struct device *self, void *aux)
 			sc->rge_type = MAC_R27;
 		sc->sc_fwname = RGE_RTL8127_FW;
 		sc->sc_linkvec = RGE_LINK_VECTOR_8127;
-		sc->rge_min_msix = RGE_MIN_MSIX_VECTORS_8127;
 		sc->rge_flags |= RGE_FLAG_DESCV2;
 		break;
 	default:
@@ -307,12 +312,16 @@ rge_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_nqueues = sc->sc_ntxqs = 1;
 	isr = rge_intr;
 
-	if (RGE_TYPE_R27(sc)) {
+	if (RGE_TYPE_R26(sc) || RGE_TYPE_R27(sc)) {
+		int max_msix = RGE_TYPE_R26(sc) ? RGE_MAX_VECTORS_8126 :
+		    RGE_MAX_VECTORS_8127;
+		int min_msix = RGE_TYPE_R26(sc) ? RGE_MIN_MSIX_VECTORS_8126 :
+		    RGE_MIN_MSIX_VECTORS_8127;
+
 		nmsix = pci_intr_msix_count(pa);
-		if (nmsix >= sc->rge_min_msix) {
+		if (nmsix >= min_msix) {
 			sc->sc_intrmap = intrmap_create(&sc->sc_dev, nmsix,
-			    MIN(RGE_MAX_VECTORS_8127, IF_MAX_VECTORS),
-			    INTRMAP_POWEROF2);
+			    MIN(max_msix, IF_MAX_VECTORS), INTRMAP_POWEROF2);
 			if (sc->sc_intrmap == NULL) {
 				printf(": unable to create interrupt map\n");
 				return;
@@ -334,7 +343,7 @@ rge_attach(struct device *parent, struct device *self, void *aux)
 	if (sc->sc_queues == NULL) {
 		printf(": unable to create queues\n");
 		goto intrunmap;
-        }
+	}
 
 	/*
 	 * Allocate interrupt.
@@ -431,7 +440,7 @@ rge_attachhook(struct device *self)
 	    IFCAP_CSUM_TCPv4 | IFCAP_CSUM_UDPv4 | IFCAP_CSUM_TCPv6 |
 	    IFCAP_CSUM_UDPv6;
 
-	if (RGE_TYPE_R27(sc))
+	if (RGE_TYPE_R26(sc) || RGE_TYPE_R27(sc))
 		ifp->if_capabilities |= IFCAP_TSOv4 | IFCAP_TSOv6;
 #if NVLAN > 0
 	ifp->if_capabilities |= IFCAP_VLAN_HWTAGGING;
@@ -473,8 +482,12 @@ rge_attachhook(struct device *self)
 				    sc->sc_dev.dv_xname, i);
 				goto intrdisestablish;
 			}
-			snprintf(q->q_name, sizeof(q->q_name), "%s:rx%d",
-			    sc->sc_dev.dv_xname, i);
+			if (RGE_TYPE_R26(sc))
+				snprintf(q->q_name, sizeof(q->q_name), "%s:%d",
+				    sc->sc_dev.dv_xname, i);
+			else
+				snprintf(q->q_name, sizeof(q->q_name),
+				    "%s:rx%d", sc->sc_dev.dv_xname, i);
 
 			q->q_ihc = pci_intr_establish_cpu(sc->sc_pc, ih,
 			    IPL_NET | IPL_MPSAFE,
@@ -494,12 +507,12 @@ rge_attachhook(struct device *self)
 		struct rge_queues *q = &sc->sc_queues[i];
 		struct rge_tx *tx = &q->q_tx;
 
-		q->q_tx_index = RGE_TX_VECTOR_8127(i);
+		q->q_tx_index = RGE_TYPE_R26(sc) ? i : RGE_TX_VECTOR_8127(i);
 		task_set(&q->q_task, rge_txstart, q);
 		tx->rge_tx_ifq = ifq;
 		ifq->ifq_softc = q;
 
-		if (sc->sc_intrmap) {
+		if (!RGE_TYPE_R26(sc) && sc->sc_intrmap) {
 			if (pci_intr_map_msix(pa, q->q_tx_index, &ih)) {
 				printf("%s: unable to map msi-x vector %d\n",
 				    sc->sc_dev.dv_xname, i);
@@ -662,6 +675,8 @@ rge_intr_queue(void *arg)
 
 	if (ISSET(ifp->if_flags, IFF_RUNNING)) {
 		rge_rxeof(q);
+		if (RGE_TYPE_R26(sc) && q->q_index < sc->sc_ntxqs)
+			rge_txeof(q);
 		claimed = 1;
 	}
 
@@ -1018,14 +1033,18 @@ rge_init(struct ifnet *ifp)
 
 	if (RGE_TYPE_R26(sc) || RGE_TYPE_R27(sc)) {
 		if (sc->rge_flags & RGE_FLAG_DESCV2)
-			RGE_SETBIT_1(sc, 0xd8, 0x02);
+			RGE_SETBIT_1(sc, RGE_RXDESC_TYPE_CTRL, 0x02);
 		else
-			RGE_CLRBIT_1(sc, 0xd8, 0x02);
+			RGE_CLRBIT_1(sc, RGE_RXDESC_TYPE_CTRL, 0x02);
 		if (RGE_TYPE_R27(sc)) {
 			RGE_MAC_CLRBIT(sc, 0xe00c, 0x1000);
 			RGE_MAC_CLRBIT(sc, 0xc0c2, 0x0040);
 		}
 	}
+
+	if (RGE_TYPE_R26(sc))
+		RGE_CLRBIT_1(sc, RGE_RXDESC_TYPE_CTRL,
+		    RGE_RXDESC_TYPE_CTRL_DROP_CRC_EN);
 
 	val = rge_read_mac_ocp(sc, 0xe614);
 	val &= RGE_TYPE_R27(sc) ? ~0x0f00 : ~0x0700;
@@ -1105,10 +1124,13 @@ rge_init(struct ifnet *ifp)
 	}
 
 	/* Config interrupt type. */
-	if (RGE_TYPE_R27(sc)) {
+	if (RGE_TYPE_R26(sc) || RGE_TYPE_R27(sc)) {
 		val = RGE_READ_1(sc, RGE_INT_CFG0);
-		val &= ~(RGE_INT_CFG0_EN | RGE_INT_CFG0_AUTO_CLEAR_IMR |
-		    RGE_INT_CFG0_AVOID_MISS_INTR);
+		val &= ~RGE_INT_CFG0_EN;
+		if (RGE_TYPE_R27(sc)) {
+			val &= ~(RGE_INT_CFG0_AUTO_CLEAR_IMR |
+			    RGE_INT_CFG0_AVOID_MISS_INTR);
+		}
 		if (sc->rge_flags & RGE_FLAG_MULTIVEC)
 			val |= RGE_INT_CFG0_EN;
 		RGE_WRITE_1(sc, RGE_INT_CFG0, val);
@@ -1136,10 +1158,12 @@ rge_init(struct ifnet *ifp)
 
 	if (sc->rge_flags & RGE_FLAG_MULTIVEC) {
 		for (i = 0; i < sc->sc_nqueues; i++) {
+			val = RGE_TYPE_R26(sc) ?
+			    RGE_TIMER_VALUE : RGE_TIMER_VALUE_V2;
 			RGE_WRITE_1(sc, RGE_RX_MULTIVEC_INTMITI(i),
-			    RGE_TIMER_VALUE);
+			    val);
 			RGE_WRITE_1(sc, RGE_TX_MULTIVEC_INTMITI(i),
-			    RGE_TIMER_VALUE);
+			    val);
 		}
 	}
 
@@ -1710,6 +1734,29 @@ rge_rxrinfo(struct rge_softc *sc, struct if_rxrinfo *ifri)
         return (error);
 }
 
+uint16_t
+rge_get_rx_fifo_empty_r26(struct rge_softc *sc)
+{
+	struct ifnet *ifp = &sc->sc_arpcom.ac_if;
+
+	if (ifp->if_mtu < 9500)
+		return (0x107c);
+	else
+		return (((77033 - ifp->if_mtu) >> 4) & 0xffff);
+}
+
+uint16_t
+rge_get_rx_fifo_full_r26(struct rge_softc *sc)
+{
+	struct ifnet *ifp = &sc->sc_arpcom.ac_if;
+	uint32_t magic;
+
+	magic = ifp->if_mtu < 9500 ? 14447 : 4947;
+	magic += ifp->if_mtu * (ifp->if_mtu < 9500 ? 1 : 2);
+
+	return ((magic >> 4) & 0xffff);
+}
+
 void
 rge_rx_list_init(struct rge_queues *q)
 {
@@ -1854,7 +1901,7 @@ rge_free_tx_ring(struct rge_softc *sc, struct rge_queues *q)
 	ifq_barrier(q->q_tx.rge_tx_ifq);
 	ifq_clr_oactive(q->q_tx.rge_tx_ifq);
 
-	if (sc->sc_intrmap)
+	if (!RGE_TYPE_R26(sc) && sc->sc_intrmap)
 		intr_barrier(q->q_tx_ihc);
 
 	/* Free the TX list buffers. */
@@ -2401,9 +2448,10 @@ rge_chipinit(struct rge_softc *sc)
 		return (error);
 	rge_set_phy_power(sc, 1);
 	rge_hw_init(sc);
-	rge_hw_reset(sc);
 
-	return (0);
+	error = rge_hw_reset(sc);
+
+	return (error);
 }
 
 void
@@ -2743,54 +2791,59 @@ rge_mac_config_ext_mcu(struct rge_softc *sc, enum rge_mac_type type)
 
 	mcodever = rge_mcu_get_bin_version(macp, sc->rge_nmac);
 
-	if (type == MAC_R26_1) {
-		if (sc->rge_mcodever != mcodever) {
-			/* Switch to page 0. */
-			rge_switch_mcu_ram_page(sc, 0);
+	if (sc->rge_mcodever != mcodever) {
+		/* Switch to page 0. */
+		rge_switch_mcu_ram_page(sc, 0);
+
+		if (type == MAC_R26_1) {
 			for (i = 0; i < sc->rge_nmac; i++)
 				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
+		} else if (type == MAC_R26_2) {
+			for (i = 0; i < 256; i++)
+				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
+			/* Switch to page 1. */
+			rge_switch_mcu_ram_page(sc, 1);
+			for (; i < sc->rge_nmac; i++)
+				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
+		} else {
+			for (i = 0; i < 256; i++)
+				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
+			/* Switch to page 1. */
+			rge_switch_mcu_ram_page(sc, 1);
+			for (; i < 512; i++)
+				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
+			/* Switch to page 2. */
+			rge_switch_mcu_ram_page(sc, 2);
+			for (; i < sc->rge_nmac; i++)
+				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
 		}
+
+		/* Write microcode version. */
+		rge_mcu_set_version(sc, mcodever);
+	}
+
+	if (type == MAC_R26_1) {
 		rge_write_mac_ocp(sc, 0xfc26, 0x8000);
+		rge_write_mac_ocp(sc, 0xfc28, 0x00fe);
+		rge_write_mac_ocp(sc, 0xfc2a, 0x4a14);
 		rge_write_mac_ocp(sc, 0xfc2c, 0x2360);
 		rge_write_mac_ocp(sc, 0xfc2e, 0x14a4);
 		rge_write_mac_ocp(sc, 0xfc30, 0x415e);
 		rge_write_mac_ocp(sc, 0xfc32, 0x41e4);
 		rge_write_mac_ocp(sc, 0xfc34, 0x4280);
 		rge_write_mac_ocp(sc, 0xfc36, 0x234a);
-		rge_write_mac_ocp(sc, 0xfc48, 0x00fc);
+		rge_write_mac_ocp(sc, 0xfc48, 0x00ff);
 	} else if (type == MAC_R26_2) {
-		if (sc->rge_mcodever != mcodever) {
-			/* Switch to page 0. */
-			rge_switch_mcu_ram_page(sc, 0);
-			for (i = 0; i < 256; i++)
-				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
-		    	/* Switch to page 1. */
-			rge_switch_mcu_ram_page(sc, 1);
-			for (; i < sc->rge_nmac; i++)
-				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
-		}
 		rge_write_mac_ocp(sc, 0xfc26, 0x8000);
+		rge_write_mac_ocp(sc, 0xfc28, 0x00fe);
+		rge_write_mac_ocp(sc, 0xfc2a, 0x55de);
 		rge_write_mac_ocp(sc, 0xfc2c, 0x14a4);
 		rge_write_mac_ocp(sc, 0xfc2e, 0x4176);
 		rge_write_mac_ocp(sc, 0xfc30, 0x41fc);
 		rge_write_mac_ocp(sc, 0xfc32, 0x4298);
 		rge_write_mac_ocp(sc, 0xfc3a, 0x234a);
-		rge_write_mac_ocp(sc, 0xfc48, 0x023c);
+		rge_write_mac_ocp(sc, 0xfc48, 0x023f);
 	} else {
-		if (sc->rge_mcodever != mcodever) {
-			/* Switch to page 0. */
-			rge_switch_mcu_ram_page(sc, 0);
-			for (i = 0; i < 256; i++)
-				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
-		    	/* Switch to page 1. */
-			rge_switch_mcu_ram_page(sc, 1);
-			for (; i < 512; i++)
-				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
-		    	/* Switch to page 2. */
-			rge_switch_mcu_ram_page(sc, 2);
-			for (; i < sc->rge_nmac; i++)
-				rge_write_mac_ocp(sc, macp[i].reg, macp[i].val);
-		}
 		rge_write_mac_ocp(sc, 0xfc26, 0x8000);
 		rge_write_mac_ocp(sc, 0xfc28, 0x1520);
 		rge_write_mac_ocp(sc, 0xfc2a, 0x41e0);
@@ -2803,10 +2856,7 @@ rge_mac_config_ext_mcu(struct rge_softc *sc, enum rge_mac_type type)
 		rge_write_mac_ocp(sc, 0xfc3c, 0x1598);
 		rge_write_mac_ocp(sc, 0xfc48, 0x04ff);
 	}
-
-	/* Write microcode version. */
-	rge_mcu_set_version(sc, mcodever);
-};
+}
 
 uint64_t
 rge_mcu_get_bin_version(const struct rge_pair *macp, uint16_t entries)
@@ -3481,7 +3531,7 @@ rge_phy_config_mac_r26_1(struct rge_softc *sc)
 	val = rge_read_phy_ocp(sc, 0xb87e) & ~0xff00;
 	rge_write_phy_ocp(sc, 0xb87e, val | 0x0400);
 	RGE_PHY_SETBIT(sc, 0xa654, 0x0800);
-	RGE_PHY_CLRBIT(sc, 0xa654, 0x0003);
+	RGE_PHY_CLRBIT(sc, 0xa65a, 0x0003);
 	rge_write_phy_ocp(sc, 0xac3a, 0x5851);
 	val = rge_read_phy_ocp(sc, 0xac3c) & ~0xd000;
 	rge_write_phy_ocp(sc, 0xac3c, val | 0x2000);
@@ -3576,10 +3626,10 @@ rge_phy_config_mac_r26_2(struct rge_softc *sc)
 	static const uint16_t mac_cfg3_b87e_value[] =
 	    { 0x03ed, 0x03ff, 0x0009, 0x03fe, 0x000b, 0x0021, 0x03f7,
 	      0x03b8, 0x03e0, 0x0049, 0x0049, 0x03e0, 0x03b8, 0x03f7,
-	      0x0021, 0x000b, 0x03fe, 0x0009, 0x03ff, 0x03ed, 0x82a0,
-	      0x000e, 0x03fe, 0x03ed, 0x0006, 0x001a, 0x03f1, 0x03d8,
-	      0x0023, 0x0054, 0x0322, 0x00dd, 0x03ab, 0x03dc, 0x0027,
-	      0x000e, 0x03e5, 0x03f9, 0x0012, 0x0001, 0x03f1 };
+	      0x0021, 0x000b, 0x03fe, 0x0009, 0x03ff, 0x03ed, 0x000e,
+	      0x03fe, 0x03ed, 0x0006, 0x001a, 0x03f1, 0x03d8, 0x0023,
+	      0x0054, 0x0322, 0x00dd, 0x03ab, 0x03dc, 0x0027, 0x000e,
+	      0x03e5, 0x03f9, 0x0012, 0x0001, 0x03f1 };
 
 	rge_phy_config_mcu(sc, RGE_MAC_R26_2_RCODE_VER);
 
@@ -3692,6 +3742,7 @@ rge_phy_config_mac_r26_2(struct rge_softc *sc)
 	rge_write_phy_ocp(sc, 0xb87c, 0x80ef);
 	val = rge_read_phy_ocp(sc, 0xb87e) & ~0xff00;
 	rge_write_phy_ocp(sc, 0xb87e, val | 0x0c00);
+	rge_write_phy_ocp(sc, 0xb87c, 0x82a0);
 	for (; i < nitems(mac_cfg3_b87e_value); i++)
 		rge_write_phy_ocp(sc, 0xb87e, mac_cfg3_b87e_value[i]);
 	RGE_PHY_SETBIT(sc, 0xa430, 0x0003);
@@ -4218,19 +4269,23 @@ rge_hw_init(struct rge_softc *sc)
 		rge_disable_phy_ocp_pwrsave(sc);
 
 	/* Set PCIe uncorrectable error status. */
-	rge_write_csi(sc, 0x108,
-	    rge_read_csi(sc, 0x108) | 0x00100000);
+	pci_conf_write(sc->sc_pc, sc->sc_tag, 0x108,
+	    pci_conf_read(sc->sc_pc, sc->sc_tag, 0x108) | 0x00100000);
 }
 
-void
+int
 rge_hw_reset(struct rge_softc *sc)
 {
+	int error;
+
 	/* Disable interrupts */
 	if (sc->rge_flags & RGE_FLAG_MULTIVEC) {
 		RGE_WRITE_4(sc, RGE_IMR_CLR_V2, 0xffffffff);
-		RGE_WRITE_4(sc, RGE_IMR_V4, 0xffffffff);
 		RGE_WRITE_4(sc, RGE_ISR_V2, 0xffffffff);
-		RGE_WRITE_4(sc, RGE_ISR_V4, 0xffffffff);
+		if (RGE_TYPE_R27(sc)) {
+			RGE_WRITE_4(sc, RGE_IMR_V4, 0xffffffff);
+			RGE_WRITE_4(sc, RGE_ISR_V4, 0xffffffff);
+		}
 	} else {
 		RGE_WRITE_4(sc, RGE_IMR, 0);
 		RGE_WRITE_4(sc, RGE_ISR, RGE_READ_4(sc, RGE_ISR));
@@ -4242,7 +4297,9 @@ rge_hw_reset(struct rge_softc *sc)
 	RGE_WRITE_4(sc, RGE_TIMERINT2, 0);
 	RGE_WRITE_4(sc, RGE_TIMERINT3, 0);
 
-	rge_reset(sc);
+	error = rge_reset(sc);
+
+	return (error);
 }
 
 void
@@ -4479,8 +4536,13 @@ rge_exit_oob(struct rge_softc *sc)
 			break;
 	}
 
-	rge_write_mac_ocp(sc, 0xc0aa, 0x07d0);
-	rge_write_mac_ocp(sc, 0xc0a6, 0x01b5);
+	if (RGE_TYPE_R26(sc)) {
+		rge_write_mac_ocp(sc, 0xc0aa, rge_get_rx_fifo_empty_r26(sc));
+		rge_write_mac_ocp(sc, 0xc0a6, rge_get_rx_fifo_full_r26(sc));
+	} else {
+		rge_write_mac_ocp(sc, 0xc0aa, 0x07d0);
+		rge_write_mac_ocp(sc, 0xc0a6, 0x01b5);
+	}
 	rge_write_mac_ocp(sc, 0xc01e, 0x5555);
 
 	for (i = 0; i < 10; i++) {

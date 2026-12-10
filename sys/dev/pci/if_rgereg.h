@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_rgereg.h,v 1.22 2026/11/20 02:46:15 kevlo Exp $	*/
+/*	$OpenBSD: if_rgereg.h,v 1.23 2026/12/10 08:57:53 kevlo Exp $	*/
 
 /*
  * Copyright (c) 2019, 2020, 2025, 2026
@@ -59,6 +59,7 @@
 #define RGE_DLLPR			0x00d0
 #define RGE_TWICMD			0x00d2
 #define RGE_MCUCMD			0x00d3
+#define RGE_RXDESC_TYPE_CTRL		0x00d8
 #define RGE_RXMAXSIZE			0x00da
 #define RGE_CPLUSCMD			0x00e0
 #define RGE_IM				0x00e2
@@ -223,6 +224,9 @@
 #define RGE_MCUCMD_RXFIFO_EMPTY	0x10
 #define RGE_MCUCMD_TXFIFO_EMPTY	0x20
 #define RGE_MCUCMD_IS_OOB	0x80
+
+/* Flags for register RGE_RXDESC_TYPE_CTRL */
+#define RGE_RXDESC_TYPE_CTRL_DROP_CRC_EN	0x01
 
 /* Flags for register RGE_CPLUSCMD */
 #define RGE_CPLUSCMD_RXCSUM	0x0020
@@ -509,10 +513,13 @@ struct rge_queues {
 	struct task		q_task;
 };
 
+#define RGE_MAX_VECTORS_8126		4
 #define RGE_MAX_VECTORS_8127		8
 
 #define RGE_TX_VECTOR_8127(i)		(8 + (i))
+#define RGE_LINK_VECTOR_8126		21
 #define RGE_LINK_VECTOR_8127		29
+#define RGE_MIN_MSIX_VECTORS_8126	22
 #define RGE_MIN_MSIX_VECTORS_8127	30
 
 /* Ram version */
@@ -546,7 +553,8 @@ enum rge_mac_type {
 	((sc)->rge_type == MAC_R27 || (sc)->rge_type == MAC_R27ATF)
 
 #define RGE_TIMEOUT		100
-#define RGE_TIMER_VALUE		19
+#define RGE_TIMER_VALUE		38
+#define RGE_TIMER_VALUE_V2	19
 
 #define RGE_RSS_KEY_SIZE	40
 #define RGE_RSS_MAX_INDTBL_SIZE	128
@@ -581,8 +589,6 @@ struct rge_softc {
 	struct intrmap		*sc_intrmap;
 	const char		*sc_fwname;
 	enum rge_mac_type	rge_type;
-
-	uint16_t		rge_min_msix;
 
 	struct rge_queues	*sc_queues;
 	int			sc_nqueues;
