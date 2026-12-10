@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_rib.c,v 1.306 2026/09/24 18:41:29 claudio Exp $ */
+/*	$OpenBSD: rde_rib.c,v 1.307 2026/12/10 20:06:45 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Claudio Jeker <claudio@openbsd.org>
@@ -430,10 +430,10 @@ rib_remove(struct rib_entry *re)
 	if (RB_REMOVE(rib_tree, rib_tree(re_rib(re)), re) == NULL)
 		log_warnx("rib_remove: remove failed.");
 
-	pt_unref(re->prefix);
 	if (!TAILQ_EMPTY(&re->pq_head))
 		fatalx("rib entry removed with pending updates");
 
+	pt_unref(re->prefix);
 	free(re);
 	rdemem.rib_cnt--;
 }
