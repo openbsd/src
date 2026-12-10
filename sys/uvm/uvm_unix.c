@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_unix.c,v 1.73 2024/01/17 22:22:25 kurt Exp $	*/
+/*	$OpenBSD: uvm_unix.c,v 1.74 2026/12/10 10:29:40 kettenis Exp $	*/
 /*	$NetBSD: uvm_unix.c,v 1.18 2000/09/13 15:00:25 thorpej Exp $	*/
 
 /*
@@ -311,7 +311,9 @@ uvm_coredump_walkmap(struct proc *p, uvm_coredump_setup_cb *setup,
 			 * Multiple refs currently, so take another and
 			 * treat it as a single segment
 			 */
+			amap_lock(entry->aref.ar_amap, RW_WRITE);
 			entry->aref.ar_amap->am_ref++;
+			amap_unlock(entry->aref.ar_amap);
 			refed_amaps++;
 		}
 
@@ -361,7 +363,9 @@ uvm_coredump_walkmap(struct proc *p, uvm_coredump_setup_cb *setup,
 		if (entry->aref.ar_amap != NULL &&
 		    entry->aref.ar_amap->am_ref > 1) {
 			/* multiple refs, so we need to drop one */
+			amap_lock(entry->aref.ar_amap, RW_WRITE);
 			entry->aref.ar_amap->am_ref--;
+			amap_unlock(entry->aref.ar_amap);
 			refed_amaps--;
 		}
 	}
@@ -377,7 +381,9 @@ cleanup:
 					continue;
 				if (! uvm_should_coredump(p, entry))
 					continue;
+				amap_lock(entry->aref.ar_amap, RW_WRITE);
 				entry->aref.ar_amap->am_ref--;
+				amap_unlock(entry->aref.ar_amap);
 				if (refed_amaps-- == 0)
 					break;
 			}
