@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.56 2026/02/17 03:28:41 deraadt Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.57 2026/12/10 15:18:11 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -76,10 +76,9 @@ char malloc_conf[16];
  * uvm_sysctl: sysctl hook into UVM system.
  */
 int
-uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
-    size_t newlen, struct proc *p)
+uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
+    void *newp, size_t newlen, struct proc *p)
 {
-	struct process *pr = p->p_p;
 	struct vmtotal vmtotals;
 	struct uvmexp uexp;
 	int rv, t;
@@ -100,10 +99,14 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	}
 
 	switch (name[0]) {
-	case VM_LOADAVG:
-		return (sysctl_rdstruct(oldp, oldlenp, newp, &averunnable,
-		    sizeof(averunnable)));
+	case VM_LOADAVG: {
+		struct loadavg buf;
 
+		memcpy(&buf, &averunnable, sizeof(buf));
+
+		return (sysctl_rdstruct(oldp, oldlenp, newp,
+		    &buf, sizeof(buf)));
+	}
 	case VM_METER:
 		uvm_total(&vmtotals);
 		return (sysctl_rdstruct(oldp, oldlenp, newp, &vmtotals,
@@ -117,10 +120,13 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	case VM_NKMEMPAGES:
 		return (sysctl_rdint(oldp, oldlenp, newp, nkmempages));
 
-	case VM_PSSTRINGS:
-		return (sysctl_rdstruct(oldp, oldlenp, newp, &pr->ps_strings,
-		    sizeof(pr->ps_strings)));
+	case VM_PSSTRINGS: {
+		struct process *pr = p->p_p;
+		vaddr_t buf = pr->ps_strings;
 
+		return (sysctl_rdstruct(oldp, oldlenp, newp,
+		    &buf, sizeof(buf)));
+	}
 	case VM_ANONMIN:
 		t = uvmexp.anonminpct;
 		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
@@ -166,13 +172,37 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	case VM_USPACE:
 		return (sysctl_rdint(oldp, oldlenp, newp, USPACE));
 
-	case VM_MALLOC_CONF:
-		return (sysctl_string(oldp, oldlenp, newp, newlen,
-		    malloc_conf, sizeof(malloc_conf)));
+	case VM_MALLOC_CONF: {
+		char buf[sizeof(malloc_conf)];
+
+		strlcpy(buf, malloc_conf, sizeof(buf));
+		rv = sysctl_string(oldp, oldlenp, newp, newlen,
+		    buf, sizeof(buf));
+
+		if (rv == 0 && newp) {
+			strlcpy(malloc_conf, buf, sizeof(malloc_conf));
+		}
+
+		return (rv);
+	}
 	default:
 		return (EOPNOTSUPP);
 	}
 	/* NOTREACHED */
+}
+
+int
+uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
+    void *newp, size_t newlen, struct proc *p)
+{
+	int error;
+
+	KERNEL_LOCK();
+	error = uvm_sysctl_locked(name, namelen, oldp, oldlenp,
+	    newp, newlen, p);
+	KERNEL_UNLOCK();
+
+	return (error);
 }
 
 /*

@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap_encrypt.c,v 1.25 2026/08/13 21:08:17 kettenis Exp $	*/
+/*	$OpenBSD: uvm_swap_encrypt.c,v 1.26 2026/12/10 15:18:11 mvs Exp $	*/
 
 /*
  * Copyright 1999 Niels Provos <provos@citi.umich.edu>
@@ -62,6 +62,7 @@ int uvm_doswapencrypt = 1;
 u_int uvm_swpkeyscreated = 0;
 u_int uvm_swpkeysdeleted = 0;
 
+struct rwlock swap_encrypt_lock = RWLOCK_INITIALIZER("swenclk");
 int swap_encrypt_initialized = 0;
 
 int
@@ -87,9 +88,12 @@ swap_encrypt_ctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		 * initialize state for swap devices that have been
 		 * added.
 		 */
+		rw_enter_write(&swap_encrypt_lock);
 		if (doencrypt)
 			uvm_swap_initcrypt_all();
 		uvm_doswapencrypt = doencrypt;
+		rw_exit_write(&swap_encrypt_lock);
+
 		return (0);
 	}
 	case SWPENC_CREATED:
