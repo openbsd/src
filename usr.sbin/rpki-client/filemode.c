@@ -1,4 +1,4 @@
-/*	$OpenBSD: filemode.c,v 1.102 2026/12/09 09:11:23 tb Exp $ */
+/*	$OpenBSD: filemode.c,v 1.103 2026/12/10 08:37:54 job Exp $ */
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -644,6 +644,9 @@ proc_parser_file(char *file, unsigned char *in_buf, size_t len)
 		json_do_finish();
 	else {
 		printf("\n");
+
+		if (verbose)
+			print_visualhash(filehash, sizeof(filehash), type);
 
 		if (aia != NULL && status) {
 			print_signature_path(cert->crldp, aia, a);

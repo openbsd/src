@@ -1,7 +1,8 @@
-/*	$OpenBSD: print.c,v 1.88 2026/12/09 11:36:25 job Exp $ */
+/*	$OpenBSD: print.c,v 1.89 2026/12/10 08:37:54 job Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
+ * Copyright (c) 2008 Alexander von Gernler <grunk@pestilenz.org>
  *
  * Permission to use, copy, modify, and distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -974,4 +975,136 @@ ccr_print(struct ccr *ccr)
 
 	if (ccr->brks_hash != NULL)
 		print_ccr_rkstate(ccr);
+}
+
+static const char *
+rtype_name(enum rtype type)
+{
+	switch (type) {
+	case RTYPE_ASPA:
+		return "ASPA";
+	case RTYPE_CCR:
+		return "CCR";
+	case RTYPE_CER:
+		return "CER";
+	case RTYPE_CRL:
+		return "CRL";
+	case RTYPE_MFT:
+		return "MFT";
+	case RTYPE_ROA:
+		return "ROA";
+	case RTYPE_RSC:
+		return "RSC";
+	case RTYPE_TAL:
+		return "TAL";
+	default:
+		return "???";
+	}
+}
+
+/*
+ * Generate drunken bishop visualisation for a given hash.
+ * https://www.dirk-loss.de/sshvis/drunken_bishop.pdf
+ */
+
+#define	MINIMUM(a, b)	(((a) < (b)) ? (a) : (b))
+#define	MAXIMUM(a, b)	(((a) > (b)) ? (a) : (b))
+#define	INDENT		26
+#define	FLDBASE		8
+#define	FLDSIZE_Y	(FLDBASE + 1)
+#define	FLDSIZE_X	(FLDBASE * 2 + 1)
+
+void
+print_visualhash(unsigned char *dgst_raw, size_t dgst_raw_len, enum rtype type)
+{
+	char *augmentation_string = " .o+=*BOX@%&#/^SE";
+	char *vishash, *p, title[FLDSIZE_X], footer[FLDSIZE_X];
+	u_char field[FLDSIZE_X][FLDSIZE_Y];
+	size_t i, tlen, flen;
+	u_int b;
+	int x, y, r;
+	size_t len = strlen(augmentation_string) - 1;
+
+	vishash = calloc((FLDSIZE_X + 3 + INDENT), (FLDSIZE_Y + 2));
+	if (vishash == NULL)
+		errx(1, NULL);
+
+	/* initialize field */
+	memset(field, 0, FLDSIZE_X * FLDSIZE_Y * sizeof(char));
+	x = FLDSIZE_X / 2;
+	y = FLDSIZE_Y / 2;
+
+	/* process raw digest */
+	for (i = 0; i < dgst_raw_len; i++) {
+		int input;
+
+		/* each byte conveys four 2-bit move commands */
+		input = dgst_raw[i];
+		for (b = 0; b < 4; b++) {
+			/* evaluate 2 bit, rest is shifted later */
+			x += (input & 0x1) ? 1 : -1;
+			y += (input & 0x2) ? 1 : -1;
+
+			/* assure we are still in bounds */
+			x = MAXIMUM(x, 0);
+			y = MAXIMUM(y, 0);
+			x = MINIMUM(x, FLDSIZE_X - 1);
+			y = MINIMUM(y, FLDSIZE_Y - 1);
+
+			/* augment the field */
+			if (field[x][y] < len - 2)
+				field[x][y]++;
+			input = input >> 2;
+		}
+	}
+
+	/* mark starting point and end point */
+	field[FLDSIZE_X / 2][FLDSIZE_Y / 2] = len - 1;
+	field[x][y] = len;
+
+	/* assemble title */
+	r = snprintf(title, sizeof(title), "[ %s ]", rtype_name(type));
+	tlen = (r <= 0) ? 0 : strlen(title);
+
+	/* output upper border */
+	p = vishash;
+	*p++ = '+';
+	for (i = 0; i < (FLDSIZE_X - tlen) / 2; i++)
+		*p++ = '-';
+	memcpy(p, title, tlen);
+	p += tlen;
+	for (i += tlen; i < FLDSIZE_X; i++)
+		*p++ = '-';
+	*p++ = '+';
+	*p++ = '\n';
+
+	/* output content */
+	for (y = 0; y < FLDSIZE_Y; y++) {
+		for (i = 0; i < INDENT; i++)
+			*p++ = ' ';
+		*p++ = '|';
+		for (x = 0; x < FLDSIZE_X; x++)
+			*p++ = augmentation_string[MINIMUM(field[x][y], len)];
+		*p++ = '|';
+		*p++ = '\n';
+	}
+
+	/* assemble footer */
+	r = snprintf(footer, sizeof(footer), "[SHA-256]");
+	flen = (r <= 0) ? 0 : strlen(footer);
+
+	/* output the lower border */
+	for (i = 0; i < INDENT; i++)
+		*p++ = ' ';
+	*p++ = '+';
+	for (i = 0; i < (FLDSIZE_X - flen) / 2; i++)
+		*p++ = '-';
+	memcpy(p, footer, flen);
+	p += flen;
+	for (i += flen; i < FLDSIZE_X; i++)
+		*p++ = '-';
+	*p++ = '+';
+
+	printf("Visual hash:              %s\n", vishash);
+	free(vishash);
 }

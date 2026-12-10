@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.342 2026/12/07 13:03:59 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.343 2026/12/10 08:37:54 job Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -951,6 +951,7 @@ void		 mft_print(const struct cert *, const struct mft *);
 void		 roa_print(const struct cert *, const struct roa *);
 void		 rsc_print(const struct cert *, const struct rsc *);
 void		 aspa_print(const struct cert *, const struct aspa *);
+void		 print_visualhash(unsigned char *, size_t, enum rtype);
 
 /* RTRx */
 
