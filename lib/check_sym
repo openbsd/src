@@ -1,5 +1,5 @@
 #!/bin/ksh
-#  $OpenBSD: check_sym,v 1.16 2026/05/18 23:36:50 kirill Exp $
+#  $OpenBSD: check_sym,v 1.17 2026/12/10 00:45:52 tb Exp $
 #
 # Copyright (c) 2016,2019,2022 Philip Guenther <guenther@openbsd.org>
 #
@@ -77,11 +77,6 @@
 #	The elf format is infinitely extendable, but check_sym only
 #	handles a few weirdnesses.  Running it on or against new archs
 #	may result in meaningless results.
-#
-#  BUGS
-#	While the author stills find the intermediate files useful,
-#	most people won't.  By default they should be placed in a
-#	temp directory and removed.
 #
 
 get_lib_name()
