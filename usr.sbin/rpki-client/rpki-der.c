@@ -1,4 +1,4 @@
-/*	$OpenBSD: rpki-der.c,v 1.6 2026/12/04 15:00:56 job Exp $ */
+/*	$OpenBSD: rpki-der.c,v 1.7 2026/12/10 19:33:09 tb Exp $ */
 
 /*
  * Copyright (c) 2026 Theo Buehler <tb@openbsd.org>
@@ -149,4 +149,37 @@ cbs_get_asid(CBS *cbs, uint32_t *out)
 
 	*out = asid;
 	return 1;
+}
+
+int
+cbs_get_unused_bits(CBS *cbs, uint8_t *out_unused)
+{
+	uint8_t unused, last;
+	int ret = 0;
+
+	/* X.690, 8.6.2.2: unused bit count must be in [0,7]. */
+	if (!CBS_get_u8(cbs, &unused))
+		goto err;
+	if (unused > 7)
+		goto err;
+
+	/* X.690, 8.6.2.3: empty bit string must have unused bit count of 0. */
+	if (CBS_len(cbs) == 0) {
+		if (unused == 0)
+			goto done;
+		goto err;
+	}
+
+	/* X.690, 11.2.1: all unused bits must be set to 0. */
+	if (!CBS_peek_last_u8(cbs, &last))
+		goto err;
+	if ((last & ((1 << unused) - 1)) != 0)
+		goto err;
+
+ done:
+	*out_unused = unused;
+
+	ret = 1;
+ err:
+	return ret;
 }
