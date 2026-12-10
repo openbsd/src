@@ -1,4 +1,4 @@
-# $OpenBSD: RAMDISK,v 1.244 2026/12/09 06:59:42 phessler Exp $
+# $OpenBSD: RAMDISK,v 1.245 2026/12/10 20:21:14 mglocker Exp $
 
 machine		arm64
 maxusers	4
@@ -269,6 +269,7 @@ sdmmc*		at dwmshc?
 # Qualcomm SoCs
 qcaoss*		at fdt?
 qcdwusb*	at fdt?
+qcgcc*		at fdt? early 1
 qcgeniqup*	at fdt?
 qcgpio*		at acpi?
 qcgpio*		at fdt? early 1
