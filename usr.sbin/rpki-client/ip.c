@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.42 2026/12/01 14:34:15 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.43 2026/12/10 20:06:24 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -24,7 +24,9 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "bytestring.h"
 #include "extern.h"
+#include "rpki-der.h"
 
 #define	PREFIX_SIZE(x)	(((x) + 7) / 8)
 
@@ -560,4 +562,562 @@ sbgp_parse_ipaddrblocks(const char *fn, const IPAddrBlocks *addrs,
 	free(ips);
 
 	return 0;
+}
+
+static const uint8_t iana_afi_ipv4[] = {
+	0x00, 0x01,
+};
+
+static const uint8_t iana_afi_ipv6[] = {
+	0x00, 0x02,
+};
+
+static int
+ip_parse_afi(CBS *cbs, enum afi *out_afi)
+{
+	if (CBS_mem_equal(cbs, iana_afi_ipv4, sizeof(iana_afi_ipv4))) {
+		*out_afi = AFI_IPV4;
+		return 1;
+	}
+	if (CBS_mem_equal(cbs, iana_afi_ipv6, sizeof(iana_afi_ipv6))) {
+		*out_afi = AFI_IPV6;
+		return 1;
+	}
+	return 0;
+}
+
+static int
+ip_parse_inherit(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
+    size_t count)
+{
+	CBS value;
+	struct cert_ip *ip;
+
+	if (!CBS_get_asn1(addr, &value, CBS_ASN1_NULL) ||
+	    CBS_len(&value) > 0) {
+		warnx("%s: RFC 3779, 2.3.3.5: malformed inherit element", fn);
+		return 0;
+	}
+	if (CBS_len(addr) > 0) {
+		warnx("%s: RFC 3779, 2.3.3.5: trailing garbage in inherit "
+		    "element ", fn);
+		return 0;
+	}
+
+	assert(count == 1);
+
+	ip = &ips[0];
+	ip->afi = afi;
+	ip->type = CERT_IP_INHERIT;
+
+	return 1;
+}
+
+static const uint8_t max_ip_addr[] = {
+	0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+	0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+};
+
+/*
+ * If count > 0, compare last = &ips[count - 1] with ip = &ips[count]. Ensure
+ * there is a gap between them by checking that ip->min > last->max + 1.
+ */
+static int
+ip_addr_allowed(struct cert_ip *ips, size_t count)
+{
+	const struct cert_ip *last, *ip;
+	uint8_t gap[16];
+	int i, length;
+
+	if (count == 0)
+		return 1;
+
+	last = &ips[count - 1];
+	ip = &ips[count];
+
+	length = ip->afi == AFI_IPV4 ? 4 : 16;
+
+	/* There is no gap after the maximum possible address. */
+	if (memcmp(last->max, max_ip_addr, length) == 0)
+		return 0;
+
+	memcpy(gap, last->max, length);
+	for (i = length - 1; i >= 0; i--) {
+		if (++gap[i] != 0)
+			break;
+	}
+
+	return memcmp(ip->min, gap, length) > 0;
+}
+
+static int
+ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
+    size_t count)
+{
+	CBS val;
+	struct cert_ip *ip;
+	struct ip_addr *prefix;
+	size_t length, sz;
+	uint8_t unused, last;
+
+	if (!CBS_get_asn1(addr, &val, CBS_ASN1_BITSTRING)) {
+		warnx("%s: RFC 3779, section 2.3.3: malformed IP Prefix", fn);
+		return 0;
+	}
+
+	/*
+	 * In the RFC 3779 encoding, the prefix length is the same as the bit
+	 * length of the BIT STRING (see section 2.1.2). cbs_get_unused_bits()
+	 * ensures the DER encoding is correct. On success the bit length is
+	 * CBS_len(&val) * 8 - unused, where unused is between 0 and 7.
+	 */
+	if (!cbs_get_unused_bits(&val, &unused)) {
+		warnx("%s: RFC 3779, section 2.3.3: incorrect unused bits", fn);
+		return 0;
+	}
+
+	length = afi == AFI_IPV4 ? 4 : 16;
+	if (CBS_len(&val) > length) {
+		warnx("%s: RFC 3779, section 2.2.3.8: IP prefix too long", fn);
+		return 0;
+	}
+
+	ip = &ips[count];
+
+	ip->afi = afi;
+	ip->type = CERT_IP_ADDR;
+
+	/* XXX - remove */
+	prefix = &ip->ip;
+	if (!CBS_write_bytes(&val, prefix->addr, sizeof(prefix->addr), NULL)) {
+		warnx("%s: RFC 3779, section 2.2.3.8: failed to write prefix",
+		    fn);
+		return 0;
+	}
+	prefix->prefixlen = CBS_len(&val) * 8 - unused;
+
+	/*
+	 * Expand the prefix in val into ip->min and ip->max.
+	 * ip->min is simply a copy of the prefix, zero padded to full length.
+	 * ip->max has all bits that aren't covered by the BIT STRING set to 1.
+	 */
+
+	if (!CBS_write_bytes(&val, ip->min, sizeof(ip->min), NULL)) {
+		warnx("%s: RFC 3779, section 2.2.3.8: failed to write min", fn);
+		return 0;
+	}
+
+	/*
+	 * If val is empty, cbs_get_unused_bits() has ensured that unused == 0
+	 * and we thus have 0/0 or ::/0.
+	 */
+	if (CBS_len(&val) == 0) {
+		memset(ip->max, 0xff, length);
+		goto check;
+	}
+
+	/*
+	 * The last octet in val may have unused bits which we need to set to 1
+	 * in max. Remove that octet from val so we can combine it with as many
+	 * ones as needed.
+	 */
+	if (!CBS_get_last_u8(&val, &last)) {
+		warnx("%s: RFC 3779, section 2.3.3.8: failed to decode prefix",
+		    fn);
+		return 0;
+	}
+
+	/* Write out the full octets remaining in val (if any). */
+	if (!CBS_write_bytes(&val, ip->max, sizeof(ip->max), &sz)) {
+		warnx("%s: RFC 3779, section 2.2.3.8: failed to write max", fn);
+		return 0;
+	}
+
+	assert(sz < length);
+	ip->max[sz++] = last | ((1 << unused) - 1);
+
+	for (; sz < length; sz++)
+		ip->max[sz] = 0xff;
+
+ check:
+
+	if (!ip_addr_allowed(ips, count)) {
+		warnx("%s: RFC 3779, section 2.2.3.6: IP addresses not ordered",
+		    fn);
+		return 0;
+	}
+
+	return 1;
+}
+
+static int
+ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
+    size_t count)
+{
+	CBS range, min, max;
+	struct cert_ip *ip;
+	struct ip_addr *rmin, *rmax;
+	size_t length, sz;
+	uint8_t unused_min, unused_max, last;
+
+	/* RFC 3779, 2.2.3: an addressRange is a SEQUENCE of two BIT STRINGs. */
+	if (!CBS_get_asn1(cbs, &range, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 3779, 2.2.3.9: malformed addressRange", fn);
+		return 0;
+	}
+	if (!CBS_get_asn1(&range, &min, CBS_ASN1_BITSTRING)) {
+		warnx("%s: RFC 3779, 2.2.3.9: malformed addressRange min", fn);
+		return 0;
+	}
+	if (!CBS_get_asn1(&range, &max, CBS_ASN1_BITSTRING)) {
+		warnx("%s: RFC 3779, 2.2.3.9: malformed addressRange max", fn);
+		return 0;
+	}
+	if (CBS_len(&range) > 0) {
+		warnx("%s: RFC 3779, 2.2.3.9: trailing garbage in "
+		    "addressRange", fn);
+		return 0;
+	}
+
+	if (!cbs_get_unused_bits(&min, &unused_min)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: incorrect unused bits"
+		    "in min", fn);
+		return 0;
+	}
+	if (!cbs_get_unused_bits(&max, &unused_max)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: incorrect unused bits"
+		    "in max", fn);
+		return 0;
+	}
+
+	length = afi == AFI_IPV4 ? 4 : 16;
+	if (CBS_len(&min) > length || CBS_len(&max) > length) {
+		warnx("%s: RFC 3779, section 2.3.3.9: IP min/max too long", fn);
+		return 0;
+	}
+
+	if (CBS_peek_last_u8(&min, &last)) {
+		if ((last & (1 << unused_min)) == 0) {
+			warnx("%s: RFC 3779, 2.3.3.9: not all zero bits "
+			    "removed from min", fn);
+			return 0;
+		}
+	}
+	if (CBS_peek_last_u8(&max, &last)) {
+		if ((last & (1 << unused_max)) != 0) {
+			warnx("%s: RFC 3779, 2.3.3.9: not all one bits "
+			    "removed from max", fn);
+			return 0;
+		}
+	}
+
+	ip = &ips[count];
+	ip->afi = afi;
+	ip->type = CERT_IP_RANGE;
+
+	/* XXX - remove */
+	rmin = &ip->range.min;
+	rmin->prefixlen = CBS_len(&min) * 8 - unused_min;
+	if (!CBS_write_bytes(&min, rmin->addr, sizeof(rmin->addr), NULL)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: failed to write min", fn);
+		return 0;
+	}
+
+	/* XXX - remove */
+	rmax = &ip->range.max;
+	rmax->prefixlen = CBS_len(&min) * 8 - unused_max;
+	if (!CBS_write_bytes(&max, rmax->addr, sizeof(rmax->addr), NULL)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: failed to write max", fn);
+		return 0;
+	}
+
+	/*
+	 * The min bit string needs to be padded with 0 to full length, so just
+	 * write it out. The max bit string needs padding with ones like in the
+	 * prefix case.  XXX - deduplicate with ip_parse_addr().
+	 */
+
+	if (!CBS_write_bytes(&min, ip->min, sizeof(ip->min), NULL)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: failed to write min", fn);
+		return 0;
+	}
+
+	/* If max is empty, the upper bound is all ones. */
+	if (CBS_len(&max) == 0) {
+		memset(ip->max, 0xff, length);
+		goto check;
+	}
+
+	if (!CBS_get_last_u8(&max, &last)) {
+		warnx("%s: RFC 3779, section 2.3.3.8: failed to decode max",
+		    fn);
+		return 0;
+	}
+
+	if (!CBS_write_bytes(&max, ip->max, sizeof(ip->max), &sz)) {
+		warnx("%s: RFC 3779, section 2.2.3.8: failed to write max", fn);
+		return 0;
+	}
+
+	assert(sz < length);
+	ip->max[sz++] = last | ((1 << unused_max) - 1);
+
+	for (; sz < length; sz++)
+		ip->max[sz] = 0xff;
+
+ check:
+	/* XXX - check that range is not a prefix. */
+
+	if (memcmp(ip->min, ip->max, length) >= 0) {
+		warnx("%s: RFC 3779, section 2.2.3.9: inverted range", fn);
+		return 0;
+	}
+
+	if (!ip_addr_allowed(ips, count)) {
+		warnx("%s: RFC 3779, section 2.2.3.6: IP addresses not ordered",
+		    fn);
+		return 0;
+	}
+
+	return 1;
+}
+
+/*
+ * IPAddressFamily     ::= SEQUENCE {    -- AFI & optional SAFI --
+ *    addressFamily        OCTET STRING (SIZE (2..3)),
+ *    ipAddressChoice      IPAddressChoice }
+ */
+static int
+ip_get_addresses(const char *fn, CBS *af, enum afi *out_afi, CBS *out_addrs,
+    size_t *out_num_addrs)
+{
+	CBS afi, addrs, aors;
+	size_t num;
+	unsigned int tag;
+
+	if (!CBS_get_asn1(af, &afi, CBS_ASN1_OCTETSTRING)) {
+		warnx("%s: RFC 3779, section 2.2.3: addressFamily not OCTET "
+		    "STRING", fn);
+		return 0;
+	}
+	if (!ip_parse_afi(&afi, out_afi)) {
+		warnx("%s: RFC 6487, section 4.8.10: unsupported AFI", fn);
+		return 0;
+	}
+
+	/*
+	 * IPAddressChoice     ::= CHOICE {
+	 *    inherit              NULL, -- inherit from issuer --
+	 *    addressesOrRanges    SEQUENCE OF IPAddressOrRange }
+	 */
+	if (!CBS_get_any_asn1_element(af, &addrs, &tag, NULL)) {
+		warnx("%s: RFC 3779, section 2.2.3: malformed IPAddressChoice",
+		    fn);
+		return 0;
+	}
+	if (CBS_len(af) > 0) {
+		warnx("%s: RFC 3779, section 2.2.3: trailing garbage in "
+		    "IPAddressChoice", fn);
+		return 0;
+	}
+
+	if (tag == CBS_ASN1_NULL) {
+		CBS_dup(&addrs, out_addrs);
+		*out_num_addrs = 1;
+		return 1;
+	}
+	if (tag != CBS_ASN1_SEQUENCE) {
+		warnx("%s: RFC 3779, section 2.2.3: malformed IPAddressChoice",
+		    fn);
+		return 0;
+	}
+
+	CBS_dup(&addrs, out_addrs);
+
+	if (!CBS_get_asn1(&addrs, &aors, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 3779, section 2.2.3.6: "
+		    "malformed addressesOrRanges", fn);
+		return 0;
+	}
+
+	num = 0;
+	while (CBS_len(&aors) > 0) {
+		if (++num >= MAX_IP_SIZE) {
+			warnx("%s: too many IP address entries: limit %d",
+			    fn, MAX_IP_SIZE);
+			return 0;
+		}
+
+		/* IPAddressOrRange is a CHOICE of a BIT STRING or a SEQUENCE */
+		if (!CBS_get_any_asn1_element(&aors, NULL, &tag, NULL)) {
+			warnx("%s: RFC 3779, section 2.2.3.6: "
+			    "malformed IPAddressOrRange", fn);
+			return 0;
+		}
+		if (tag != CBS_ASN1_BITSTRING && tag != CBS_ASN1_SEQUENCE) {
+			warnx("%s: RFC 3779, section 2.2.3.6: "
+			    "malformed IPAddressOrRange", fn);
+			return 0;
+		}
+	}
+
+	if (num == 0) {
+		warnx("%s: RFC 6487, section 4.8.10: empty addressesOrRanges",
+		    fn);
+		return 0;
+	}
+
+	*out_num_addrs = num;
+
+	return 1;
+}
+
+static int
+ip_parse_addresses(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
+    size_t num)
+{
+	CBS aors;
+	size_t count;
+	unsigned int tag;
+
+	if (num == 0)
+		return 1;
+
+	if (CBS_peek_asn1_tag(cbs, CBS_ASN1_NULL))
+		return ip_parse_inherit(fn, cbs, afi, ips, num);
+
+	if (!CBS_get_asn1(cbs, &aors, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 3779, section 2.2.3.6: "
+		    "malformed addressesOrRanges", fn);
+		return 0;
+	}
+
+	count = 0;
+	while (CBS_len(&aors) > 0) {
+		CBS aor;
+
+		if (!CBS_get_any_asn1_element(&aors, &aor, &tag, NULL)) {
+			warnx("%s: RFC 3779, 2.2.3: malformed IPAddressOrRange",
+			    fn);
+			return 0;
+		}
+
+		assert(count < num);
+		assert(tag == CBS_ASN1_BITSTRING || tag == CBS_ASN1_SEQUENCE);
+
+		if (tag == CBS_ASN1_BITSTRING) {
+			if (!ip_parse_addr(fn, &aor, afi, ips, count))
+				return 0;
+		} else if (CBS_ASN1_SEQUENCE) {
+			if (!ip_parse_range(fn, &aor, afi, ips, count))
+				return 0;
+		}
+
+		count++;
+	}
+
+	assert(count == num);
+
+	return 1;
+}
+
+int
+ip_addrblocks_parse(const char *fn, const uint8_t *der, size_t len,
+    struct cert_ip **out_ips, size_t *out_num_ips)
+{
+	CBS cbs, child, ipv4, ipv6;
+	struct cert_ip *ips = NULL;
+	size_t num_ipv4 = 0, num_ipv6 = 0;
+	int rc = 0;
+
+	assert(*out_ips == NULL && *out_num_ips == 0);
+
+	CBS_init(&cbs, der, len);
+
+	/*
+	 * RFC 3779, section 2.2.3:
+	 *
+	 * IPAddrBlocks        ::= SEQUENCE OF IPAddressFamily
+	 */
+	if (!CBS_get_asn1(&cbs, &child, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 3779, section 2.2.3: malformed IPAddrBlocks",
+		    fn);
+		goto out;
+	}
+
+	/*
+	 * Per RFC 6487, 4.8.10, we MUST have IPv4 and/or IPv6, nothing else.
+	 * RFC 3779 2.2.3.3 requires that IPv4 precedes IPv6.
+	 */
+	while (CBS_len(&child) > 0) {
+		CBS af, addrs;
+		size_t num_addrs;
+		enum afi afi;
+
+		if (!CBS_get_asn1(&child, &af, CBS_ASN1_SEQUENCE)) {
+			warnx("%s: RFC 3779, section 2.2.3, malformed "
+			    "IPAddressFamily", fn);
+			goto out;
+		}
+		if (!ip_get_addresses(fn, &af, &afi, &addrs, &num_addrs))
+			goto out;
+
+		assert(afi == AFI_IPV4 || afi == AFI_IPV6);
+		assert(num_addrs > 0);
+
+		if (afi == AFI_IPV4) {
+			if (num_ipv6 > 0) {
+				warnx("%s: RFC 3779 section 2.2.3.3: "
+				    "IPv6 must not precede IPv4", fn);
+				goto out;
+			}
+			if (num_ipv4 > 0) {
+				warnx("%s: RFC 3779 section 2.2.3.3: "
+				    "IPv4 appears twice", fn);
+				goto out;
+			}
+
+			CBS_dup(&addrs, &ipv4);
+			num_ipv4 = num_addrs;
+		} else {
+			if (num_ipv6 > 0) {
+				warnx("%s: RFC 6487 section 2.2.3.3: "
+				    "IPv6 appears twice", fn);
+				goto out;
+			}
+
+			CBS_dup(&addrs, &ipv6);
+			num_ipv6 = num_addrs;
+		}
+	}
+
+	if (num_ipv4 + num_ipv6 == 0) {
+		warnx("%s: empty IPAddrBlocks", fn);
+		goto out;
+	}
+
+	if (num_ipv4 + num_ipv6 >= MAX_IP_SIZE) {
+		warnx("%s: too many IP address entries: limit %d",
+		    fn, MAX_IP_SIZE);
+		goto out;
+	}
+
+	if ((ips = calloc(num_ipv4 + num_ipv6, sizeof(ips[0]))) == NULL)
+		err(1, NULL);
+
+	if (!ip_parse_addresses(fn, &ipv4, AFI_IPV4, &ips[0], num_ipv4))
+		goto out;
+	if (!ip_parse_addresses(fn, &ipv6, AFI_IPV6, &ips[num_ipv4], num_ipv6))
+		goto out;
+
+	*out_ips = ips;
+	ips = NULL;
+	*out_num_ips = num_ipv4 + num_ipv6;
+
+	rc = 1;
+
+ out:
+	free(ips);
+
+	return rc;
 }

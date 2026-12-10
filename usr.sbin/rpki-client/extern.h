@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.343 2026/12/10 08:37:54 job Exp $ */
+/*	$OpenBSD: extern.h,v 1.344 2026/12/10 20:06:24 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -793,6 +793,8 @@ int		 ip_addr_check_covered(enum afi, const unsigned char *,
 		    const unsigned char *, const struct cert_ip *, size_t);
 int		 ip_cert_compose_ranges(struct cert_ip *);
 void		 ip_warn(const char *, const char *, const struct cert_ip *);
+int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
+		    struct cert_ip **, size_t *);
 
 int		 sbgp_addr(const char *, struct cert_ip *, size_t *,
 		    enum afi, const ASN1_BIT_STRING *);
