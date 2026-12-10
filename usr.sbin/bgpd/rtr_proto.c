@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.58 2026/12/09 08:17:11 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.59 2026/12/10 09:34:01 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -611,19 +611,12 @@ rtr_parse_notify(struct rtr_session *rs, struct ibuf *pdu)
 {
 	struct rtr_notify notify;
 
-	/* ignore SERIAL_NOTIFY during startup */
-	if (rs->state == RTR_STATE_NEGOTIATION)
-		return 0;
-
 	if (ibuf_get(pdu, &notify, sizeof(notify)) == -1)
 		goto badlen;
 
-	/* set session_id if not yet happened */
-	if (rs->session_id == -1)
-		rs->session_id = ntohs(notify.hdr.session_id);
-
-	if (rtr_check_session_id(rs, rs->session_id, &notify.hdr, pdu) == -1)
-		return -1;
+	/* ignore SERIAL_NOTIFY during startup */
+	if (rs->state == RTR_STATE_NEGOTIATION)
+		return 0;
 
 	if (rs->state != RTR_STATE_ESTABLISHED) {
 		log_warnx("rtr %s: received %s: while in state %s (ignored)",
@@ -631,6 +624,13 @@ rtr_parse_notify(struct rtr_session *rs, struct ibuf *pdu)
 		    rtr_statenames[rs->state]);
 		return 0;
 	}
+
+	/* set session_id if not yet happened */
+	if (rs->session_id == -1)
+		rs->session_id = ntohs(notify.hdr.session_id);
+
+	if (rtr_check_session_id(rs, rs->session_id, &notify.hdr, pdu) == -1)
+		return -1;
 
 	rtr_fsm(rs, RTR_EVNT_SERIAL_NOTIFY);
 	return 0;
@@ -649,18 +649,18 @@ rtr_parse_cache_response(struct rtr_session *rs, struct ibuf *pdu)
 	if (ibuf_get(pdu, &resp, sizeof(resp)) == -1)
 		goto badlen;
 
+	if (rs->state != RTR_STATE_ESTABLISHED) {
+		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: out of context",
+		    log_rtr_type(CACHE_RESPONSE));
+		return -1;
+	}
+
 	/* set session_id if not yet happened */
 	if (rs->session_id == -1)
 		rs->session_id = ntohs(resp.hdr.session_id);
 
 	if (rtr_check_session_id(rs, rs->session_id, &resp.hdr, pdu) == -1)
 		return -1;
-
-	if (rs->state != RTR_STATE_ESTABLISHED) {
-		rtr_send_error(rs, pdu, CORRUPT_DATA, "%s: out of context",
-		    log_rtr_type(CACHE_RESPONSE));
-		return -1;
-	}
 
 	rtr_fsm(rs, RTR_EVNT_CACHE_RESPONSE);
 	return 0;
