@@ -1,4 +1,4 @@
-/* $OpenBSD: netcat.c,v 1.242 2026/12/10 11:51:08 tb Exp $ */
+/* $OpenBSD: netcat.c,v 1.243 2026/12/10 15:56:30 tb Exp $ */
 /*
  * Copyright (c) 2001 Eric Jackson <ericj@monkey.org>
  * Copyright (c) 2015 Bob Beck.  All rights reserved.
@@ -579,9 +579,14 @@ main(int argc, char *argv[])
 		/* Allow only one connection at a time, but stay alive. */
 		for (;;) {
 			if (family != AF_UNIX) {
+				int ns;
+
+				ns = local_listen(host, uport, hints);
+				if (ns == -1)
+					err(1, NULL);
 				if (s != -1)
 					close(s);
-				s = local_listen(host, uport, hints);
+				s = ns;
 			}
 			if (s == -1)
 				err(1, NULL);
