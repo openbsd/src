@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_input.c,v 1.265 2026/12/06 14:53:06 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_input.c,v 1.266 2026/12/10 18:09:15 armani Exp $	*/
 /*	$NetBSD: ieee80211_input.c,v 1.24 2004/05/31 11:12:24 dyoung Exp $	*/
 
 /*-
@@ -379,8 +379,13 @@ ieee80211_inputm(struct ifnet *ifp, struct mbuf *m, struct ieee80211_node *ni,
 		    IEEE80211_QOS_ACK_POLICY_BA ||
 		    (qos & IEEE80211_QOS_ACK_POLICY_MASK) ==
 		    IEEE80211_QOS_ACK_POLICY_NORMAL)) {
-			/* go through A-MPDU reordering */
+			/*
+			 * Go through A-MPDU reordering. An EAPOL frame may
+			 * disassociate the node.
+			 */
+			ni = ieee80211_ref_node(ni);
 			ieee80211_input_ba(ic, m, ni, tid, rxi, ml);
+			ieee80211_release_node(ic, ni);
 			return;	/* don't free m! */
 		} else if (ba_state == IEEE80211_BA_REQUESTED &&
 		    (qos & IEEE80211_QOS_ACK_POLICY_MASK) ==
@@ -390,8 +395,11 @@ ieee80211_inputm(struct ifnet *ifp, struct mbuf *m, struct ieee80211_node *ni,
 			 * block ack agreement was requested but not
 			 * yet confirmed by us should still contribute
 			 * to the sequence number for this tid.
+			 * An EAPOL frame may disassociate the node.
 			 */
+			ni = ieee80211_ref_node(ni);
 			ieee80211_input_ba(ic, m, ni, tid, rxi, ml);
+			ieee80211_release_node(ic, ni);
 			return;	/* don't free m! */
 		}
 	}
@@ -893,6 +901,10 @@ ieee80211_input_ba(struct ieee80211com *ic, struct mbuf *m,
 			    (ba->ba_winstart + count) & 0xfff, ml);
 			ieee80211_input_ba_flush(ic, ni, ba, ml);
 		}
+		if (ba->ba_state == IEEE80211_BA_INIT) {
+			m_freem(m);
+			return;
+		}
 	}
 	/* WinStartB <= SN <= WinEndB */
 
@@ -930,23 +942,34 @@ ieee80211_input_ba_seq(struct ieee80211com *ic, struct ieee80211_node *ni,
 	struct ifnet *ifp = &ic->ic_if;
 	struct ieee80211_rx_ba *ba = &ni->ni_rx_ba[tid];
 	struct ieee80211_frame *wh;
+	struct ieee80211_rxinfo *rxi = NULL;
+	struct mbuf *m = NULL;
 	uint16_t seq;
 	int i = 0;
 
+	/*
+	 * The node can be disassociated if an EAPOL frame is received (failed
+	 * group key updates or TKIP MIC failures).
+	 */
+	ni = ieee80211_ref_node(ni);
 	while (i++ < ba->ba_winsize) {
 		/* gaps may exist */
-		if (ba->ba_buf[ba->ba_head].m != NULL) {
-			wh = mtod(ba->ba_buf[ba->ba_head].m,
-			    struct ieee80211_frame *);
+		m = ba->ba_buf[ba->ba_head].m;
+		if (m != NULL) {
+			wh = mtod(m, struct ieee80211_frame *);
 			KASSERT(ieee80211_has_seq(wh));
 			seq = letoh16(*(u_int16_t *)wh->i_seq) >>
 			    IEEE80211_SEQ_SEQ_SHIFT;
 			if (!SEQ_LT(seq, max_seq))
 				break;
-			ieee80211_inputm(ifp, ba->ba_buf[ba->ba_head].m,
-			    ni, &ba->ba_buf[ba->ba_head].rxi, ml);
+			rxi = &ba->ba_buf[ba->ba_head].rxi;
 			ba->ba_buf[ba->ba_head].m = NULL;
 			ba->ba_gapwait--;
+			ieee80211_inputm(ifp, m, ni, rxi, ml);
+			if (ba->ba_state == IEEE80211_BA_INIT) {
+				ieee80211_release_node(ic, ni);
+				return;
+			}
 		} else
 			ic->ic_stats.is_ht_rx_ba_frame_lost++;
 		ba->ba_head = (ba->ba_head + 1) % IEEE80211_BA_MAX_WINSZ;
@@ -954,6 +977,7 @@ ieee80211_input_ba_seq(struct ieee80211com *ic, struct ieee80211_node *ni,
 		ba->ba_winstart = (ba->ba_winstart + 1) & 0xfff;
 	}
 	ba->ba_winend = (ba->ba_winstart + ba->ba_winsize - 1) & 0xfff;
+	ieee80211_release_node(ic, ni);
 }
 
 /* Flush a consecutive sequence of frames from the reorder buffer. */
@@ -963,17 +987,28 @@ ieee80211_input_ba_flush(struct ieee80211com *ic, struct ieee80211_node *ni,
 
 {
 	struct ifnet *ifp = &ic->ic_if;
+	struct ieee80211_rxinfo *rxi = NULL;
+	struct mbuf *m = NULL;
+
+	if (ba->ba_state == IEEE80211_BA_INIT)
+		return;
 
 	/* Do not re-arm the gap timeout if we made no progress. */
 	if (ba->ba_buf[ba->ba_head].m == NULL)
 		return;
 
 	/* pass reordered MPDUs up to the next MAC process */
-	while (ba->ba_buf[ba->ba_head].m != NULL) {
-		ieee80211_inputm(ifp, ba->ba_buf[ba->ba_head].m, ni,
-		    &ba->ba_buf[ba->ba_head].rxi, ml);
+	/* an EAPOL frame may disassociate the node */
+	ni = ieee80211_ref_node(ni);
+	while ((m = ba->ba_buf[ba->ba_head].m) != NULL) {
+		rxi = &ba->ba_buf[ba->ba_head].rxi;
 		ba->ba_buf[ba->ba_head].m = NULL;
 		ba->ba_gapwait--;
+		ieee80211_inputm(ifp, m, ni, rxi, ml);
+		if (ba->ba_state == IEEE80211_BA_INIT) {
+			ieee80211_release_node(ic, ni);
+			return;
+		}
 
 		ba->ba_head = (ba->ba_head + 1) % IEEE80211_BA_MAX_WINSZ;
 		/* move window forward */
@@ -985,6 +1020,7 @@ ieee80211_input_ba_flush(struct ieee80211com *ic, struct ieee80211_node *ni,
 		timeout_del(&ba->ba_gap_to);
 	if (ba->ba_gapwait)
 		timeout_add_msec(&ba->ba_gap_to, IEEE80211_BA_GAP_TIMEOUT);
+	ieee80211_release_node(ic, ni);
 }
 
 /* 
@@ -1044,6 +1080,8 @@ ieee80211_ba_move_window(struct ieee80211com *ic, struct ieee80211_node *ni,
 {
 	struct ifnet *ifp = &ic->ic_if;
 	struct ieee80211_rx_ba *ba = &ni->ni_rx_ba[tid];
+	struct ieee80211_rxinfo *rxi = NULL;
+	struct mbuf *m = NULL;
 	int count;
 
 	/* assert(WinStartB <= SSN) */
@@ -1051,13 +1089,20 @@ ieee80211_ba_move_window(struct ieee80211com *ic, struct ieee80211_node *ni,
 	count = (ssn - ba->ba_winstart) & 0xfff;
 	if (count > ba->ba_winsize)	/* no overlap */
 		count = ba->ba_winsize;
+	/* an EAPOL frame may disassociate the node */
+	ni = ieee80211_ref_node(ni);
 	while (count-- > 0) {
 		/* gaps may exist */
-		if (ba->ba_buf[ba->ba_head].m != NULL) {
-			ieee80211_inputm(ifp, ba->ba_buf[ba->ba_head].m, ni,
-			    &ba->ba_buf[ba->ba_head].rxi, ml);
+		m = ba->ba_buf[ba->ba_head].m;
+		if (m != NULL) {
+			rxi = &ba->ba_buf[ba->ba_head].rxi;
 			ba->ba_buf[ba->ba_head].m = NULL;
 			ba->ba_gapwait--;
+			ieee80211_inputm(ifp, m, ni, rxi, ml);
+			if (ba->ba_state == IEEE80211_BA_INIT) {
+				ieee80211_release_node(ic, ni);
+				return;
+			}
 		} else
 			ic->ic_stats.is_ht_rx_ba_frame_lost++;
 		ba->ba_head = (ba->ba_head + 1) % IEEE80211_BA_MAX_WINSZ;
@@ -1067,6 +1112,7 @@ ieee80211_ba_move_window(struct ieee80211com *ic, struct ieee80211_node *ni,
 	ba->ba_winend = (ba->ba_winstart + ba->ba_winsize - 1) & 0xfff;
 
 	ieee80211_input_ba_flush(ic, ni, ba, ml);
+	ieee80211_release_node(ic, ni);
 }
 
 void
@@ -1333,8 +1379,17 @@ ieee80211_amsdu_decap(struct ieee80211com *ic, struct mbuf *m,
 		m_adj(m, pad);
 	}
 	
-	while ((n = ml_dequeue(&subframes)) != NULL)
+	/* an EAPOL frame may disassociate the node */
+	ni = ieee80211_ref_node(ni);
+	while ((n = ml_dequeue(&subframes)) != NULL) {
+		if (ni->ni_state == IEEE80211_STA_COLLECT) {
+			m_freem(n);
+			ml_purge(&subframes);
+			break;
+		}
 		ieee80211_enqueue_data(ic, n, ni, mcast, ml);
+	}
+	ieee80211_release_node(ic, ni);
 
 	m_freem(m);
 }
