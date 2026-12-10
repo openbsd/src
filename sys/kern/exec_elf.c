@@ -1,4 +1,4 @@
-/*	$OpenBSD: exec_elf.c,v 1.208 2026/10/13 12:24:11 deraadt Exp $	*/
+/*	$OpenBSD: exec_elf.c,v 1.209 2026/12/10 15:54:54 deraadt Exp $	*/
 
 /*
  * Copyright (c) 1996 Per Fogelstrom
@@ -383,6 +383,10 @@ elf_load_file(struct proc *p, char *path, struct exec_package *epp)
 
 	if (elf_check_header(&eh) || eh.e_type != ET_DYN) {
 		error = ENOEXEC;
+		goto bad1;
+	}
+	if (vp->v_writecount != 0) {
+		error = ETXTBSY;
 		goto bad1;
 	}
 
