@@ -1,4 +1,4 @@
-/* $OpenBSD: netcat.c,v 1.241 2026/10/31 03:42:10 tb Exp $ */
+/* $OpenBSD: netcat.c,v 1.242 2026/12/10 11:51:08 tb Exp $ */
 /*
  * Copyright (c) 2001 Eric Jackson <ericj@monkey.org>
  * Copyright (c) 2015 Bob Beck.  All rights reserved.
@@ -647,7 +647,7 @@ main(int argc, char *argv[])
 				if (!usetls)
 					readwrite(connfd, NULL);
 				if (tls_cctx)
-					timeout_tls(s, tls_cctx, tls_close);
+					timeout_tls(connfd, tls_cctx, tls_close);
 				close(connfd);
 				tls_free(tls_cctx);
 			}
