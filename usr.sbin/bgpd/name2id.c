@@ -1,4 +1,4 @@
-/*	$OpenBSD: name2id.c,v 1.16 2026/12/10 08:24:01 claudio Exp $ */
+/*	$OpenBSD: name2id.c,v 1.17 2026/12/10 08:30:34 claudio Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Henning Brauer <henning@openbsd.org>
@@ -124,6 +124,9 @@ _idlookup(struct n2id_labels *head, uint16_t id)
 		return (NULL);
 
 	if (id >= head->labelslen)
+		return (NULL);
+
+	if (head->labels[id].name == NULL)
 		return (NULL);
 
 	return (&head->labels[id]);
