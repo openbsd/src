@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_adjout.c,v 1.23 2026/12/03 13:58:14 claudio Exp $ */
+/*	$OpenBSD: rde_adjout.c,v 1.24 2026/12/10 21:35:56 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004, 2025 Claudio Jeker <claudio@openbsd.org>
@@ -791,6 +791,10 @@ adjout_prefix_collect(struct pt_entry *pte)
 		memset(&pte->adjout[i], 0, sizeof(pte->adjout[0]) * j);
 	pte->adjoutlen = i;
 
+	/* finally drop the references the pte may get freed doing so */
+	for (i = 0; i < j; i++)
+		pt_unref(pte);
+
 	rdemem.adjout_prefix_cnt -= j;
 }
 
@@ -856,6 +860,9 @@ adjout_prefix_alloc(struct pt_entry *pte, uint32_t path_id_tx)
 	p->attrs = NULL;
 	p->path_id_tx = path_id_tx;
 	bitmap_init(&p->peermap);
+
+	/* and take a pte reference so it stays around */
+	pt_ref(pte);
 
 	pte->adjoutlen++;
 	rdemem.adjout_prefix_cnt++;
