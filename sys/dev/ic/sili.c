@@ -1,4 +1,4 @@
-/*	$OpenBSD: sili.c,v 1.63 2026/12/06 17:17:10 deraadt Exp $ */
+/*	$OpenBSD: sili.c,v 1.64 2026/12/11 17:34:04 kirill Exp $ */
 
 /*
  * Copyright (c) 2007 David Gwynne <dlg@openbsd.org>
@@ -273,6 +273,9 @@ sili_resume(struct sili_softc *sc)
 	sili_write(sc, SILI_REG_GC, 0x0);
 
 	for (i = 0; i < sc->sc_nports; i++) {
+		if (sc->sc_ports[i].sp_ccbs == NULL)
+			continue;
+
 		if (sili_ata_probe(sc, i, 0) == ATA_PORT_T_PM) {
 			struct sili_port *sp = &sc->sc_ports[i];
 			for (j = 0; j < sp->sp_pmp_ports; j++) {
