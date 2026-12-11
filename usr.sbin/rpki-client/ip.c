@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.45 2026/12/11 15:38:20 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.46 2026/12/11 20:00:34 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -265,8 +265,6 @@ ip_addr_range_print(const struct ip_addr_range *range,
 	ip.afi = afi;
 	ip.type = CERT_IP_RANGE;
 	ip.range = *range;
-	if (!ip_cert_compose_ranges(&ip))
-		errx(1, "failed to compose ranges");
 
 	if (inet_ntop(af, ip.min, min, sizeof(min)) == NULL)
 		err(1, "inet_ntop");
@@ -276,47 +274,6 @@ ip_addr_range_print(const struct ip_addr_range *range,
 	ret = snprintf(buf, bufsz, "%s--%s", min, max);
 	if (ret < 0 || (size_t)ret >= bufsz)
 		err(1, "malformed IP address");
-}
-
-/*
- * Given the addresses (range or IP) in cert_ip, fill in the "min" and
- * "max" fields with the minimum and maximum possible IP addresses given
- * those ranges (or singleton prefixed range).
- * This does nothing if CERT_IP_INHERIT.
- * Returns zero on failure (misordered ranges), non-zero on success.
- */
-int
-ip_cert_compose_ranges(struct cert_ip *p)
-{
-	size_t sz;
-
-	switch (p->type) {
-	case CERT_IP_ADDR:
-		sz = PREFIX_SIZE(p->ip.prefixlen);
-		memset(p->min, 0x0, sizeof(p->min));
-		memcpy(p->min, p->ip.addr, sz);
-		memset(p->max, 0xff, sizeof(p->max));
-		memcpy(p->max, p->ip.addr, sz);
-		if (sz > 0 && p->ip.prefixlen % 8 != 0)
-			p->max[sz - 1] |= (1 << (8 - p->ip.prefixlen % 8)) - 1;
-		break;
-	case CERT_IP_RANGE:
-		memset(p->min, 0x0, sizeof(p->min));
-		sz = PREFIX_SIZE(p->range.min.prefixlen);
-		memcpy(p->min, p->range.min.addr, sz);
-		memset(p->max, 0xff, sizeof(p->max));
-		sz = PREFIX_SIZE(p->range.max.prefixlen);
-		memcpy(p->max, p->range.max.addr, sz);
-		if (sz > 0 && p->range.max.prefixlen % 8 != 0)
-			p->max[sz - 1] |=
-			    (1 << (8 - p->range.max.prefixlen % 8)) - 1;
-		break;
-	default:
-		return 1;
-	}
-
-	sz = p->afi == AFI_IPV4 ? 4 : 16;
-	return memcmp(p->min, p->max, sz) <= 0;
 }
 
 void

@@ -1,4 +1,4 @@
-/*	$Id: test-ip.c,v 1.12 2025/10/23 05:26:25 tb Exp $ */
+/*	$Id: test-ip.c,v 1.13 2026/12/11 20:00:34 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -35,6 +35,47 @@ int outformats;
 int verbose;
 int filemode;
 int experimental;
+
+/*
+ * Given the addresses (range or IP) in cert_ip, fill in the "min" and
+ * "max" fields with the minimum and maximum possible IP addresses given
+ * those ranges (or singleton prefixed range).
+ * This does nothing if CERT_IP_INHERIT.
+ * Returns zero on failure (misordered ranges), non-zero on success.
+ */
+static int
+ip_cert_compose_ranges(struct cert_ip *p)
+{
+	size_t sz;
+
+	switch (p->type) {
+	case CERT_IP_ADDR:
+		sz = PREFIX_SIZE(p->ip.prefixlen);
+		memset(p->min, 0x0, sizeof(p->min));
+		memcpy(p->min, p->ip.addr, sz);
+		memset(p->max, 0xff, sizeof(p->max));
+		memcpy(p->max, p->ip.addr, sz);
+		if (sz > 0 && p->ip.prefixlen % 8 != 0)
+			p->max[sz - 1] |= (1 << (8 - p->ip.prefixlen % 8)) - 1;
+		break;
+	case CERT_IP_RANGE:
+		memset(p->min, 0x0, sizeof(p->min));
+		sz = PREFIX_SIZE(p->range.min.prefixlen);
+		memcpy(p->min, p->range.min.addr, sz);
+		memset(p->max, 0xff, sizeof(p->max));
+		sz = PREFIX_SIZE(p->range.max.prefixlen);
+		memcpy(p->max, p->range.max.addr, sz);
+		if (sz > 0 && p->range.max.prefixlen % 8 != 0)
+			p->max[sz - 1] |=
+			    (1 << (8 - p->range.max.prefixlen % 8)) - 1;
+		break;
+	default:
+		return 1;
+	}
+
+	sz = p->afi == AFI_IPV4 ? 4 : 16;
+	return memcmp(p->min, p->max, sz) <= 0;
+}
 
 static void
 test(const char *res, uint16_t afiv, size_t sz, size_t unused, ...)
