@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_update.c,v 1.205 2026/11/24 07:57:32 claudio Exp $ */
+/*	$OpenBSD: rde_update.c,v 1.206 2026/12/11 19:55:29 claudio Exp $ */
 
 /*
  * Copyright (c) 2004 Claudio Jeker <claudio@openbsd.org>
@@ -449,22 +449,22 @@ up_generate_default(struct rde_peer *peer, uint8_t aid)
 	memset(&addr, 0, sizeof(addr));
 	addr.aid = aid;
 
-	/* outbound filter as usual */
-	if (rde_filter_out(peer->out_rules, peer, peerself, &addr, 0,
-	    &state) == ACTION_DENY) {
-		rde_filterstate_clean(&state);
-		return;
-	}
-
-	up_prep_adjout(peer, &state, addr.aid);
-	/* can't use pt_fill here since adjout_prefix_update keeps a ref */
+	/* can't use pt_fill here: it needs a real pt_entry to ref */
 	pte = pt_get(&addr, 0);
 	if (pte == NULL)
 		pte = pt_add(&addr, 0);
 	p = adjout_prefix_first(pte, peer->adjout_bid);
+
+	/* outbound filter as usual */
+	if (rde_filter_out(peer->out_rules, peer, peerself, &addr, 0,
+	    &state) == ACTION_DENY) {
+		if (p != NULL)
+			adjout_prefix_withdraw(peer, pte, p, 0);
+		goto done;
+	}
+
+	up_prep_adjout(peer, &state, addr.aid);
 	adjout_prefix_update(p, peer, &state, pte, 0, 1);
-	rde_filterstate_clean(&state);
-	adjout_prefix_collect(pte);
 
 	/* max prefix checker outbound */
 	if (peer->conf.max_out_prefix &&
@@ -475,6 +475,10 @@ up_generate_default(struct rde_peer *peer, uint8_t aid)
 		rde_update_err(peer, ERR_CEASE,
 		    ERR_CEASE_MAX_SENT_PREFIX, NULL);
 	}
+
+ done:
+	adjout_prefix_collect(pte);
+	rde_filterstate_clean(&state);
 }
 
 static struct bgpd_addr *
