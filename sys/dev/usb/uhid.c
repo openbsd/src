@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhid.c,v 1.93 2026/12/11 20:55:22 armani Exp $ */
+/*	$OpenBSD: uhid.c,v 1.94 2026/12/11 21:02:15 armani Exp $ */
 /*	$NetBSD: uhid.c,v 1.57 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -190,6 +190,11 @@ uhid_intr(struct uhidev *addr, void *data, u_int len)
 	}
 #endif
 
+	if (len != sc->sc_hdev.sc_isize ||
+	    len > sc->sc_q.c_cn - sc->sc_q.c_cc) {
+		DPRINTF(("uhid_intr: dropping report of %u bytes\n", len));
+		return;
+	}
 	(void)b_to_q(data, len, &sc->sc_q);
 
 	if (sc->sc_state & UHID_ASLP) {
@@ -223,7 +228,7 @@ uhid_do_open(dev_t dev, int flag, int mode, struct proc *p)
 	if (sc->sc_hdev.sc_state & UHIDEV_OPEN)
 		return (EBUSY);
 
-	clalloc(&sc->sc_q, UHID_BSIZE, 0);
+	clalloc(&sc->sc_q, sc->sc_hdev.sc_isize * UHID_QSIZE, 0);
 
 	error = uhidev_open(&sc->sc_hdev);
 	if (error) {
@@ -258,7 +263,7 @@ uhid_do_read(struct uhid_softc *sc, struct uio *uio, int flag)
 {
 	int s;
 	int error = 0;
-	size_t length;
+	size_t length, left;
 	u_char buffer[UHID_CHUNK];
 
 	DPRINTFN(1, ("uhidread\n"));
@@ -281,20 +286,18 @@ uhid_do_read(struct uhid_softc *sc, struct uio *uio, int flag)
 		}
 	}
 	splx(s);
+	if (error)
+		return (error);
 
-	/* Transfer as many chunks as possible. */
-	while (sc->sc_q.c_cc > 0 && uio->uio_resid > 0 && !error) {
-		length = ulmin(sc->sc_q.c_cc, uio->uio_resid);
-		if (length > sizeof(buffer))
-			length = sizeof(buffer);
-
-		/* Remove a small chunk from the input queue. */
-		(void) q_to_b(&sc->sc_q, buffer, length);
-		DPRINTFN(5, ("uhidread: got %zu chars\n", length));
-
-		/* Copy the data to the user process. */
-		if ((error = uiomove(buffer, length, uio)) != 0)
-			break;
+	/* Transfer one report, dropping what doesn't fit. */
+	left = sc->sc_hdev.sc_isize;
+	while (left > 0 && sc->sc_q.c_cc > 0) {
+		length = q_to_b(&sc->sc_q, buffer,
+		    ulmin(left, sizeof(buffer)));
+		left -= length;
+		if (error == 0 && uio->uio_resid > 0)
+			error = uiomove(buffer, ulmin(length, uio->uio_resid),
+			    uio);
 	}
 
 	return (error);

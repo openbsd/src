@@ -1,4 +1,4 @@
-.\" $OpenBSD: uhid.4,v 1.21 2026/12/11 20:55:22 armani Exp $
+.\" $OpenBSD: uhid.4,v 1.22 2026/12/11 21:02:15 armani Exp $
 .\" $NetBSD: uhid.4,v 1.13 2001/12/29 14:41:59 augustss Exp $
 .\"
 .\" Copyright (c) 1999, 2001 The NetBSD Foundation, Inc.
@@ -106,7 +106,13 @@ are supported by
 Use
 .Xr read 2
 to get data from the device.
-Data should be read in chunks of the size prescribed by the report descriptor.
+Each call returns a single input report, of the size prescribed by the
+report descriptor.
+If the buffer is smaller than the report, the rest of the report is
+discarded.
+Up to 64 reports are queued and further reports are dropped until some
+are read.
+Reports of any other size are dropped.
 .Pp
 Use
 .Xr write 2
