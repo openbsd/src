@@ -1,4 +1,4 @@
-/*	$OpenBSD: hid.c,v 1.10 2025/11/03 01:41:22 jmatthew Exp $ */
+/*	$OpenBSD: hid.c,v 1.11 2026/12/11 21:10:57 armani Exp $ */
 /*	$NetBSD: hid.c,v 1.23 2002/07/11 21:14:25 augustss Exp $	*/
 /*	$FreeBSD: src/sys/dev/usb/hid.c,v 1.11 1999/11/17 22:33:39 n_hibma Exp $ */
 
@@ -300,7 +300,7 @@ hid_get_item(struct hid_data *s, struct hid_item *h)
 			case 8:	/* Input */
 				c->kind = hid_input;
 		ret:
-				c->flags = dval;
+				c->flags = uval;
 				c->loc.count = s->loc_count;
 				c->loc.size = s->loc_size;
 
@@ -378,7 +378,7 @@ hid_get_item(struct hid_data *s, struct hid_item *h)
 				s->loc_size = uval;
 				break;
 			case 8:
-				hid_switch_rid(s, c, dval);
+				hid_switch_rid(s, c, uval);
 				break;
 			case 9:
 				s->loc_count = uval;
