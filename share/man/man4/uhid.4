@@ -1,4 +1,4 @@
-.\" $OpenBSD: uhid.4,v 1.20 2021/09/15 04:59:26 anton Exp $
+.\" $OpenBSD: uhid.4,v 1.21 2026/12/11 20:55:22 armani Exp $
 .\" $NetBSD: uhid.4,v 1.13 2001/12/29 14:41:59 augustss Exp $
 .\"
 .\" Copyright (c) 1999, 2001 The NetBSD Foundation, Inc.
@@ -28,7 +28,7 @@
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 .\" POSSIBILITY OF SUCH DAMAGE.
 .\"
-.Dd $Mdocdate: September 15 2021 $
+.Dd $Mdocdate: December 11 2026 $
 .Dt UHID 4
 .Os
 .Sh NAME
@@ -52,6 +52,10 @@ calls:
 Get summarized information about the device.
 .It Dv USB_GET_REPORT_ID Fa int *repid
 Get the report identifier used by this HID report.
+.It Dv USB_GET_INTERFACE_ID Fa int *ifaceno
+Get the number of the USB interface the device is attached to.
+This distinguishes devices exposing the same report descriptor on
+several interfaces.
 .It Dv USB_GET_REPORT_DESC Fa struct usb_ctl_report_desc *repdesc
 Get the HID report descriptor.
 Using this descriptor the exact layout and meaning of data to/from

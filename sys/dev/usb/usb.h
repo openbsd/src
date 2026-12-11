@@ -1,4 +1,4 @@
-/*	$OpenBSD: usb.h,v 1.65 2026/10/16 09:47:28 stsp Exp $ */
+/*	$OpenBSD: usb.h,v 1.66 2026/12/11 20:55:22 armani Exp $ */
 /*	$NetBSD: usb.h,v 1.69 2002/09/22 23:20:50 augustss Exp $	*/
 /*	$FreeBSD: src/sys/dev/usb/usb.h,v 1.14 1999/11/17 22:33:46 n_hibma Exp $	*/
 
@@ -770,6 +770,7 @@ struct usb_device_stats {
 #define USB_GET_REPORT		_IOWR('U', 23, struct usb_ctl_report)
 #define USB_SET_REPORT		_IOW ('U', 24, struct usb_ctl_report)
 #define USB_GET_REPORT_ID	_IOR ('U', 25, int)
+#define USB_GET_INTERFACE_ID	_IOR ('U', 26, int)
 
 /* Generic USB device */
 #define USB_GET_CONFIG		_IOR ('U', 100, int)

@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhidev.c,v 1.115 2026/11/02 18:15:52 thfr Exp $	*/
+/*	$OpenBSD: uhidev.c,v 1.116 2026/12/11 20:55:22 armani Exp $	*/
 /*	$NetBSD: uhidev.c,v 1.14 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -1049,6 +1049,9 @@ uhidev_ioctl(struct uhidev *sc, u_long cmd, caddr_t addr, int flag,
 		break;
 	case USB_GET_REPORT_ID:
 		*(int *)addr = sc->sc_report_id;
+		break;
+	case USB_GET_INTERFACE_ID:
+		*(int *)addr = sc->sc_parent->sc_ifaceno;
 		break;
 	default:
 		return -1;

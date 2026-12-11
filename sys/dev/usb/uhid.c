@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhid.c,v 1.92 2024/12/30 02:46:00 guenther Exp $ */
+/*	$OpenBSD: uhid.c,v 1.93 2026/12/11 20:55:22 armani Exp $ */
 /*	$NetBSD: uhid.c,v 1.57 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -387,6 +387,7 @@ uhid_do_ioctl(struct uhid_softc *sc, u_long cmd, caddr_t addr,
 	case USB_GET_REPORT:
 	case USB_SET_REPORT:
 	case USB_GET_REPORT_ID:
+	case USB_GET_INTERFACE_ID:
 	default:
 		rc = uhidev_ioctl(&sc->sc_hdev, cmd, addr, flag, p);
 		if (rc == -1)
