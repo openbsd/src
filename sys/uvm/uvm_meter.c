@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.57 2026/12/10 15:18:11 mvs Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.58 2026/12/11 00:24:55 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -51,6 +51,12 @@
 #include <uvm/uvm_swap_encrypt.h>
 #endif
 
+
+/*
+ * Locks used to protect global data and struct members:
+ *	M	malloc_conf_lock
+ */
+
 /*
  * The time for a process to be blocked before being very swappable.
  * This is a number of seconds which the system takes as being a non-trivial
@@ -69,6 +75,7 @@ extern struct loadavg averunnable;
 void uvm_total(struct vmtotal *);
 void uvmexp_read(struct uvmexp *);
 
+struct rwlock malloc_conf_lock = RWLOCK_INITIALIZER("malloc_conf_lock");
 char malloc_conf[16];
 
 #ifndef SMALL_KERNEL
@@ -82,21 +89,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	struct vmtotal vmtotals;
 	struct uvmexp uexp;
 	int rv, t;
-
-	switch (name[0]) {
-	case VM_SWAPENCRYPT:
-#ifdef UVM_SWAP_ENCRYPT
-		return (swap_encrypt_ctl(name + 1, namelen - 1, oldp, oldlenp,
-					 newp, newlen, p));
-#else
-		return (EOPNOTSUPP);
-#endif
-	default:
-		/* all sysctl names at this level are terminal */
-		if (namelen != 1)
-			return (ENOTDIR);		/* overloaded */
-		break;
-	}
 
 	switch (name[0]) {
 	case VM_LOADAVG: {
@@ -172,19 +164,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	case VM_USPACE:
 		return (sysctl_rdint(oldp, oldlenp, newp, USPACE));
 
-	case VM_MALLOC_CONF: {
-		char buf[sizeof(malloc_conf)];
-
-		strlcpy(buf, malloc_conf, sizeof(buf));
-		rv = sysctl_string(oldp, oldlenp, newp, newlen,
-		    buf, sizeof(buf));
-
-		if (rv == 0 && newp) {
-			strlcpy(malloc_conf, buf, sizeof(malloc_conf));
-		}
-
-		return (rv);
-	}
 	default:
 		return (EOPNOTSUPP);
 	}
@@ -197,12 +176,51 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 {
 	int error;
 
-	KERNEL_LOCK();
-	error = uvm_sysctl_locked(name, namelen, oldp, oldlenp,
-	    newp, newlen, p);
-	KERNEL_UNLOCK();
+	switch (name[0]) {
+	case VM_SWAPENCRYPT:
+#ifdef UVM_SWAP_ENCRYPT
+		KERNEL_LOCK();
+		error = swap_encrypt_ctl(name + 1, namelen - 1, oldp, oldlenp,
+		    newp, newlen, p);
+		KERNEL_UNLOCK();
+		return (error);
+#else
+		return (EOPNOTSUPP);
+#endif
+	default:
+		/* all sysctl names at this level are terminal */
+		if (namelen != 1)
+			return (ENOTDIR);		/* overloaded */
+		break;
+	}
 
-	return (error);
+	switch (name[0]) {
+	case VM_MALLOC_CONF: {
+		char buf[sizeof(malloc_conf)];
+
+		rw_enter_read(&malloc_conf_lock);
+		strlcpy(buf, malloc_conf, sizeof(buf));
+		rw_exit_read(&malloc_conf_lock);
+
+		error = sysctl_string(oldp, oldlenp, newp, newlen,
+		    buf, sizeof(buf));
+
+		if (error == 0 && newp) {
+			rw_enter_write(&malloc_conf_lock);
+			strlcpy(malloc_conf, buf, sizeof(malloc_conf));
+			rw_exit_write(&malloc_conf_lock);
+		}
+
+		return (error);
+	}
+	default:
+		KERNEL_LOCK();
+		error = uvm_sysctl_locked(name, namelen, oldp, oldlenp,
+		    newp, newlen, p);
+		KERNEL_UNLOCK();
+		return (error);
+	}
+	/* NOTREACHED */
 }
 
 /*
