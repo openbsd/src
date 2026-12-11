@@ -1,4 +1,4 @@
-/*	$OpenBSD: worker.c,v 1.10 2025/12/06 09:48:30 phessler Exp $	*/
+/*	$OpenBSD: worker.c,v 1.11 2026/12/11 13:10:08 tb Exp $	*/
 /*	$NetBSD: traceroute.c,v 1.10 1995/05/21 15:50:45 mycroft Exp $	*/
 
 /*
@@ -1202,12 +1202,21 @@ getrrsetbyname_async_done(struct asr_result *ar, void *arg)
 	}
 
 	for (counter = 0; counter < answers->rri_nrdatas; counter++) {
-		char *p, *as = answers->rri_rdatas[counter].rdi_data;
-		as++; /* skip first byte, it contains length */
-		if ((p = strchr(as,'|'))) {
-			p[-1] = 0;
-			len = snprintf(asn, asn_size, "%sAS%s",
-			    counter ? ", " : "[", as);
+		struct rdatainfo *rdata = &answers->rri_rdatas[counter];
+		char *p, *as;
+		size_t aslen;
+
+		if (rdata->rdi_length == 0)
+			continue;
+		aslen = rdata->rdi_data[0];
+		if (aslen > rdata->rdi_length - 1)
+			continue;
+		as = rdata->rdi_data + 1;
+		if ((p = memchr(as, '|', aslen)) != NULL && p != as) {
+			if (p[-1] == ' ')
+				p--;
+			len = snprintf(asn, asn_size, "%sAS%.*s",
+			    counter ? ", " : "[", (int)(p - as), as);
 			if (len != -1 && len < asn_size) {
 				asn += len;
 				asn_size -= len;
