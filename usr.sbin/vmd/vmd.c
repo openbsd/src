@@ -1,4 +1,4 @@
-/*	$OpenBSD: vmd.c,v 1.188 2026/11/26 19:10:19 kn Exp $	*/
+/*	$OpenBSD: vmd.c,v 1.189 2026/12/11 17:45:03 dv Exp $	*/
 
 /*
  * Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -1320,6 +1320,10 @@ vm_instance(struct privsep *ps, struct vmd_vm **vm_parent,
 	}
 
 	/* disks cannot be inherited */
+	if (vmc->vmc_ndisks > VM_MAX_DISKS_PER_VM) {
+		log_warnx("invalid number of disks");
+		return (EINVAL);
+	}
 	if (vm_checkinsflag(vmc_parent, VMOP_CREATE_DISK, uid) != 0 &&
 	    vmc->vmc_ndisks) {
 		log_warnx("vm \"%s\" no permission to set disks", name);
