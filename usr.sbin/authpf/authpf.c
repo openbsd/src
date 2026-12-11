@@ -1,4 +1,4 @@
-/*	$OpenBSD: authpf.c,v 1.133 2026/11/22 07:07:31 sashan Exp $	*/
+/*	$OpenBSD: authpf.c,v 1.134 2026/12/11 23:34:30 gsoares Exp $	*/
 
 /*
  * Copyright (C) 1998 - 2007 Bob Beck (beck@openbsd.org).
@@ -94,9 +94,6 @@ main(int argc, char *argv[])
 	char		*shell;
 	login_cap_t	*lc;
 
-	if (strcmp(__progname, "-authpf-noip") == 0)
-                user_ip = 0;
-
 	config = fopen(PATH_CONFFILE, "r");
 	if (config == NULL) {
 		syslog(LOG_ERR, "cannot open %s (%m)", PATH_CONFFILE);
@@ -159,6 +156,9 @@ main(int argc, char *argv[])
 			free(shell);
 		goto die;
 	}
+
+	if (strcmp(shell, PATH_AUTHPF_SHELL_NOIP) == 0)
+		user_ip = 0;
 
 	if (shell != pw->pw_shell)
 		free(shell);
