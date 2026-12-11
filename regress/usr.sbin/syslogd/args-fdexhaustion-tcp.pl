@@ -20,9 +20,9 @@ our %args = (
     },
     syslogd => {
 	options => ["-T", "127.0.0.1:514"],
-	conf => join("", map { "*.*\t\$objdir/file-$_.log\n" } 0..19),
-	rlimit => {
-	    RLIMIT_NOFILE => 30,
+	conf => join("", map { "\$selector\t\$objdir/file-$_.log\n" } 0..19),
+	ulimit => {
+	    n => 30,	# open files
 	},
 	loggrep => {
 	    qr/syslogd: receive_fd: recvmsg: Message too long/ => 7+1,

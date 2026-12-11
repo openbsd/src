@@ -45,8 +45,8 @@ our %args = (
     },
     syslogd => {
 	options => ["-T", "127.0.0.1:514"],
-	rlimit => {
-	    RLIMIT_NOFILE => 30,
+	ulimit => {
+	    n => 30,	# open files
 	},
 	loggrep => {
 	    qr/tcp logger .* accepted/ => '>=10',

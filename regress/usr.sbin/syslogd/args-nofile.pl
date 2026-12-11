@@ -11,7 +11,7 @@ use warnings;
 
 our %args = (
     syslogd => {
-	conf => "*.*\t\$objdir/file-noexist.log\n",
+	conf => "\$selector\t\$objdir/file-noexist.log\n",
 	loggrep => {
 	    qr{syslogd\[\d+\]: priv_open_log ".*/file-noexist.log": }.
 		qr{No such file or directory} => 1,

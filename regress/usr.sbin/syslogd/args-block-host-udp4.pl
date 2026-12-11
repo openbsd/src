@@ -18,15 +18,15 @@ our %args = (
 	options => ["-n", "-U", "127.0.0.1:514"],
 	conf => <<'EOF',
 +localhost
-*.*	$objdir/file-0.log
+$selector	$objdir/file-0.log
 +127.0.0.1
-*.*	$objdir/file-1.log
+$selector	$objdir/file-1.log
 +::1
-*.*	$objdir/file-2.log
+$selector	$objdir/file-2.log
 +$host
-*.*	$objdir/file-3.log
+$selector	$objdir/file-3.log
 +*
-*.*	$objdir/file-4.log
+$selector	$objdir/file-4.log
 EOF
     },
     multifile => [

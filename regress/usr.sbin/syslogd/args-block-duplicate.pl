@@ -14,20 +14,20 @@ our %args = (
 	conf => <<'EOF',
 !nonexist
 +nonexist
-*.*	$objdir/file-0.log
-*.*	$objdir/file-1.log
-*.*	$objdir/file-2.log
-*.*	$objdir/file-3.log
+$selector	$objdir/file-0.log
+$selector	$objdir/file-1.log
+$selector	$objdir/file-2.log
+$selector	$objdir/file-3.log
 !syslogd-regress
-*.*	$objdir/file-1.log
-*.*	$objdir/file-2.log
-*.*	$objdir/file-4.log
-*.*	$objdir/file-5.log
+$selector	$objdir/file-1.log
+$selector	$objdir/file-2.log
+$selector	$objdir/file-4.log
+$selector	$objdir/file-5.log
 +$host
-*.*	$objdir/file-2.log
-*.*	$objdir/file-3.log
-*.*	$objdir/file-5.log
-*.*	$objdir/file-6.log
+$selector	$objdir/file-2.log
+$selector	$objdir/file-3.log
+$selector	$objdir/file-5.log
+$selector	$objdir/file-6.log
 EOF
     },
     # exactly the files in the last block get the log message

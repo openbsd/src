@@ -14,7 +14,7 @@ use warnings;
 our %args = (
     syslogd => {
 	options => [qw(-U 0.0.0.0:123456)],
-	conf => "*.*\t/nonexistent\n",
+	conf => "\$selector\t/nonexistent\n",
 	loggrep => {
 	    qr/port 123456: service not supported/ => 1,
 	    qr/socket bind udp failed/ => 1,

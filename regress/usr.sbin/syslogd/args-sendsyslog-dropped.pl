@@ -28,7 +28,7 @@ our %args = (
 	})},
 	ktrace => {
 	    qr/CALL  sendsyslog\(/ => '>=103',
-	    qr/RET   sendsyslog -1 errno $errno / => 101,
+	    qr/ perl +RET   sendsyslog -1 errno $errno / => 101,
 	},
     },
     syslogd => {

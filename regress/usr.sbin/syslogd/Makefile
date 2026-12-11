@@ -1,12 +1,14 @@
-#	$OpenBSD: Makefile,v 1.37 2025/01/23 15:23:28 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.38 2026/12/11 22:43:46 bluhm Exp $
 
 # The following ports must be installed for the regression tests:
 # p5-Socket6		Perl defines relating to AF_INET6 sockets
 # p5-IO-Socket-SSL	perl interface to SSL sockets
-# p5-BSD-Resource	BSD process resource limit and priority functions
 #
 # This package enables additional interoperability tests
 # rsyslog		syslog daemon supporting databases, TCP, SSL, RELP
+#
+# Use doas(1) as SUDO.  sudo(8) works only with "Defaults !use_pty"
+# in sudoers(5), as the tests send signals to the command's pid.
 #
 # Check wether all required perl packages are installed.  If some
 # are missing print a warning and skip the tests, but do not fail.
@@ -14,12 +16,11 @@
 PERL_REQUIRE !=	perl -Mstrict -Mwarnings -e ' \
     eval { require Socket6 } or print $@; \
     eval { require IO::Socket::SSL } or print $@; \
-    eval { require BSD::Resource } or print $@; \
 '
 .if ! empty (PERL_REQUIRE)
 regress:
 	@echo "${PERL_REQUIRE}"
-	@echo 'run "pkg_add p5-Socket6 p5-IO-Socket-SSL p5-BSD-Resource"'
+	@echo 'run "pkg_add p5-Socket6 p5-IO-Socket-SSL"'
 	@echo SKIPPED
 .endif
 
@@ -170,3 +171,10 @@ libevent:
 	cd ${.CURDIR} && EVENT_NOPOLL=1 EVENT_NOSELECT=1 ${MAKE} regress
 
 .include <bsd.regress.mk>
+
+# h2ph(1) running as root creates sys/ owned by root
+# must come after the .include: <bsd.prog.mk> contains .if !target(clean)
+clean: clean-ph
+
+clean-ph:
+	${SUDO} rm -rf -- ${.OBJDIR}/sys

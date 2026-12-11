@@ -18,8 +18,8 @@ our %args = (
 	    qr/ internet6 dgram udp \*:514$/ => 1,
 	},
 	conf =>
-	    "*.*\t\@[127.0.0.1]:\$connectport\n".
-	    "*.*\t\@[::1]:\$connectport\n",
+	    "\$selector\t\@[127.0.0.1]:\$connectport\n".
+	    "\$selector\t\@[::1]:\$connectport\n",
     },
     server => {
 	loggrep => {

@@ -14,19 +14,19 @@ our %args = (
 	conf => <<'EOF',
 !nonexist
 +nonexist
-*.*	$objdir/file-0.log
+$selector	$objdir/file-0.log
 !syslogd-regress
-*.*	$objdir/file-1.log
+$selector	$objdir/file-1.log
 +$host
-*.*	$objdir/file-2.log
+$selector	$objdir/file-2.log
 !nonexist
-*.*	$objdir/file-3.log
+$selector	$objdir/file-3.log
 +nonexist
-*.*	$objdir/file-4.log
+$selector	$objdir/file-4.log
 !*
-*.*	$objdir/file-5.log
+$selector	$objdir/file-5.log
 +*
-*.*	$objdir/file-6.log
+$selector	$objdir/file-6.log
 EOF
     },
     multifile => [

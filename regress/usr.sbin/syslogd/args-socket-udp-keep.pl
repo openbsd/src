@@ -13,7 +13,7 @@ use Socket;
 our %args = (
     syslogd => {
 	loghost => '@tcp://127.0.0.1:$connectport',
-	conf => "*.*\t\@udp6://nonexist.example.com\n",
+	conf => "\$selector\t\@udp6://nonexist.example.com\n",
 	fstat => {
 	    qr/ internet dgram udp \*:514$/ => 0,
 	    qr/ internet6 dgram udp \*:514$/ => 1,

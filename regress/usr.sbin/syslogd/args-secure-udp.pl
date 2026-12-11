@@ -45,8 +45,8 @@ our %args = (
 	options => [],
 	loghost => "/dev/null",
 	conf =>
-	    "*.*\t\@udp4://0.0.0.0:0\n".
-	    "*.*\t\@udp6://[::]:0\n",
+	    "\$selector\t\@udp4://0.0.0.0:0\n".
+	    "\$selector\t\@udp6://[::]:0\n",
 	fstat => {
 	    qr/^_syslogd syslogd .* internet6? dgram udp \*:514$/ => 2,
 	},

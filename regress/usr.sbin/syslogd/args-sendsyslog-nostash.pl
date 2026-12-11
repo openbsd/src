@@ -36,7 +36,7 @@ our %args = (
 	})},
 	ktrace => {
 	    qr/CALL  (\(via syscall\) )?sendsyslog\(/ => '>=103',
-	    qr/RET   sendsyslog -1 errno $errno / => 102,
+	    qr/ perl +RET   sendsyslog -1 errno $errno / => 102,
 	},
 	loggrep => {
 	    get_firstlog() => 1,

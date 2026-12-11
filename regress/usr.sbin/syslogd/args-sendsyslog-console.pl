@@ -39,7 +39,7 @@ our %args = (
 	loggrep => {},
     },
     syslogd => {
-	conffile => "/dev/null",
+	emptyconf => 1,
 	loggrep => {},
     },
     server => { noserver => 1 },
