@@ -1,4 +1,4 @@
-/*	$OpenBSD: wsmuxvar.h,v 1.11 2019/02/18 17:39:14 anton Exp $	*/
+/*	$OpenBSD: wsmuxvar.h,v 1.12 2026/12/11 21:18:27 armani Exp $	*/
 /*      $NetBSD: wsmuxvar.h,v 1.10 2005/04/30 03:47:12 augustss Exp $   */
 
 /*
@@ -38,6 +38,9 @@ struct wsevsrc {
 	const struct wssrcops *me_ops;	/* method pointers */
 	struct wseventvar me_evar;	/* wseventvar opened directly */
 	struct wseventvar *me_evp;	/* our wseventvar when open */
+	int me_flags;
+#define WSEVSRC_DYING	0x01		/* device is being detached */
+#define WSEVSRC_BUSY	0x02		/* open or close in progress */
 #if NWSDISPLAY > 0
 	struct device *me_dispdv;	/* our display if part of one */
 #define	sc_displaydv	sc_base.me_dispdv

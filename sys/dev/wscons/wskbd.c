@@ -1,4 +1,4 @@
-/* $OpenBSD: wskbd.c,v 1.125 2026/11/26 18:59:34 miod Exp $ */
+/* $OpenBSD: wskbd.c,v 1.126 2026/12/11 21:18:27 armani Exp $ */
 /* $NetBSD: wskbd.c,v 1.80 2005/05/04 01:52:16 augustss Exp $ */
 
 /*
@@ -172,7 +172,6 @@ struct wskbd_softc {
 	struct wscons_keymap *sc_map;	/* current translation map */
 
 	int	sc_refcnt;
-	u_char	sc_dying;		/* device is being detached */
 
 #if NAUDIO > 0
 	void	*sc_audiocookie;
@@ -608,7 +607,7 @@ wskbd_activate(struct device *self, int act)
 	struct wskbd_softc *sc = (struct wskbd_softc *)self;
 
 	if (act == DVACT_DEACTIVATE)
-		sc->sc_dying = 1;
+		sc->sc_base.me_flags |= WSEVSRC_DYING;
 	return (0);
 }
 
@@ -822,7 +821,7 @@ wskbd_mux_open(struct wsevsrc *me, struct wseventvar *evp)
 {
 	struct wskbd_softc *sc = (struct wskbd_softc *)me;
 
-	if (sc->sc_dying)
+	if (sc->sc_base.me_flags & WSEVSRC_DYING)
 		return (EIO);
 
 	return (wskbd_do_open(sc, evp));
@@ -846,13 +845,17 @@ wskbdopen(dev_t dev, int flags, int mode, struct proc *p)
 		 sc->sc_base.me_parent));
 #endif
 
-	if (sc->sc_dying)
+	if (sc->sc_base.me_flags & WSEVSRC_DYING)
 		return (EIO);
 
 	if ((flags & (FREAD | FWRITE)) == FWRITE) {
 		/* Not opening for read, only ioctl is available. */
 		return (0);
 	}
+
+	if (sc->sc_base.me_flags & WSEVSRC_BUSY)
+		return (EBUSY);
+	sc->sc_base.me_flags |= WSEVSRC_BUSY;
 
 #if NWSMUX > 0
 	if (sc->sc_base.me_parent != NULL) {
@@ -862,16 +865,22 @@ wskbdopen(dev_t dev, int flags, int mode, struct proc *p)
 	}
 #endif
 
-	if (sc->sc_base.me_evp != NULL)
-		return (EBUSY);
+	if (sc->sc_base.me_evp != NULL) {
+		error = EBUSY;
+		goto out;
+	}
 
 	evar = &sc->sc_base.me_evar;
-	if (wsevent_init(evar))
-		return (EBUSY);
+	if (wsevent_init(evar)) {
+		error = EBUSY;
+		goto out;
+	}
 
 	error = wskbd_do_open(sc, evar);
 	if (error)
 		wsevent_fini(evar);
+out:
+	sc->sc_base.me_flags &= ~WSEVSRC_BUSY;
 	return (error);
 }
 
@@ -900,11 +909,12 @@ wskbdclose(dev_t dev, int flags, int mode, struct proc *p)
 	    (struct wskbd_softc *)wskbd_cd.cd_devs[minor(dev)];
 	struct wseventvar *evar = sc->sc_base.me_evp;
 
-	if ((flags & (FREAD | FWRITE)) == FWRITE) {
+	if (evar != &sc->sc_base.me_evar) {
 		/* not open for read */
 		return (0);
 	}
 
+	sc->sc_base.me_flags |= WSEVSRC_BUSY;
 	sc->sc_base.me_evp = NULL;
 	sc->sc_translating = 1;
 	(void)wskbd_enable(sc, 0);
@@ -925,6 +935,7 @@ wskbdclose(dev_t dev, int flags, int mode, struct proc *p)
 	}
 #endif
 
+	sc->sc_base.me_flags &= ~WSEVSRC_BUSY;
 	return (0);
 }
 
@@ -948,7 +959,7 @@ wskbdread(dev_t dev, struct uio *uio, int flags)
 	struct wskbd_softc *sc = wskbd_cd.cd_devs[minor(dev)];
 	int error;
 
-	if (sc->sc_dying)
+	if (sc->sc_base.me_flags & WSEVSRC_DYING)
 		return (EIO);
 
 #ifdef DIAGNOSTIC

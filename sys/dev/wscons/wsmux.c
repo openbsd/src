@@ -1,4 +1,4 @@
-/*	$OpenBSD: wsmux.c,v 1.62 2025/07/18 17:34:29 mvs Exp $	*/
+/*	$OpenBSD: wsmux.c,v 1.63 2026/12/11 21:18:27 armani Exp $	*/
 /*      $NetBSD: wsmux.c,v 1.37 2005/04/30 03:47:12 augustss Exp $      */
 
 /*
@@ -197,19 +197,27 @@ wsmuxopen(dev_t dev, int flags, int mode, struct proc *p)
 		return (0);
 	}
 
+	if (sc->sc_base.me_flags & WSEVSRC_BUSY)
+		return (EBUSY);
+	sc->sc_base.me_flags |= WSEVSRC_BUSY;
+
 	if (sc->sc_base.me_parent != NULL) {
 		/* Grab the mux out of the greedy hands of the parent mux. */
 		DPRINTF(("%s: detach\n", __func__));
 		wsmux_detach_sc(&sc->sc_base);
 	}
 
-	if (sc->sc_base.me_evp != NULL)
+	if (sc->sc_base.me_evp != NULL) {
 		/* Already open. */
-		return (EBUSY);
+		error = EBUSY;
+		goto out;
+	}
 
 	evar = &sc->sc_base.me_evar;
-	if (wsevent_init(evar))
-		return (EBUSY);
+	if (wsevent_init(evar)) {
+		error = EBUSY;
+		goto out;
+	}
 #ifdef WSDISPLAY_COMPAT_RAWKBD
 	sc->sc_rawkbd = 0;
 #endif
@@ -217,6 +225,8 @@ wsmuxopen(dev_t dev, int flags, int mode, struct proc *p)
 	error = wsmux_do_open(sc, evar);
 	if (error)
 		wsevent_fini(evar);
+out:
+	sc->sc_base.me_flags &= ~WSEVSRC_BUSY;
 	return (error);
 }
 
@@ -291,13 +301,15 @@ wsmuxclose(dev_t dev, int flags, int mode, struct proc *p)
 	    (struct wsmux_softc *)wsmuxdevs[minor(dev)];
 	struct wseventvar *evar = sc->sc_base.me_evp;
 
-	if ((flags & (FREAD | FWRITE)) == FWRITE)
+	if (evar != &sc->sc_base.me_evar)
 		/* Not open for read */
 		return (0);
 
+	sc->sc_base.me_flags |= WSEVSRC_BUSY;
 	wsmux_do_close(sc);
 	sc->sc_base.me_evp = NULL;
 	wsevent_fini(evar);
+	sc->sc_base.me_flags &= ~WSEVSRC_BUSY;
 	return (0);
 }
 

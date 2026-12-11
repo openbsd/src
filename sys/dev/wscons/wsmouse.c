@@ -1,4 +1,4 @@
-/* $OpenBSD: wsmouse.c,v 1.76 2025/07/18 17:34:29 mvs Exp $ */
+/* $OpenBSD: wsmouse.c,v 1.77 2026/12/11 21:18:27 armani Exp $ */
 /* $NetBSD: wsmouse.c,v 1.35 2005/02/27 00:27:52 perry Exp $ */
 
 /*
@@ -133,7 +133,6 @@ struct wsmouse_softc {
 	struct wsmouseinput sc_input;
 
 	int		sc_refcnt;
-	u_char		sc_dying;	/* device is being detached */
 };
 
 int	wsmouse_match(struct device *, void *, void *);
@@ -231,7 +230,7 @@ wsmouse_activate(struct device *self, int act)
 	struct wsmouse_softc *sc = (struct wsmouse_softc *)self;
 
 	if (act == DVACT_DEACTIVATE)
-		sc->sc_dying = 1;
+		sc->sc_base.me_flags |= WSEVSRC_DYING;
 	return (0);
 }
 
@@ -306,12 +305,16 @@ wsmouseopen(dev_t dev, int flags, int mode, struct proc *p)
 		 sc->sc_base.me_parent));
 #endif
 
-	if (sc->sc_dying)
+	if (sc->sc_base.me_flags & WSEVSRC_DYING)
 		return (EIO);
 
 	if ((flags & (FREAD | FWRITE)) == FWRITE)
 		return (0);			/* always allow open for write
 						   so ioctl() is possible. */
+
+	if (sc->sc_base.me_flags & WSEVSRC_BUSY)
+		return (EBUSY);
+	sc->sc_base.me_flags |= WSEVSRC_BUSY;
 
 #if NWSMUX > 0
 	if (sc->sc_base.me_parent != NULL) {
@@ -321,16 +324,22 @@ wsmouseopen(dev_t dev, int flags, int mode, struct proc *p)
 	}
 #endif
 
-	if (sc->sc_base.me_evp != NULL)
-		return (EBUSY);
+	if (sc->sc_base.me_evp != NULL) {
+		error = EBUSY;
+		goto out;
+	}
 
 	evar = &sc->sc_base.me_evar;
-	if (wsevent_init(evar))
-		return (EBUSY);
+	if (wsevent_init(evar)) {
+		error = EBUSY;
+		goto out;
+	}
 
 	error = wsmousedoopen(sc, evar);
 	if (error)
 		wsevent_fini(evar);
+out:
+	sc->sc_base.me_flags &= ~WSEVSRC_BUSY;
 	return (error);
 }
 
@@ -341,10 +350,11 @@ wsmouseclose(dev_t dev, int flags, int mode, struct proc *p)
 	    (struct wsmouse_softc *)wsmouse_cd.cd_devs[minor(dev)];
 	struct wseventvar *evar = sc->sc_base.me_evp;
 
-	if ((flags & (FREAD | FWRITE)) == FWRITE)
+	if (evar != &sc->sc_base.me_evar)
 		/* Not open for read */
 		return (0);
 
+	sc->sc_base.me_flags |= WSEVSRC_BUSY;
 	sc->sc_base.me_evp = NULL;
 	(*sc->sc_accessops->disable)(sc->sc_accesscookie);
 	wsevent_fini(evar);
@@ -364,6 +374,7 @@ wsmouseclose(dev_t dev, int flags, int mode, struct proc *p)
 	}
 #endif
 
+	sc->sc_base.me_flags &= ~WSEVSRC_BUSY;
 	return (0);
 }
 
@@ -392,7 +403,7 @@ wsmouseread(dev_t dev, struct uio *uio, int flags)
 	struct wsmouse_softc *sc = wsmouse_cd.cd_devs[minor(dev)];
 	int error;
 
-	if (sc->sc_dying)
+	if (sc->sc_base.me_flags & WSEVSRC_DYING)
 		return (EIO);
 
 #ifdef DIAGNOSTIC
@@ -475,7 +486,7 @@ wsmouse_do_ioctl(struct wsmouse_softc *sc, u_long cmd, caddr_t data, int flag,
 	struct wseventvar *evar;
 	int error;
 
-	if (sc->sc_dying)
+	if (sc->sc_base.me_flags & WSEVSRC_DYING)
 		return (EIO);
 
 	/*
