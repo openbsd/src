@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.44 2026/12/11 13:06:17 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.45 2026/12/11 15:38:20 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -107,7 +107,7 @@ ip_addr_check_covered(enum afi afi,
  */
 int
 ip_addr_check_overlap(const struct cert_ip *ip, const char *fn,
-    const struct cert_ip *ips, size_t num_ips, int quiet)
+    const struct cert_ip *ips, size_t num_ips)
 {
 	size_t	 i, sz = ip->afi == AFI_IPV4 ? 4 : 16;
 	int	 inherit_v4 = 0, inherit_v6 = 0;
@@ -138,14 +138,8 @@ ip_addr_check_overlap(const struct cert_ip *ip, const char *fn,
 	    (has_v4 && ip->afi == AFI_IPV4 &&
 	     ip->type == CERT_IP_INHERIT) ||
 	    (has_v6 && ip->afi == AFI_IPV6 &&
-	     ip->type == CERT_IP_INHERIT)) {
-		if (!quiet) {
-			warnx("%s: RFC 3779 section 2.2.3.5: "
-			    "cannot have multiple inheritance or inheritance "
-			    "and addresses of the same class", fn);
-		}
+	     ip->type == CERT_IP_INHERIT))
 		return 0;
-	}
 
 	/* Check our ranges. */
 
@@ -155,12 +149,6 @@ ip_addr_check_overlap(const struct cert_ip *ip, const char *fn,
 		if (memcmp(ips[i].max, ip->min, sz) < 0 ||
 		    memcmp(ips[i].min, ip->max, sz) > 0)
 			continue;
-		if (!quiet) {
-			warnx("%s: RFC 3779 section 2.2.3.5: "
-			    "cannot have overlapping IP addresses", fn);
-			ip_warn(fn, "certificate IP", ip);
-			ip_warn(fn, "offending IP", &ips[i]);
-		}
 		return 0;
 	}
 

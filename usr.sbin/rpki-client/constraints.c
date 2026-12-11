@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.9 2026/12/11 07:24:39 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.10 2026/12/11 15:38:20 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -561,7 +561,7 @@ constraints_check_ips(const char *fn, struct cert_ip *cert,
 		return 1;
 
 	if (deny_ips != NULL) {
-		if (!ip_addr_check_overlap(cert, fn, deny_ips, num_deny_ips, 1))
+		if (!ip_addr_check_overlap(cert, fn, deny_ips, num_deny_ips))
 			return 0;
 	}
 	if (allow_ips != NULL) {
