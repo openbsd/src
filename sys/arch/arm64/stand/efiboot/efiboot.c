@@ -1,4 +1,4 @@
-/*	$OpenBSD: efiboot.c,v 1.75 2026/11/24 19:20:03 mglocker Exp $	*/
+/*	$OpenBSD: efiboot.c,v 1.76 2026/12/11 18:00:35 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -1156,6 +1156,8 @@ struct smbios_dtb {
 	  "qcom/x1p42100-asus-zenbook-a14.dtb" },
 	{ "ASUS", "ASUS Zenbook A14 UX3407RA",
 	  "qcom/x1e80100-asus-zenbook-a14.dtb" },
+	{ "ASUS", "QN10",
+	  "qcom/glymur-asus-ascent-qn10.dtb" },
 	{ "Dell", "Inspiron 14 Plus 7441",
 	  "qcom/x1e80100-dell-inspiron-14-plus-7441.dtb" },
 	{ "Dell", "Latitude 7455",
