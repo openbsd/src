@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.46 2026/12/11 20:00:34 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.47 2026/12/11 20:02:20 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -27,8 +27,6 @@
 #include "bytestring.h"
 #include "extern.h"
 #include "rpki-der.h"
-
-#define	PREFIX_SIZE(x)	(((x) + 7) / 8)
 
 /*
  * Parse an IP address family.

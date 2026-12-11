@@ -1,4 +1,4 @@
-/*	$Id: test-ip.c,v 1.13 2026/12/11 20:00:34 tb Exp $ */
+/*	$Id: test-ip.c,v 1.14 2026/12/11 20:02:20 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -35,6 +35,8 @@ int outformats;
 int verbose;
 int filemode;
 int experimental;
+
+#define	PREFIX_SIZE(x)	(((x) + 7) / 8)
 
 /*
  * Given the addresses (range or IP) in cert_ip, fill in the "min" and
