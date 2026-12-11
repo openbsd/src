@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_device.c,v 1.69 2026/11/30 20:54:46 kettenis Exp $	*/
+/*	$OpenBSD: uvm_device.c,v 1.70 2026/12/11 12:06:03 kettenis Exp $	*/
 /*	$NetBSD: uvm_device.c,v 1.30 2000/11/25 06:27:59 chs Exp $	*/
 
 /*
@@ -34,6 +34,7 @@
 
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/atomic.h>
 #include <sys/conf.h>
 #include <sys/malloc.h>
 #include <sys/mutex.h>
@@ -167,7 +168,7 @@ udv_attach(dev_t device, vm_prot_t accessprot, voff_t off, vsize_t size)
 			 * bump reference count, unhold, return.
 			 */
 			rw_enter(lcv->u_obj.vmobjlock, RW_WRITE);
-			lcv->u_obj.uo_refs++;
+			atomic_inc_int(&lcv->u_obj.uo_refs);
 			rw_exit(lcv->u_obj.vmobjlock);
 
 			mtx_enter(&udv_lock);
@@ -230,10 +231,8 @@ udv_attach(dev_t device, vm_prot_t accessprot, voff_t off, vsize_t size)
 static void
 udv_reference(struct uvm_object *uobj)
 {
-	rw_enter(uobj->vmobjlock, RW_WRITE);
 	KASSERT(uobj->uo_refs > 0);
-	uobj->uo_refs++;
-	rw_exit(uobj->vmobjlock);
+	atomic_inc_int(&uobj->uo_refs);
 }
 
 /*
@@ -251,8 +250,7 @@ udv_detach(struct uvm_object *uobj)
 	 */
 again:
 	rw_enter(uobj->vmobjlock, RW_WRITE);
-	if (uobj->uo_refs > 1) {
-		uobj->uo_refs--;
+	if (atomic_dec_int_nv(&uobj->uo_refs) != 0) {
 		rw_exit(uobj->vmobjlock);
 		return;
 	}
@@ -264,6 +262,7 @@ again:
 	mtx_enter(&udv_lock);
 	if (udv->u_flags & UVM_DEVICE_HOLD) {
 		udv->u_flags |= UVM_DEVICE_WANTED;
+		atomic_inc_int(&uobj->uo_refs);
 		rw_exit(uobj->vmobjlock);
 		msleep_nsec(udv, &udv_lock, PVM | PNORELOCK, "udv_detach",
 		    INFSLP);

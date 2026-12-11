@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_map.c,v 1.358 2026/11/25 00:50:46 chris Exp $	*/
+/*	$OpenBSD: uvm_map.c,v 1.359 2026/12/11 12:06:03 kettenis Exp $	*/
 /*	$NetBSD: uvm_map.c,v 1.86 2000/11/27 08:40:03 chs Exp $	*/
 
 /*
@@ -2609,10 +2609,8 @@ uvm_map_splitentry(struct vm_map *map, struct vm_map_entry *orig,
 		} else if (UVM_ET_ISOBJ(orig)) {
 			if (next->object.uvm_obj->pgops &&
 			    next->object.uvm_obj->pgops->pgo_reference) {
-				KERNEL_LOCK();
 				next->object.uvm_obj->pgops->pgo_reference(
 				    next->object.uvm_obj);
-				KERNEL_UNLOCK();
 			}
 			next->offset += adj;
 		}
@@ -3503,10 +3501,8 @@ uvm_mapent_clone(struct vm_map *dstmap, vaddr_t dstaddr, vsize_t dstlen,
 	if (UVM_ET_ISOBJ(new_entry) &&
 	    new_entry->object.uvm_obj->pgops->pgo_reference) {
 		new_entry->offset += off;
-		KERNEL_LOCK();
 		new_entry->object.uvm_obj->pgops->pgo_reference
 		    (new_entry->object.uvm_obj);
-		KERNEL_UNLOCK();
 	}
 
 	return new_entry;

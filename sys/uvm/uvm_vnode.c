@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_vnode.c,v 1.155 2026/11/30 20:54:46 kettenis Exp $	*/
+/*	$OpenBSD: uvm_vnode.c,v 1.156 2026/12/11 12:06:03 kettenis Exp $	*/
 /*	$NetBSD: uvm_vnode.c,v 1.36 2000/11/24 20:34:01 chs Exp $	*/
 
 /*
@@ -258,10 +258,7 @@ uvn_reference(struct uvm_object *uobj)
 {
 #ifdef DEBUG
 	struct uvm_vnode *uvn = (struct uvm_vnode *) uobj;
-#endif
 
-	rw_enter(uobj->vmobjlock, RW_WRITE);
-#ifdef DEBUG
 	if ((uvn->u_flags & UVM_VNODE_VALID) == 0) {
 		printf("uvn_reference: ref=%d, flags=0x%x\n",
 		    uobj->uo_refs, uvn->u_flags);
@@ -270,7 +267,6 @@ uvn_reference(struct uvm_object *uobj)
 #endif
 	KASSERT(uobj->uo_refs > 0);
 	atomic_inc_int(&uobj->uo_refs);
-	rw_exit(uobj->vmobjlock);
 }
 
 /*
@@ -1355,6 +1351,7 @@ uvm_vnp_uncache(struct vnode *vp)
 	 * it so that we can call uvn_detach to kill the uvn.
 	 */
 	vref(vp);			/* seems ok, even with VOP_LOCK */
+	KASSERT(uvn->u_obj.uo_refs == 0);
 	atomic_inc_int(&uvn->u_obj.uo_refs);	/* value is now 1 */
 	rw_exit(uobj->vmobjlock);
 
