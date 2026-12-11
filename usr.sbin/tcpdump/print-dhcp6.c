@@ -1,4 +1,4 @@
-/*	$OpenBSD: print-dhcp6.c,v 1.17 2025/12/28 00:16:17 dlg Exp $	*/
+/*	$OpenBSD: print-dhcp6.c,v 1.18 2026/12/11 22:51:17 jan Exp $	*/
 
 /*
  * Copyright (c) 2019 David Gwynne <dlg@openbsd.org>
@@ -333,7 +333,7 @@ dhcp6opt_ia_na_opt_iaaddr(const u_char *p, u_int l)
 	}
 }
 
-static uint16_t
+static int
 dhcp6opt_ia_na_opt(const u_char *p, u_int l)
 {
 	uint16_t opt, len;
@@ -585,7 +585,7 @@ dhcp6opt_ia_pd_opt_prefix(const u_char *p, u_int l)
 	}
 }
 
-static uint16_t
+static int
 dhcp6opt_ia_pd_opt(const u_char *p, u_int l)
 {
 	uint16_t opt, len;
