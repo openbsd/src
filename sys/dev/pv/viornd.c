@@ -1,4 +1,4 @@
-/*	$OpenBSD: viornd.c,v 1.13 2025/09/16 12:18:10 hshoexer Exp $	*/
+/*	$OpenBSD: viornd.c,v 1.14 2026/12/11 16:41:07 sf Exp $	*/
 
 /*
  * Copyright (c) 2014 Stefan Fritsch <sf@sfritsch.de>
@@ -156,20 +156,21 @@ viornd_vq_done(struct virtqueue *vq)
 {
 	struct virtio_softc *vsc = vq->vq_owner;
 	struct viornd_softc *sc = (struct viornd_softc *)vsc->sc_child;
-	int slot, len, i;
+	int slot, i;
+	uint32_t len;
 
 	if (virtio_dequeue(vsc, vq, &slot, &len) != 0)
 		return 0;
 	bus_dmamap_sync(vsc->sc_dmat, sc->sc_dmamap, 0, VIORND_BUFSIZE,
 	    BUS_DMASYNC_POSTREAD);
 	if (len > VIORND_BUFSIZE) {
-		printf("%s: inconsistent descriptor length %d > %d\n",
+		printf("%s: inconsistent descriptor length %u > %u\n",
 		    sc->sc_dev.dv_xname, len, VIORND_BUFSIZE);
 		goto out;
 	}
 
 #if VIORND_DEBUG
-	printf("%s: got %d bytes of entropy\n", __func__, len);
+	printf("%s: got %u bytes of entropy\n", __func__, len);
 #endif
 	for (i = 0; (i + 1) * sizeof(int) <= len; i++)
 		enqueue_randomness(sc->sc_buf[i]);

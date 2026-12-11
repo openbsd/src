@@ -1,4 +1,4 @@
-/*	$OpenBSD: viocon.c,v 1.19 2025/11/03 09:36:39 jan Exp $	*/
+/*	$OpenBSD: viocon.c,v 1.20 2026/12/11 16:41:07 sf Exp $	*/
 
 /*
  * Copyright (c) 2013-2015 Stefan Fritsch <sf@sfritsch.de>
@@ -305,10 +305,10 @@ int
 viocon_tx_drain(struct viocon_port *vp, struct virtqueue *vq)
 {
 	struct virtio_softc *vsc = vq->vq_owner;
-	int ndone = 0, len, slot;
+	int ndone = 0, slot;
 
 	splassert(IPL_TTY);
-	while (virtio_dequeue(vsc, vq, &slot, &len) == 0) {
+	while (virtio_dequeue(vsc, vq, &slot, NULL) == 0) {
 		bus_dmamap_sync(vsc->sc_dmat, vp->vp_dmamap,
 		    vp->vp_tx_buf - vp->vp_rx_buf + slot * BUFSIZE, BUFSIZE,
 		    BUS_DMASYNC_POSTREAD);
@@ -379,15 +379,20 @@ viocon_rx_soft(void *arg)
 	struct virtqueue *vq = vp->vp_rx;
 	struct virtio_softc *vsc = vq->vq_owner;
 	struct tty *tp = vp->vp_tty;
-	int slot, len, i;
+	int slot, i;
+	uint32_t len;
 	u_char *p;
 
 	while (!vp->vp_iflow && virtio_dequeue(vsc, vq, &slot, &len) == 0) {
 		bus_dmamap_sync(vsc->sc_dmat, vp->vp_dmamap,
 		    slot * BUFSIZE, BUFSIZE, BUS_DMASYNC_POSTREAD);
 		p = vp->vp_rx_buf + slot * BUFSIZE;
-		for (i = 0; i < len; i++)
-			(*linesw[tp->t_line].l_rint)(*p++, tp);
+		if (len <= BUFSIZE) {
+			for (i = 0; i < len; i++)
+				(*linesw[tp->t_line].l_rint)(*p++, tp);
+		} else {
+			DPRINTF("%s: Invalid desc len %u\n", __func__, len);
+		}
 		virtio_dequeue_commit(vq, slot);
 	}
 

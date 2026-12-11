@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_vio.c,v 1.89 2026/12/08 07:38:05 sf Exp $	*/
+/*	$OpenBSD: if_vio.c,v 1.90 2026/12/11 16:41:07 sf Exp $	*/
 
 /*
  * Copyright (c) 2012 Stefan Fritsch, Alexander Fiveg.
@@ -1572,7 +1572,8 @@ vio_rxeof(struct vio_queue *vioq)
 	struct mbuf_list ml = MBUF_LIST_INITIALIZER();
 	struct mbuf *m, *m0 = NULL, *mlast;
 	int r = 0;
-	int slot, len, bufs_left;
+	int slot, bufs_left;
+	uint32_t len;
 	struct virtio_net_hdr *hdr;
 
 	MUTEX_ASSERT_LOCKED(&vioq->viq_rxmtx);
@@ -1587,6 +1588,12 @@ vio_rxeof(struct vio_queue *vioq)
 		vioq->viq_rxmbufs[slot] = NULL;
 		virtio_dequeue_commit(vioq->viq_rxvq, slot);
 		if_rxr_put(&vioq->viq_rxring, 1);
+		if ((m0 == NULL && len < sc->sc_hdr_size) || len > m->m_len) {
+			ifp->if_ierrors++;
+			m_freem(m);
+			m_freemp(&m0);
+			continue;
+		}
 		m->m_len = m->m_pkthdr.len = len;
 		m->m_pkthdr.csum_flags = 0;
 		if (m0 == NULL) {
@@ -1735,11 +1742,11 @@ vio_tx_dequeue(struct virtqueue *vq)
 	struct vio_queue *vioq = VIO_VQ2Q(sc, vq);
 	struct mbuf *m;
 	int r = 0;
-	int slot, len, freed = 0;
+	int slot, freed = 0;
 
 	MUTEX_ASSERT_LOCKED(&vioq->viq_txmtx);
 
-	while (virtio_dequeue(vsc, vq, &slot, &len) == 0) {
+	while (virtio_dequeue(vsc, vq, &slot, NULL) == 0) {
 		struct virtio_net_hdr *hdr = &vioq->viq_txhdrs[slot];
 		r++;
 		VIO_DMAMEM_SYNC(vsc, sc, hdr, sc->sc_hdr_size,

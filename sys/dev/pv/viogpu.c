@@ -1,4 +1,4 @@
-/*	$OpenBSD: viogpu.c,v 1.13 2026/01/12 18:15:33 helg Exp $ */
+/*	$OpenBSD: viogpu.c,v 1.14 2026/12/11 16:41:07 sf Exp $ */
 
 /*
  * Copyright (c) 2021-2023 joshua stein <jcs@openbsd.org>
@@ -332,9 +332,9 @@ viogpu_vq_done(struct virtqueue *vq)
 {
 	struct virtio_softc *vsc = vq->vq_owner;
 	struct viogpu_softc *sc = (struct viogpu_softc *)vsc->sc_child;
-	int slot, len;
+	int slot;
 
-	if (virtio_dequeue(vsc, vq, &slot, &len) != 0)
+	if (virtio_dequeue(vsc, vq, &slot, NULL) != 0)
 		return 0;
 
 	bus_dmamap_sync(vsc->sc_dmat, sc->sc_dma_map, 0, sc->sc_dma_size,
@@ -351,11 +351,12 @@ viogpu_rx_soft(void *arg)
 	struct virtio_softc *vsc = (struct virtio_softc *)arg;
 	struct viogpu_softc *sc = (struct viogpu_softc *)vsc->sc_child;
 	struct virtqueue *vq = &sc->sc_vqs[VQCTRL];
-	int slot, len;
+	int slot;
+	uint32_t len;
 
 	while (virtio_dequeue(vsc, vq, &slot, &len) == 0) {
 		bus_dmamap_sync(vsc->sc_dmat, sc->sc_dma_map,
-		    slot, len, BUS_DMASYNC_POSTREAD);
+		    0, MIN(len, sc->sc_dma_size), BUS_DMASYNC_POSTREAD);
 		virtio_dequeue_commit(vq, slot);
 	}
 }

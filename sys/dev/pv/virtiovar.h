@@ -1,4 +1,4 @@
-/*	$OpenBSD: virtiovar.h,v 1.30 2026/12/07 06:51:37 sf Exp $	*/
+/*	$OpenBSD: virtiovar.h,v 1.31 2026/12/11 16:41:07 sf Exp $	*/
 /*	$NetBSD: virtiovar.h,v 1.1 2011/10/30 12:12:21 hannken Exp $	*/
 
 /*
@@ -248,7 +248,7 @@ void virtio_enqueue_commit(struct virtio_softc*, struct virtqueue*, int, int);
 int virtio_enqueue_abort(struct virtqueue*, int);
 void virtio_enqueue_trim(struct virtqueue*, int, int);
 
-int virtio_dequeue(struct virtio_softc*, struct virtqueue*, int *, int *);
+int virtio_dequeue(struct virtio_softc*, struct virtqueue*, int *, uint32_t *);
 int virtio_dequeue_commit(struct virtqueue*, int);
 
 int virtio_check_vqs(struct virtio_softc *);

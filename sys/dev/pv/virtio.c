@@ -1,4 +1,4 @@
-/*	$OpenBSD: virtio.c,v 1.41 2026/12/07 06:51:37 sf Exp $	*/
+/*	$OpenBSD: virtio.c,v 1.42 2026/12/11 16:41:07 sf Exp $	*/
 /*	$NetBSD: virtio.c,v 1.3 2011/11/02 23:05:52 njoly Exp $	*/
 
 /*
@@ -854,7 +854,7 @@ virtio_enqueue_trim(struct virtqueue *vq, int slot, int nsegs)
  */
 int
 virtio_dequeue(struct virtio_softc *sc, struct virtqueue *vq,
-    int *slotp, int *lenp)
+    int *slotp, uint32_t *lenp)
 {
 	uint16_t usedidx;
 	uint32_t slot;
