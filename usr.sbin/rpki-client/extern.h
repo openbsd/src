@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.344 2026/12/10 20:06:24 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.345 2026/12/11 13:06:17 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -796,14 +796,6 @@ void		 ip_warn(const char *, const char *, const struct cert_ip *);
 int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
 		    struct cert_ip **, size_t *);
 
-int		 sbgp_addr(const char *, struct cert_ip *, size_t *,
-		    enum afi, const ASN1_BIT_STRING *);
-int		 sbgp_addr_range(const char *, struct cert_ip *, size_t *,
-		    enum afi, const IPAddressRange *);
-
-int		 sbgp_parse_ipaddrblocks(const char *, const IPAddrBlocks *,
-		    struct cert_ip **, size_t *);
-
 /* Work with RFC 3779 AS numbers, ranges. */
 
 int		 as_id_parse(const ASN1_INTEGER *, uint32_t *);
@@ -814,11 +806,6 @@ int		 as_check_covered(uint32_t, uint32_t,
 void		 as_warn(const char *, const char *, const struct cert_as *);
 int		 as_identifiers_parse(const char *, const uint8_t *, size_t,
 		    struct cert_as **, size_t *);
-
-int		 sbgp_as_id(const char *, struct cert_as *, size_t *,
-		    const ASN1_INTEGER *);
-int		 sbgp_as_range(const char *, struct cert_as *, size_t *,
-		    const ASRange *);
 
 /* Constraints-specific */
 void		 constraints_load(void);

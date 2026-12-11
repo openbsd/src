@@ -1,4 +1,4 @@
-/* $OpenBSD: rpki-asn1.h,v 1.18 2026/12/06 19:22:36 job Exp $ */
+/* $OpenBSD: rpki-asn1.h,v 1.19 2026/12/11 13:06:17 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  * Copyright (c) 2025 Theo Buehler <tb@openbsd.org>
@@ -299,60 +299,5 @@ typedef struct {
 } RouteOriginAttestation;
 
 DECLARE_ASN1_FUNCTIONS(RouteOriginAttestation);
-
-/*
- * RPKI Signed Checklist (RSC)
- * reference: RFC 9323
- */
-
-extern ASN1_ITEM_EXP ConstrainedASIdentifiers_it;
-extern ASN1_ITEM_EXP ConstrainedIPAddressFamily_it;
-extern ASN1_ITEM_EXP ConstrainedIPAddrBlocks_it;
-extern ASN1_ITEM_EXP FileNameAndHash_it;
-extern ASN1_ITEM_EXP ResourceBlock_it;
-extern ASN1_ITEM_EXP RpkiSignedChecklist_it;
-
-typedef struct {
-	ASIdOrRanges *asnum;
-} ConstrainedASIdentifiers;
-
-typedef struct {
-	ASN1_OCTET_STRING *addressFamily;
-	STACK_OF(IPAddressOrRange) *addressesOrRanges;
-} ConstrainedIPAddressFamily;
-
-typedef STACK_OF(ConstrainedIPAddressFamily) ConstrainedIPAddrBlocks;
-DECLARE_STACK_OF(ConstrainedIPAddressFamily);
-
-typedef struct {
-	ConstrainedASIdentifiers *asID;
-	ConstrainedIPAddrBlocks *ipAddrBlocks;
-} ResourceBlock;
-
-typedef struct {
-	ASN1_IA5STRING *fileName;
-	ASN1_OCTET_STRING *hash;
-} FileNameAndHash;
-
-DECLARE_STACK_OF(FileNameAndHash);
-
-#ifndef DEFINE_STACK_OF
-#define sk_ConstrainedIPAddressFamily_num(sk) \
-    SKM_sk_num(ConstrainedIPAddressFamily, (sk))
-#define sk_ConstrainedIPAddressFamily_value(sk, i) \
-    SKM_sk_value(ConstrainedIPAddressFamily, (sk), (i))
-
-#define sk_FileNameAndHash_num(sk)	SKM_sk_num(FileNameAndHash, (sk))
-#define sk_FileNameAndHash_value(sk, i)	SKM_sk_value(FileNameAndHash, (sk), (i))
-#endif
-
-typedef struct {
-	ASN1_INTEGER *version;
-	ResourceBlock *resources;
-	X509_ALGOR *digestAlgorithm;
-	STACK_OF(FileNameAndHash) *checkList;
-} RpkiSignedChecklist;
-
-DECLARE_ASN1_FUNCTIONS(RpkiSignedChecklist);
 
 #endif /* ! RPKI_ASN1_H */
