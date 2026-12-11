@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile.inc,v 1.110 2026/12/05 12:43:57 naddy Exp $
+#	$OpenBSD: Makefile.inc,v 1.111 2026/12/11 17:32:56 deraadt Exp $
 
 .include <bsd.own.mk>
 
@@ -14,6 +14,7 @@ CDIAGFLAGS=	-Wall
 CDIAGFLAGS+=	-Wextra
 CDIAGFLAGS+=	-Wformat-security
 CDIAGFLAGS+=	-Wmissing-declarations
+CDIAGFLAGS+=	-Wno-missing-field-initializers
 CDIAGFLAGS+=	-Wmissing-prototypes
 CDIAGFLAGS+=	-Wold-style-definition
 CDIAGFLAGS+=	-Wpointer-arith
