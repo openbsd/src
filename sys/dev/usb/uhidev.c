@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhidev.c,v 1.116 2026/12/11 20:55:22 armani Exp $	*/
+/*	$OpenBSD: uhidev.c,v 1.117 2026/12/11 20:58:10 armani Exp $	*/
 /*	$NetBSD: uhidev.c,v 1.14 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -762,7 +762,7 @@ uhidev_set_report(struct uhidev_softc *sc, int type, int id, void *data,
 		memcpy(buf + 1, data, len - 1);
 	}
 
-	if (sc->sc_opipe != NULL) {
+	if (sc->sc_opipe != NULL && type == UHID_OUTPUT_REPORT) {
 		usbd_setup_xfer(sc->sc_owxfer, sc->sc_opipe, 0, buf, len,
 		    USBD_SYNCHRONOUS | USBD_CATCH, 0, NULL);
 		if (usbd_transfer(sc->sc_owxfer)) {
@@ -826,7 +826,7 @@ uhidev_set_report_async(struct uhidev_softc *sc, int type, int id, void *data,
 		memcpy(buf, data, len);
 	}
 
-	if (sc->sc_opipe != NULL) {
+	if (sc->sc_opipe != NULL && type == UHID_OUTPUT_REPORT) {
 		usbd_setup_xfer(xfer, sc->sc_opipe, sc, buf, len,
 		    USBD_NO_COPY, USBD_DEFAULT_TIMEOUT,
 		    uhidev_set_report_async_cb);
