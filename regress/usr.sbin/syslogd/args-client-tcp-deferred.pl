@@ -17,7 +17,7 @@ our %args = (
 	    local $| = 1;
 	    my @s;
 	    $s[0] = \*STDOUT;
-	    # open additional connections until syslogd deferres
+	    # open additional connections until syslogd defers
 	    for (my $i = 1; $i <= 30; $i++) {
 		$s[$i] = IO::Socket::IP->new(
 		    Domain              => AF_INET,
