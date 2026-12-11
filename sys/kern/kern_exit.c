@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_exit.c,v 1.255 2026/09/19 16:29:14 gnezdo Exp $	*/
+/*	$OpenBSD: kern_exit.c,v 1.256 2026/12/11 21:09:44 claudio Exp $	*/
 /*	$NetBSD: kern_exit.c,v 1.39 1996/04/22 01:38:25 christos Exp $	*/
 
 /*
@@ -169,10 +169,6 @@ exit1(struct proc *p, int xexit, int xsig, int flags)
 	 */
 	if (pr->ps_single != NULL || ISSET(pr->ps_flags, PS_STOPPING))
 		process_suspend_signal(pr);
-
-	/* proc is off ps_threads list so update accounting of process now */
-	tuagg_add_runtime();
-	tuagg_add_process(pr, p);
 
 	if ((p->p_flag & P_THREAD) == 0) {
 		/* main thread gotta wait because it has the pid, et al */
@@ -355,6 +351,12 @@ exit1(struct proc *p, int xexit, int xsig, int flags)
 	/* add thread's accumulated rusage into the process's total */
 	ruadd(rup, &p->p_ru);
 
+	/* update tusage accounting of process now */
+	mtx_enter(&pr->ps_mtx);
+	tuagg_add_runtime();
+	tuagg_add_process(pr, p);
+	mtx_leave(&pr->ps_mtx);
+
 	/*
 	 * clear %cpu usage during swap
 	 */
@@ -391,6 +393,7 @@ exit1(struct proc *p, int xexit, int xsig, int flags)
 	if (p->p_flag & P_THREAD) {
 		/* scheduler_wait_hook(pr->ps_mainproc, p); XXX */
 		mtx_enter(&pr->ps_mtx);
+
 		pr->ps_exitcnt--;
 		if (pr->ps_threadcnt + pr->ps_exitcnt == 1)
 			wakeup(&pr->ps_threads);
@@ -440,11 +443,6 @@ struct prochead deadproc = TAILQ_HEAD_INITIALIZER(deadproc);
 void
 exit2(struct proc *p)
 {
-	/* account the remainder of time spent in exit1() */
-	mtx_enter(&p->p_p->ps_mtx);
-	tuagg_add_process(p->p_p, p);
-	mtx_leave(&p->p_p->ps_mtx);
-
 	mtx_enter(&deadproc_mutex);
 	TAILQ_INSERT_TAIL(&deadproc, p, p_runq);
 	mtx_leave(&deadproc_mutex);
