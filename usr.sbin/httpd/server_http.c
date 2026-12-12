@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.185 2026/12/12 06:32:19 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.186 2026/12/12 06:34:21 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -45,26 +45,35 @@
 #include "log.h"
 #include "patterns.h"
 
-static int	 server_httpmethod_cmp(const void *, const void *);
-static int	 server_httperror_cmp(const void *, const void *);
-void		 server_httpdesc_free(struct http_descriptor *);
-int		 server_http_authenticate(struct server_config *,
+static int			 server_httpmethod_cmp(const void *,
+    const void *);
+static int			 server_httperror_cmp(const void *,
+    const void *);
+void				 server_httpdesc_free(struct http_descriptor *);
+int				 server_http_authenticate(
+    struct server_config *,
     struct server_request *);
-static int	 http_version_num(char *);
-static int	 http_is_success(unsigned int code);
-static int	 match_header_rule(struct header_rule *, const char *,
+static int			 http_version_num(char *);
+static int			 http_is_success(unsigned int code);
+static int			 match_header_rule(struct header_rule *,
+    const char *,
     const char *);
-char		*server_expand_http(struct server_request *, const char *,
+char				*server_expand_http(struct server_request *,
+    const char *,
     char *, size_t);
-char		*replace_var(char *, const char *, const char *);
-char		*read_errdoc(const char *, const char *);
-ssize_t		 server_create_builtin(struct server_config *, char **,
+char				*replace_var(char *, const char *,
+    const char *);
+char				*read_errdoc(const char *, const char *);
+ssize_t				 server_create_builtin(struct server_config *,
+    char **,
     unsigned int, const char *);
-char		*server_create_errdoc(struct server_config *, unsigned int,
+char				*server_create_errdoc(struct server_config *,
+    unsigned int,
     const char *);
 static struct server_config	*server_by_host_header(struct server_request *,
     char *);
-static int	 server_http_header_rules(struct server_request *,
+static int			 server_http_header_rules(
+    struct server_request *,
     struct server_config *);
 
 static struct http_method	 http_methods[] = HTTP_METHODS;
@@ -1519,8 +1528,7 @@ server_response(struct httpd *httpd, struct server_request *req)
 		if (strlcpy(hostname, host->kv_value, sizeof(hostname)) >=
 		    sizeof(hostname))
 			goto fail;
-	}
-	else {
+	} else {
 		/* Fallback: use the actual server IP address */
 		host = NULL;
 		if (server_http_host(&clt->clt_srv_ss, hostname,
