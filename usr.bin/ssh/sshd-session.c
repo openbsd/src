@@ -1,4 +1,4 @@
-/* $OpenBSD: sshd-session.c,v 1.34 2026/12/06 01:24:14 djm Exp $ */
+/* $OpenBSD: sshd-session.c,v 1.35 2026/12/12 11:34:59 djm Exp $ */
 /*
  * SSH2 implementation:
  * Privilege Separation:
@@ -123,8 +123,7 @@ static int log_stderr = 0;
 /* Saved arguments to main(). */
 static char **saved_argv;
 
-/* Daemon's agent connection */
-int auth_sock = -1;
+/* Host key agent is usable */
 static int have_agent = 0;
 
 /*
@@ -296,7 +295,6 @@ pack_hostkeys(void)
 static int
 privsep_preauth(struct ssh *ssh)
 {
-	int r;
 	pid_t pid;
 
 	/* Set up unprivileged child process to deal with network data */
@@ -309,13 +307,6 @@ privsep_preauth(struct ssh *ssh)
 	else if (pid != 0) {
 		debug2("Network child is on pid %ld", (long)pid);
 		pmonitor->m_pid = pid;
-		if (have_agent) {
-			r = ssh_get_authentication_socket(&auth_sock);
-			if (r != 0) {
-				error_r(r, "Could not get agent socket");
-				have_agent = 0;
-			}
-		}
 		monitor_child_preauth(ssh, pmonitor);
 		privsep_is_preauth = 0;
 		return 1;
