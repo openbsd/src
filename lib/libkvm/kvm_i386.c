@@ -1,4 +1,4 @@
-/*	$OpenBSD: kvm_i386.c,v 1.29 2026/11/10 06:28:27 miod Exp $ */
+/*	$OpenBSD: kvm_i386.c,v 1.30 2026/12/12 14:25:55 deraadt Exp $ */
 /*	$NetBSD: kvm_i386.c,v 1.9 1996/03/18 22:33:38 thorpej Exp $	*/
 
 /*-
@@ -97,7 +97,7 @@ struct vmstate {
 };
 
 #define pdei(vm,VA)	(((VA) & (vm)->PD_mask) >> (vm)->PD_shift)
-#define ptei(vm,VA)	(((VA) & (vm)->PT_mask) >> PAGE_SHIFT)
+#define ptei(vm,VA)	(((VA) & (vm)->PT_mask) >> (vm)->PG_shift)
 
 void
 _kvm_freevtop(kvm_t *kd)
