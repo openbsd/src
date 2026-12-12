@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_file.c,v 1.89 2026/12/03 19:34:04 armani Exp $	*/
+/*	$OpenBSD: server_file.c,v 1.90 2026/12/12 06:32:19 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2017 Reyk Floeter <reyk@openbsd.org>
@@ -305,6 +305,7 @@ server_file_method(struct server_request *req)
 		return (0);
 	default:
 		/* Other methods are not allowed */
+		req->req_allow = "GET, HEAD";
 		errno = EACCES;
 		return (405);
 	}

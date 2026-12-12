@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.203 2026/12/06 18:45:45 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.204 2026/12/12 06:32:19 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -288,6 +288,8 @@ struct server_request {
 	struct http_descriptor	*req_desc;
 	struct http_descriptor	*req_resp;
 	char			*req_remote_user;
+	/* Allow header of a 405 */
+	const char		*req_allow;
 
 	/* file or FastCGI backend */
 	int			 req_fd;

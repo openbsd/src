@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.184 2026/12/07 06:00:34 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.185 2026/12/12 06:32:19 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -535,7 +535,7 @@ server_read_http(struct bufferevent *bev, void *arg)
 		case HTTP_METHOD_CONNECT:
 		case HTTP_METHOD_TRACE:
 		default:
-			server_abort_http(req, 405, "method not allowed");
+			server_abort_http(req, 501, "not implemented");
 			return;
 		}
 		if (desc->http_chunked) {
@@ -850,6 +850,7 @@ server_reset_http(struct client *clt)
 	req->req_chunk = 0;
 	free(req->req_remote_user);
 	req->req_remote_user = NULL;
+	req->req_allow = NULL;
 	clt->clt_bev->readcb = server_read_http;
 	req->req_srv_conf = &srv->srv_conf;
 	str_match_free(&req->req_srv_match);
@@ -1029,6 +1030,12 @@ server_abort_http(struct server_request *req, unsigned int code,
 		if (msg == NULL)
 			break;
 		if (kv_add(&http_headers, "Content-Range", msg) == NULL)
+			code = 500;
+		break;
+	case 405:
+		/* The methods of the resource, or of the parser */
+		if (kv_add(&http_headers, "Allow", req->req_allow != NULL ?
+		    req->req_allow : "") == NULL)
 			code = 500;
 		break;
 	default:
