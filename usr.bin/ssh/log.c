@@ -1,4 +1,4 @@
-/* $OpenBSD: log.c,v 1.67 2026/02/14 00:18:34 jsg Exp $ */
+/* $OpenBSD: log.c,v 1.68 2026/12/12 09:54:05 djm Exp $ */
 /*
  * Author: Tatu Ylonen <ylo@cs.hut.fi>
  * Copyright (c) 1995 Tatu Ylonen <ylo@cs.hut.fi>, Espoo, Finland
@@ -307,7 +307,7 @@ do_log(LogLevel level, int force, const char *suffix, const char *fmt,
 {
 	struct syslog_data sdata = SYSLOG_DATA_INIT;
 	char msgbuf[MSGBUFSIZ];
-	char fmtbuf[MSGBUFSIZ];
+	char fmtbuf[MSGBUFSIZ * 4], outbuf[sizeof(fmtbuf) + 128];
 	char *txt = NULL;
 	int pri = LOG_INFO;
 	int saved_errno = errno;
@@ -370,14 +370,13 @@ do_log(LogLevel level, int force, const char *suffix, const char *fmt,
 		tmp_handler(level, force, msgbuf, log_handler_ctx);
 		log_handler = tmp_handler;
 	} else if (log_on_stderr) {
-		snprintf(msgbuf, sizeof msgbuf, "%s%s%.*s\r\n",
+		snprintf(outbuf, sizeof(outbuf), "%s%s%s\r\n",
 		    (log_on_stderr > 1) ? progname : "",
-		    (log_on_stderr > 1) ? ": " : "",
-		    (int)sizeof msgbuf - 3, fmtbuf);
-		(void)write(log_stderr_fd, msgbuf, strlen(msgbuf));
+		    (log_on_stderr > 1) ? ": " : "", fmtbuf);
+		(void)write(log_stderr_fd, outbuf, strlen(outbuf));
 	} else {
 		openlog_r(progname, LOG_PID, log_facility, &sdata);
-		syslog_r(pri, &sdata, "%.500s", fmtbuf);
+		syslog_r(pri, &sdata, "%s", fmtbuf);
 		closelog_r(&sdata);
 	}
 	errno = saved_errno;
