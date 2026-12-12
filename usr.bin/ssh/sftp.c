@@ -1,4 +1,4 @@
-/* $OpenBSD: sftp.c,v 1.270 2026/12/12 10:44:19 djm Exp $ */
+/* $OpenBSD: sftp.c,v 1.271 2026/12/12 11:46:25 djm Exp $ */
 /*
  * Copyright (c) 2001-2004 Damien Miller <djm@openbsd.org>
  *
@@ -596,7 +596,7 @@ escape_glob(const char *s)
 	len = strlen(s);
 	ret = xcalloc(2, len + 1);
 	for (i = o = 0; i < len; i++) {
-		if (strchr("[]?*\\", s[i]) != NULL)
+		if (strchr("[]?*{}\\", s[i]) != NULL)
 			ret[o++] = '\\';
 		ret[o++] = s[i];
 	}
@@ -1178,6 +1178,8 @@ undo_glob_escape(char *s)
 		case '?':
 		case '[':
 		case '*':
+		case '{':
+		case '}':
 		case '\\':
 			s[j++] = s[i++];
 			break;
@@ -1191,6 +1193,16 @@ undo_glob_escape(char *s)
 			break;
 		}
 	}
+}
+
+/*
+ * Characters that makeargv() must protect from glob(3) when they are
+ * quoted or escaped. Braces are included because "ls" uses GLOB_BRACE.
+ */
+static int
+is_glob_special(int c)
+{
+	return c != '\0' && strchr("?[*{}", c) != NULL;
 }
 
 /*
@@ -1273,8 +1285,7 @@ makeargv(const char *arg, int *argcp, int sloppy, char *lastquote,
 				if (arg[i + 1] == quot) {
 					i++;
 					argvs[j++] = arg[i];
-				} else if (arg[i + 1] == '?' ||
-				    arg[i + 1] == '[' || arg[i + 1] == '*') {
+				} else if (is_glob_special(arg[i + 1])) {
 					/*
 					 * Special case for sftp: append
 					 * double-escaped glob sequence -
@@ -1300,8 +1311,8 @@ makeargv(const char *arg, int *argcp, int sloppy, char *lastquote,
 					if (lastquote != NULL)
 						*lastquote = '\0';
 				}
-				if (arg[i + 1] == '?' || arg[i + 1] == '[' ||
-				    arg[i + 1] == '*' || arg[i + 1] == '\\') {
+				if (is_glob_special(arg[i + 1]) ||
+				    arg[i + 1] == '\\') {
 					/*
 					 * Special case for sftp: append
 					 * escaped glob sequence -
@@ -1350,7 +1361,7 @@ makeargv(const char *arg, int *argcp, int sloppy, char *lastquote,
 					*lastquote = '\0';
 			}
 			if ((state == MA_SQUOTE || state == MA_DQUOTE) &&
-			    (arg[i] == '?' || arg[i] == '[' || arg[i] == '*')) {
+			    is_glob_special(arg[i])) {
 				/*
 				 * Special case for sftp: escape quoted
 				 * glob(3) wildcards. NB. string can grow
@@ -2224,6 +2235,8 @@ complete_match(EditLine *el, struct sftp_conn *conn, char *remote_path,
 			case '#':
 			case '*':
 			case '?':
+			case '{':
+			case '}':
 				if (terminated || quote == '\0' ||
 				    tmp2[i] == quote || tmp2[i] == '\\') {
 					if (el_insertstr(el, ins) == -1)
