@@ -1,4 +1,4 @@
-#	$OpenBSD: Client.pm,v 1.16 2021/12/22 15:14:13 bluhm Exp $
+#	$OpenBSD: Client.pm,v 1.17 2026/12/12 22:54:18 bluhm Exp $
 
 # Copyright (c) 2010-2021 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -45,7 +45,7 @@ sub child {
 	my $self = shift;
 
 	if ($self->{early}) {
-		my @sudo = $ENV{SUDO} ? $ENV{SUDO} : "env";
+		my @sudo = $ENV{SUDO} ? $ENV{SUDO} : ();
 		my @flush = (@sudo, "./logflush");
 		system(@flush);
 	}

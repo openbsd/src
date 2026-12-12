@@ -1,4 +1,4 @@
-#	$OpenBSD: Syslogd.pm,v 1.28 2026/12/11 22:43:46 bluhm Exp $
+#	$OpenBSD: Syslogd.pm,v 1.29 2026/12/12 22:54:18 bluhm Exp $
 
 # Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2014 Florian Riehm <mail@friehm.de>
@@ -23,6 +23,7 @@ use parent 'Proc';
 use Carp;
 use Cwd;
 use Errno qw(ENOENT);
+use POSIX qw(WNOHANG);
 use File::Basename;
 use File::Copy;
 use File::Temp qw(tempfile tempdir);
@@ -191,7 +192,7 @@ sub ttykill {
 
 sub child {
 	my $self = shift;
-	my @sudo = $ENV{SUDO} ? $ENV{SUDO} : "env";
+	my @sudo = $ENV{SUDO} ? $ENV{SUDO} : ();
 
 	my @pkill = (@sudo, "pkill", "-KILL", "-x", "syslogd");
 	my @pgrep = ("pgrep", "-x", "syslogd");
@@ -220,7 +221,7 @@ sub child {
 	}
 	if (@libevent) {
 		push @libevent, "EVENT_SHOW_METHOD=1";
-		unshift @libevent, "env" if $ENV{SUDO};
+		unshift @libevent, "env";
 	}
 	my @ktrace;
 	@ktrace = ($self->{ktraceexec}, "-i", "-f", $self->{ktracefile})
@@ -283,13 +284,15 @@ sub down {
 	my $timeout = $_[0] || 10;
 	my $end = time() + $timeout;
 
-	my @sudo = $ENV{SUDO} ? $ENV{SUDO} : "env";
+	my @sudo = $ENV{SUDO} ? $ENV{SUDO} : ();
 	my @pkill = (@sudo, "pkill", "-TERM", "-x", "syslogd");
 	my @pgrep = ("pgrep", "-x", "syslogd");
 	system(@pkill) && $? != 256
 	    and die ref($self), " system '@pkill' failed: $?";
 	do {
 		sleep .1;
+		# reap the started process, its zombie would match pgrep
+		$self->wait(WNOHANG);
 		system(@pgrep) && $? != 256
 		    and die ref($self), " system '@pgrep' failed: $?";
 		return Proc::down($self, @_) if $? == 256;

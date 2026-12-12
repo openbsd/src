@@ -1,4 +1,4 @@
-#	$OpenBSD: RSyslogd.pm,v 1.7 2019/09/10 22:35:07 bluhm Exp $
+#	$OpenBSD: RSyslogd.pm,v 1.8 2026/12/12 22:54:18 bluhm Exp $
 
 # Copyright (c) 2010-2014 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -115,7 +115,7 @@ sub new {
 
 sub child {
 	my $self = shift;
-	my @sudo = $ENV{SUDO} ? $ENV{SUDO} : "env";
+	my @sudo = $ENV{SUDO} ? $ENV{SUDO} : ();
 
 	my @pkill = (@sudo, "pkill", "-KILL", "-x", "rsyslogd");
 	my @pgrep = ("pgrep", "-x", "rsyslogd");
