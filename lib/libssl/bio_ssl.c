@@ -1,4 +1,4 @@
-/* $OpenBSD: bio_ssl.c,v 1.41 2025/06/02 12:18:22 jsg Exp $ */
+/* $OpenBSD: bio_ssl.c,v 1.42 2026/12/13 08:18:28 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -120,7 +120,6 @@ ssl_new(BIO *bi)
 	bi->flags = 0;
 	return (1);
 }
-LSSL_ALIAS(BIO_f_ssl);
 
 static int
 ssl_free(BIO *a)
