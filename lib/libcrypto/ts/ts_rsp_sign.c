@@ -1,4 +1,4 @@
-/* $OpenBSD: ts_rsp_sign.c,v 1.37 2025/07/31 02:02:35 tb Exp $ */
+/* $OpenBSD: ts_rsp_sign.c,v 1.38 2026/12/13 17:10:42 tb Exp $ */
 /* Written by Zoltan Glozik (zglozik@stones.com) for the OpenSSL
  * project 2002.
  */
@@ -842,33 +842,39 @@ err:
 static ESS_SIGNING_CERT *
 ESS_SIGNING_CERT_new_init(X509 *signcert, STACK_OF(X509) *certs)
 {
-	ESS_CERT_ID *cid;
 	ESS_SIGNING_CERT *sc = NULL;
+	ESS_CERT_ID *cid = NULL;
 	int i;
 
 	/* Creating the ESS_CERT_ID stack. */
-	if (!(sc = ESS_SIGNING_CERT_new()))
-		goto err;
-	if (!sc->cert_ids && !(sc->cert_ids = sk_ESS_CERT_ID_new_null()))
+	if ((sc = ESS_SIGNING_CERT_new()) == NULL)
 		goto err;
 
 	/* Adding the signing certificate id. */
-	if (!(cid = ESS_CERT_ID_new_init(signcert, 0)) ||
-	    !sk_ESS_CERT_ID_push(sc->cert_ids, cid))
+	if ((cid = ESS_CERT_ID_new_init(signcert, 0)) == NULL)
 		goto err;
+	if (sk_ESS_CERT_ID_push(sc->cert_ids, cid) <= 0)
+		goto err;
+	cid = NULL;
+
 	/* Adding the certificate chain ids. */
 	for (i = 0; i < sk_X509_num(certs); ++i) {
 		X509 *cert = sk_X509_value(certs, i);
-		if (!(cid = ESS_CERT_ID_new_init(cert, 1)) ||
-		    !sk_ESS_CERT_ID_push(sc->cert_ids, cid))
+
+		if ((cid = ESS_CERT_ID_new_init(cert, 1)) == NULL)
 			goto err;
+		if (sk_ESS_CERT_ID_push(sc->cert_ids, cid) <= 0)
+			goto err;
+		cid = NULL;
 	}
 
 	return sc;
 
 err:
 	ESS_SIGNING_CERT_free(sc);
+	ESS_CERT_ID_free(cid);
 	TSerror(ERR_R_MALLOC_FAILURE);
+
 	return NULL;
 }
 
