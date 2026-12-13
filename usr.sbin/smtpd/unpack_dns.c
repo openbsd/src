@@ -1,4 +1,4 @@
-/*	$OpenBSD: unpack_dns.c,v 1.6 2026/11/08 14:06:18 op Exp $	*/
+/*	$OpenBSD: unpack_dns.c,v 1.7 2026/12/13 13:26:41 op Exp $	*/
 
 /*
  * Copyright (c) 2011-2014 Eric Faurot <eric@faurot.net>
@@ -26,6 +26,8 @@ static int unpack_u32(struct unpack *, uint32_t *);
 static int unpack_inaddr(struct unpack *, struct in_addr *);
 static int unpack_in6addr(struct unpack *, struct in6_addr *);
 static int unpack_dname(struct unpack *, char *, size_t);
+
+static int dname_check_label(const unsigned char *, size_t);
 
 void
 unpack_init(struct unpack *unpack, const char *buf, size_t len)
@@ -140,25 +142,31 @@ unpack_rr(struct unpack *p, struct dns_rr *rr)
 	return (p->err) ? (-1) : (0);
 }
 
+static int
+dname_check_label(const unsigned char *s, size_t l)
+{
+	if (l == 0 || l > 63)
+		return (-1);
+
+	return (0);
+}
+
 ssize_t
 dname_expand(const unsigned char *data, size_t len, size_t offset,
     size_t *newoffset, char *dst, size_t max)
 {
-	size_t		 n, count, end, ptr, start;
+	size_t		 n, end, ptr, start;
 	ssize_t		 res;
+
+	if (offset >= len)
+		return (-1);
 
 	res = 0;
 	end = start = offset;
 
-	for (;;) {
-		if (offset >= len)
-			return (-1);
-
-		if (!(n = data[offset]))
-			break;
-
+	for (; (n = data[offset]); ) {
 		if ((n & 0xc0) == 0xc0) {
-			if (offset + 2 > len)
+			if (offset + 1 >= len)
 				return (-1);
 			ptr = 256 * (n & ~0xc0) + data[offset + 1];
 			if (ptr >= start)
@@ -168,15 +176,19 @@ dname_expand(const unsigned char *data, size_t len, size_t offset,
 			offset = start = ptr;
 			continue;
 		}
-		if (offset + n + 1 > len)
+		if (offset + n + 1 >= len)
+			return (-1);
+
+		if (dname_check_label(data + offset + 1, n) == -1)
 			return (-1);
 
 		/* copy n + at offset+1 */
-		if (dst != NULL && max != 0) {
-			count = (max < n + 1) ? (max) : (n + 1);
-			memmove(dst, data + offset, count);
-			dst += count;
-			max -= count;
+		if (dst != NULL) {
+			if (max < n + 1)
+				return (-1);
+			memmove(dst, data + offset, n + 1);
+			dst += n + 1;
+			max -= n + 1;
 		}
 		res += n + 1;
 		offset += n + 1;
@@ -186,8 +198,11 @@ dname_expand(const unsigned char *data, size_t len, size_t offset,
 	if (end < offset + 1)
 		end = offset + 1;
 
-	if (dst != NULL && max != 0)
+	if (dst != NULL) {
+		if (max < 1)
+			return (-1);
 		dst[0] = 0;
+	}
 	if (newoffset)
 		*newoffset = end;
 	return (res + 1);
