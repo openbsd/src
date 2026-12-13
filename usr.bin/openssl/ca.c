@@ -1,4 +1,4 @@
-/* $OpenBSD: ca.c,v 1.68 2026/11/07 16:46:18 tb Exp $ */
+/* $OpenBSD: ca.c,v 1.69 2026/12/13 17:31:57 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -2811,10 +2811,10 @@ unpack_revinfo(ASN1_TIME **prevtm, int *preason, ASN1_OBJECT **phold,
 	}
 	if (preason != NULL)
 		*preason = reason_code;
-	if (pinvtm != NULL)
+	if (pinvtm != NULL) {
 		*pinvtm = comp_time;
-	else
-		ASN1_GENERALIZEDTIME_free(comp_time);
+		comp_time = NULL;
+	}
 
 	ret = 1;
 
@@ -2823,8 +2823,7 @@ unpack_revinfo(ASN1_TIME **prevtm, int *preason, ASN1_OBJECT **phold,
 
 	if (phold == NULL)
 		ASN1_OBJECT_free(hold);
-	if (pinvtm == NULL)
-		ASN1_GENERALIZEDTIME_free(comp_time);
+	ASN1_GENERALIZEDTIME_free(comp_time);
 
 	return ret;
 }
