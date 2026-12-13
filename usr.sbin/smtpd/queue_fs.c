@@ -1,4 +1,4 @@
-/*	$OpenBSD: queue_fs.c,v 1.23 2023/05/31 16:51:46 op Exp $	*/
+/*	$OpenBSD: queue_fs.c,v 1.24 2026/12/13 21:54:01 op Exp $	*/
 
 /*
  * Copyright (c) 2011 Gilles Chehade <gilles@poolp.org>
@@ -504,6 +504,7 @@ fsqueue_envelope_dump(char *dest, const char *evpbuf, size_t evplen,
 	if (fclose(fp) != 0) {
 		log_warn("warn: queue-fs: fclose");
 		fp = NULL;
+		fd = -1;
 		goto tempfail;
 	}
 	fp = NULL;
