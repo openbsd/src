@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcscm_acpi.c,v 1.1 2025/04/21 21:11:04 mglocker Exp $ */
+/*	$OpenBSD: qcscm_acpi.c,v 1.2 2026/12/13 12:56:00 kettenis Exp $ */
 /*
  * Copyright (c) 2025 Marcus Glocker <mglocker@openbsd.org>
  *
@@ -38,6 +38,7 @@ const struct cfattach qcscm_acpi_ca = {
 
 const char *qcscm_hids[] = {
 	"QCOM04DD",
+	"QCOM1001",
 	NULL
 };
 
