@@ -1,4 +1,4 @@
-/*	$OpenBSD: dns.c,v 1.94 2026/11/08 14:04:49 op Exp $	*/
+/*	$OpenBSD: dns.c,v 1.95 2026/12/13 13:30:36 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -231,7 +231,7 @@ dns_dispatch_mx(struct asr_result *ar, void *arg)
 	struct dns_query	 q;
 	struct dns_rr		 rr;
 	char			 buf[512];
-	size_t			 found;
+	size_t			 found, len;
 	int			 nullmx = 0;
 
 	if (ar->ar_h_errno && ar->ar_h_errno != NO_DATA &&
@@ -262,7 +262,8 @@ dns_dispatch_mx(struct asr_result *ar, void *arg)
 			continue;
 
 		print_dname(rr.rr.mx.exchange, buf, sizeof(buf));
-		buf[strlen(buf) - 1] = '\0';
+		if ((len = strlen(buf)) > 0)
+			buf[len - 1] = '\0';
 
 		if ((rr.rr.mx.preference == 0 && !strcmp(buf, "")) ||
 		    !strcmp(buf, "localhost")) {
@@ -298,6 +299,7 @@ dns_dispatch_mx_preference(struct asr_result *ar, void *arg)
 	struct dns_query	 q;
 	struct dns_rr		 rr;
 	char			 buf[512];
+	size_t			 len;
 	int			 error;
 
 	if (ar->ar_h_errno) {
@@ -320,7 +322,8 @@ dns_dispatch_mx_preference(struct asr_result *ar, void *arg)
 			if (rr.rr_type != T_MX)
 				continue;
 			print_dname(rr.rr.mx.exchange, buf, sizeof(buf));
-			buf[strlen(buf) - 1] = '\0';
+			if ((len = strlen(buf)) > 0)
+				buf[len - 1] = '\0';
 			if (!strcasecmp(s->name, buf)) {
 				error = DNS_OK;
 				break;
