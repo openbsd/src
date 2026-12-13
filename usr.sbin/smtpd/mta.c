@@ -1,4 +1,4 @@
-/*	$OpenBSD: mta.c,v 1.251 2026/11/08 14:04:49 op Exp $	*/
+/*	$OpenBSD: mta.c,v 1.252 2026/12/13 17:48:15 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Pierre-Yves Ritschard <pyr@openbsd.org>
@@ -983,8 +983,7 @@ mta_query_smarthost(struct envelope *evp0)
 	struct dispatcher *dispatcher;
 	struct envelope *evp;
 
-	evp = malloc(sizeof(*evp));
-	memmove(evp, evp0, sizeof(*evp));
+	evp = xmemdup(evp0, sizeof(*evp));
 
 	dispatcher = dict_xget(env->sc_dispatchers, evp->dispatcher);
 
