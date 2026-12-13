@@ -1,4 +1,4 @@
-/* $OpenBSD: pk7_doit.c,v 1.70 2026/12/13 14:15:24 tb Exp $ */
+/* $OpenBSD: pk7_doit.c,v 1.71 2026/12/13 14:16:04 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -129,7 +129,7 @@ PKCS7_bio_add_digest(BIO **pbio, X509_ALGOR *alg)
 
 	return 1;
 
-err:
+ err:
 	BIO_free(btmp);
 	return 0;
 
@@ -179,7 +179,7 @@ pkcs7_encode_rinfo(PKCS7_RECIP_INFO *ri, unsigned char *key, int keylen)
 
 	ret = 1;
 
-err:
+ err:
 	EVP_PKEY_CTX_free(pctx);
 	free(ek);
 	return ret;
@@ -234,7 +234,7 @@ pkcs7_decrypt_rinfo(unsigned char **pek, int *peklen, PKCS7_RECIP_INFO *ri,
 	*pek = ek;
 	*peklen = eklen;
 
-err:
+ err:
 	EVP_PKEY_CTX_free(pctx);
 	if (!ret && ek)
 		free(ek);
@@ -388,7 +388,7 @@ PKCS7_dataInit(PKCS7 *p7, BIO *bio)
 		out = bio;
 	bio = NULL;
 	if (0) {
-err:
+ err:
 		if (out != NULL)
 			BIO_free_all(out);
 		if (btmp != NULL)
@@ -611,7 +611,7 @@ PKCS7_dataDecode(PKCS7 *p7, EVP_PKEY *pkey, BIO *in_bio, X509 *pcert)
 	BIO_push(out, bio);
 
 	if (0) {
-err:
+ err:
 		freezero(ek, eklen);
 		freezero(tkey, tkeylen);
 		if (out != NULL)
@@ -848,7 +848,7 @@ PKCS7_dataFinal(PKCS7 *p7, BIO *bio)
 		}
 	}
 	ret = 1;
-err:
+ err:
 	EVP_MD_CTX_cleanup(&ctx_tmp);
 	return ret;
 }
@@ -906,7 +906,7 @@ PKCS7_SIGNER_INFO_sign(PKCS7_SIGNER_INFO *si)
 
 	return 1;
 
-err:
+ err:
 	free(abuf);
 	EVP_MD_CTX_cleanup(&mctx);
 	return 0;
@@ -969,7 +969,7 @@ PKCS7_dataVerify(X509_STORE *cert_store, X509_STORE_CTX *ctx, BIO *bio,
 
 	return PKCS7_signatureVerify(bio, p7, si, x509);
 
-err:
+ err:
 	return ret;
 }
 LCRYPTO_ALIAS(PKCS7_dataVerify);
@@ -1075,7 +1075,7 @@ PKCS7_signatureVerify(BIO *bio, PKCS7 *p7, PKCS7_SIGNER_INFO *si, X509 *x509)
 		goto err;
 	} else
 		ret = 1;
-err:
+ err:
 	EVP_MD_CTX_cleanup(&mdc_tmp);
 	return ret;
 }
