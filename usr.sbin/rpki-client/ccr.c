@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.53 2026/12/09 09:11:23 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.54 2026/12/13 08:22:44 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -207,7 +207,7 @@ base64_encode_asn1_string(const ASN1_OCTET_STRING *astr, char **out)
 	base64_encode(data, length, out);
 }
 
-int
+static int
 copy_asn1_string(const ASN1_STRING *astr, unsigned char *buf, size_t len)
 {
 	const unsigned char *data = ASN1_STRING_get0_data(astr);

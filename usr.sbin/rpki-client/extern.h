@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.347 2026/12/11 20:00:34 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.348 2026/12/13 08:22:44 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -979,9 +979,6 @@ void ccr_insert_roa(struct ccr_vrp_tree *, const struct roa *);
 void ccr_insert_tas(struct ccr_tas_tree *, const struct cert *);
 void ccr_insert_mft_sub(struct ccr_mft_tree *, const struct cert *);
 void serialize_ccr_content(struct validation_data *);
-
-/* ASN.1 helpers */
-int	copy_asn1_string(const ASN1_STRING *,  unsigned char *, size_t);
 
 void		 logx(const char *fmt, ...)
 		    __attribute__((format(printf, 1, 2)));
