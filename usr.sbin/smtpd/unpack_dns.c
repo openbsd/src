@@ -1,4 +1,4 @@
-/*	$OpenBSD: unpack_dns.c,v 1.7 2026/12/13 13:26:41 op Exp $	*/
+/*	$OpenBSD: unpack_dns.c,v 1.8 2026/12/13 13:29:22 op Exp $	*/
 
 /*
  * Copyright (c) 2011-2014 Eric Faurot <eric@faurot.net>
@@ -211,12 +211,16 @@ dname_expand(const unsigned char *data, size_t len, size_t offset,
 char *
 print_dname(const char *_dname, char *buf, size_t max)
 {
-	const unsigned char *dname = _dname;
-	char    *res;
-	size_t   left, count;
+	const unsigned char	*dname = _dname;
+	unsigned char		 c;
+	char			*res;
+	size_t			 left, count;
+
+	if (max == 0)
+		return (buf);
 
 	if (_dname[0] == 0) {
-		(void)strlcpy(buf, ".", max);
+		strlcpy(buf, ".", max);
 		return buf;
 	}
 
@@ -224,10 +228,29 @@ print_dname(const char *_dname, char *buf, size_t max)
 	left = max - 1;
 	while (dname[0] && left) {
 		count = (dname[0] < (left - 1)) ? dname[0] : (left - 1);
-		memmove(buf, dname + 1, count);
-		dname += dname[0] + 1;
-		left -= count;
-		buf += count;
+		if (left < 4 * count) {
+			*res = '\0';
+			return res;
+		}
+		dname++;
+		while (count > 0) {
+			c = *dname++;
+			count--;
+			if ( c == '\\') {
+				*buf++ = '\\';
+				*buf++ = '\\';
+				left -= 2;
+			} else if (c > 0x20 && c < 0x7f) {
+				*buf++ = c;
+				left--;
+			} else {
+				*buf++ = '\\';
+				*buf++ = '0' + ((c / 100) % 10);
+				*buf++ = '0' + ((c / 10) % 10);
+				*buf++ = '0' + (c % 10);
+				left -= 4;
+			}
+		}
 		if (left) {
 			left -= 1;
 			*buf++ = '.';
