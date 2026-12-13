@@ -1,4 +1,4 @@
-/*	$OpenBSD: compress_gzip.c,v 1.14 2026/07/12 23:17:12 gilles Exp $	*/
+/*	$OpenBSD: compress_gzip.c,v 1.15 2026/12/13 21:51:49 op Exp $	*/
 
 /*
  * Copyright (c) 2012 Gilles Chehade <gilles@poolp.org>
@@ -131,7 +131,8 @@ compress_gzip_file(FILE *in, FILE *out)
 	ret = 1;
 
 end:
-	gzclose(gzf);
+	if (gzclose(gzf) != Z_OK)
+		ret = 0;
 	return (ret);
 }
 
