@@ -1,4 +1,4 @@
-/*	$OpenBSD: queue_proc.c,v 1.15 2026/08/03 06:58:55 claudio Exp $	*/
+/*	$OpenBSD: queue_proc.c,v 1.16 2026/12/13 18:18:23 op Exp $	*/
 
 /*
  * Copyright (c) 2013 Eric Faurot <eric@openbsd.org>
@@ -164,13 +164,16 @@ queue_proc_message_delete(uint32_t msgid)
 static int
 queue_proc_message_fd_r(uint32_t msgid)
 {
+	int fd;
+
 	imsg_compose(&ibuf, PROC_QUEUE_MESSAGE_FD_R, 0, 0, -1, &msgid,
 	    sizeof(msgid));
 
 	queue_proc_call();
+	fd = imsg_get_fd(&imsg);
 	queue_proc_end();
 
-	return (imsg_get_fd(&imsg));
+	return (fd);
 }
 
 static int
