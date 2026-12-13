@@ -1,4 +1,4 @@
-/*	$OpenBSD: queue_ram.c,v 1.11 2021/06/14 17:58:16 eric Exp $	*/
+/*	$OpenBSD: queue_ram.c,v 1.12 2026/12/13 17:49:16 op Exp $	*/
 
 /*
  * Copyright (c) 2012 Eric Faurot <eric@openbsd.org>
@@ -130,7 +130,7 @@ queue_ram_message_delete(uint32_t msgid)
 		log_warnx("warn: queue-ram: not found");
 		return (0);
 	}
-	while (tree_poproot(&messages, &evpid, (void**)&evp)) {
+	while (tree_poproot(&msg->envelopes, &evpid, (void**)&evp)) {
 		stat_decrement("queue.ram.envelope.size", evp->len);
 		free(evp->buf);
 		free(evp);
