@@ -1,4 +1,4 @@
-/*	$OpenBSD: ldasm.S,v 1.3 2021/06/26 14:50:25 kettenis Exp $ */
+/*	$OpenBSD: ldasm.S,v 1.4 2026/12/13 15:44:05 kettenis Exp $ */
 
 /*
  * Copyright (c) 2016,2021 Dale Rahn <drahn@openbsd.org>
@@ -65,6 +65,7 @@ _dl_start:
 
 	mv	sp, fp				// move stack back
 	mv	fp, zero			// clear frame back pointer
+	mv	ra, zero
 
 2:	auipc	a3, %pcrel_hi(_dl_dtors)		/* cleanup */
 	addi	a3, a3, %pcrel_lo(2b)
