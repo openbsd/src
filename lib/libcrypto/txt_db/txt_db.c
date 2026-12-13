@@ -1,4 +1,4 @@
-/* $OpenBSD: txt_db.c,v 1.19 2023/07/08 11:28:03 beck Exp $ */
+/* $OpenBSD: txt_db.c,v 1.20 2026/12/13 16:38:55 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -66,6 +66,12 @@
 #undef BUFSIZE
 #define BUFSIZE	512
 
+static void
+pstring_free(char **s)
+{
+	free(s);
+}
+
 TXT_DB *
 TXT_DB_read(BIO *in, int num)
 {
@@ -77,7 +83,7 @@ TXT_DB_read(BIO *in, int num)
 	int size = BUFSIZE;
 	int offset = 0;
 	char *p, *f;
-	OPENSSL_STRING *pp;
+	OPENSSL_STRING *pp = NULL;
 	BUF_MEM *buf = NULL;
 
 	if ((buf = BUF_MEM_new()) == NULL)
@@ -165,17 +171,18 @@ TXT_DB_read(BIO *in, int num)
 			er = 2;
 			goto err;
 		}
+		pp = NULL;
 	}
 	er = 0;
 
-err:
+ err:
 	BUF_MEM_free(buf);
 	if (er) {
 		if (er == 1)
 			fprintf(stderr, "malloc failure\n");
+		free(pp);
 		if (ret != NULL) {
-			if (ret->data != NULL)
-				sk_OPENSSL_PSTRING_free(ret->data);
+			sk_OPENSSL_PSTRING_pop_free(ret->data, pstring_free);
 			free(ret->index);
 			free(ret->qual);
 			free(ret);
@@ -289,7 +296,7 @@ TXT_DB_write(BIO *out, TXT_DB *db)
 	}
 	ret = tot;
 
-err:
+ err:
 	if (buf != NULL)
 		BUF_MEM_free(buf);
 	return (ret);
@@ -330,7 +337,7 @@ TXT_DB_insert(TXT_DB *db, OPENSSL_STRING *row)
 	}
 	return (1);
 
-err:
+ err:
 	return (0);
 }
 LCRYPTO_ALIAS(TXT_DB_insert);
