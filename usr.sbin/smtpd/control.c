@@ -1,4 +1,4 @@
-/*	$OpenBSD: control.c,v 1.134 2026/10/15 14:15:08 deraadt Exp $	*/
+/*	$OpenBSD: control.c,v 1.135 2026/12/13 20:58:03 jan Exp $	*/
 
 /*
  * Copyright (c) 2012 Gilles Chehade <gilles@poolp.org>
@@ -352,6 +352,7 @@ control_close(struct ctl_conn *c)
 	}
 	tree_xpop(&ctl_conns, c->id);
 	mproc_clear(&c->mproc);
+	free(c->mproc.name);
 	free(c);
 
 	stat_backend->decrement("control.session", 1);
