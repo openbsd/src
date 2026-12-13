@@ -1,4 +1,4 @@
-/*	$OpenBSD: spfwalk.c,v 1.24 2026/12/13 13:31:29 op Exp $	*/
+/*	$OpenBSD: spfwalk.c,v 1.25 2026/12/13 22:03:31 op Exp $	*/
 /*
  * Copyright (c) 2017 Gilles Chehade <gilles@poolp.org>
  *
@@ -157,6 +157,7 @@ dispatch_record(struct asr_result *ar, void *arg)
 		tgt->dispatch(&rr, tgt);
 	}
 end:
+	free(ar->ar_data);
 	free(tgt);
 }
 
