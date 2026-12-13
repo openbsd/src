@@ -1,4 +1,4 @@
-/* $OpenBSD: x509_cpols.c,v 1.20 2025/11/28 06:03:40 tb Exp $ */
+/* $OpenBSD: x509_cpols.c,v 1.21 2026/12/13 14:04:09 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project 1999.
  */
@@ -536,7 +536,6 @@ policy_section(X509V3_CTX *ctx, STACK_OF(CONF_VALUE) *polstrs, int ia5org)
 			nqual = NULL;
 		} else if (name_cmp(cnf->name, "userNotice") == 0) {
 			STACK_OF(CONF_VALUE) *unot;
-			POLICYQUALINFO *qual;
 
 			if (*cnf->value != '@') {
 				X509V3error(X509V3_R_EXPECTED_A_SECTION_NAME);
@@ -549,8 +548,8 @@ policy_section(X509V3_CTX *ctx, STACK_OF(CONF_VALUE) *polstrs, int ia5org)
 				X509V3_conf_err(cnf);
 				goto err;
 			}
-			qual = notice_section(ctx, unot, ia5org);
-			if (qual == NULL)
+			nqual = notice_section(ctx, unot, ia5org);
+			if (nqual == NULL)
 				goto err;
 
 			if (pol->qualifiers == NULL) {
@@ -558,8 +557,9 @@ policy_section(X509V3_CTX *ctx, STACK_OF(CONF_VALUE) *polstrs, int ia5org)
 				if (pol->qualifiers == NULL)
 					goto merr;
 			}
-			if (sk_POLICYQUALINFO_push(pol->qualifiers, qual) == 0)
+			if (sk_POLICYQUALINFO_push(pol->qualifiers, nqual) == 0)
 				goto merr;
+			nqual = NULL;
 		} else {
 			X509V3error(X509V3_R_INVALID_OPTION);
 			X509V3_conf_err(cnf);
