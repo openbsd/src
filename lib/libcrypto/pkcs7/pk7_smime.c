@@ -1,4 +1,4 @@
-/* $OpenBSD: pk7_smime.c,v 1.30 2026/06/09 12:34:08 tb Exp $ */
+/* $OpenBSD: pk7_smime.c,v 1.31 2026/12/13 15:00:12 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project.
  */
@@ -365,8 +365,11 @@ PKCS7_verify(PKCS7 *p7, STACK_OF(X509) *certs, X509_STORE *store, BIO *indata,
 		tmpin = indata;
 
 
-	if (!(p7bio = PKCS7_dataInit(p7, tmpin)))
+	if (!(p7bio = PKCS7_dataInit(p7, tmpin))) {
+		if (tmpin != indata)
+			BIO_free(tmpin);
 		goto err;
+	}
 
 	if (flags & PKCS7_TEXT) {
 		if (!(tmpout = BIO_new(BIO_s_mem()))) {
