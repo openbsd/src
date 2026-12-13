@@ -1,4 +1,4 @@
-/*	$OpenBSD: dns.c,v 1.95 2026/12/13 13:30:36 op Exp $	*/
+/*	$OpenBSD: dns.c,v 1.96 2026/12/13 13:31:29 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -230,7 +230,7 @@ dns_dispatch_mx(struct asr_result *ar, void *arg)
 	struct dns_header	 h;
 	struct dns_query	 q;
 	struct dns_rr		 rr;
-	char			 buf[512];
+	char			 buf[MAXDNAME];
 	size_t			 found, len;
 	int			 nullmx = 0;
 
@@ -298,7 +298,7 @@ dns_dispatch_mx_preference(struct asr_result *ar, void *arg)
 	struct dns_header	 h;
 	struct dns_query	 q;
 	struct dns_rr		 rr;
-	char			 buf[512];
+	char			 buf[MAXDNAME];
 	size_t			 len;
 	int			 error;
 
