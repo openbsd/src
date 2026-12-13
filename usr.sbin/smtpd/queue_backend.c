@@ -1,4 +1,4 @@
-/*	$OpenBSD: queue_backend.c,v 1.71 2026/07/12 23:32:39 gilles Exp $	*/
+/*	$OpenBSD: queue_backend.c,v 1.72 2026/12/13 17:59:13 op Exp $	*/
 
 /*
  * Copyright (c) 2011 Gilles Chehade <gilles@poolp.org>
@@ -317,7 +317,7 @@ queue_message_fd_r(uint32_t msgid)
 		ifp = NULL;
 		fclose(ofp);
 		ofp = NULL;
-		lseek(fdin, SEEK_SET, 0);
+		lseek(fdin, 0, SEEK_SET);
 	}
 
 	if (env->sc_queue_flags & QUEUE_COMPRESSION) {
@@ -340,7 +340,7 @@ queue_message_fd_r(uint32_t msgid)
 		ifp = NULL;
 		fclose(ofp);
 		ofp = NULL;
-		lseek(fdin, SEEK_SET, 0);
+		lseek(fdin, 0, SEEK_SET);
 	}
 
 	return (fdin);

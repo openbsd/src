@@ -1,4 +1,4 @@
-/*	$OpenBSD: mda.c,v 1.149 2026/07/14 00:45:06 jsg Exp $	*/
+/*	$OpenBSD: mda.c,v 1.150 2026/12/13 17:59:13 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -499,7 +499,7 @@ mda_check_loop(FILE *fp, struct mda_envelope *e)
 	}
 
 	free(buf);
-	fseek(fp, SEEK_SET, 0);
+	fseek(fp, 0, SEEK_SET);
 	return (ret);
 }
 
