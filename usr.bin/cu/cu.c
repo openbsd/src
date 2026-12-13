@@ -1,4 +1,4 @@
-/* $OpenBSD: cu.c,v 1.32 2024/10/24 22:42:08 krw Exp $ */
+/* $OpenBSD: cu.c,v 1.33 2026/12/13 19:35:54 kn Exp $ */
 
 /*
  * Copyright (c) 2012 Nicholas Marriott <nicm@openbsd.org>
@@ -75,7 +75,7 @@ usage(void)
 {
 	fprintf(stderr, "usage: %s [-dr] [-E escape_char] [-l line] "
 	    "[-s speed | -speed]\n", __progname);
-	fprintf(stderr, "       %s [host]\n", __progname);
+	fprintf(stderr, "       %s [-r] [-E escape_char] [host]\n", __progname);
 	exit(1);
 }
 
