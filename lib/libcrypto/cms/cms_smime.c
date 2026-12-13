@@ -1,4 +1,4 @@
-/* $OpenBSD: cms_smime.c,v 1.31 2025/11/28 06:07:09 tb Exp $ */
+/* $OpenBSD: cms_smime.c,v 1.32 2026/12/13 15:06:52 tb Exp $ */
 /*
  * Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project.
@@ -572,7 +572,7 @@ CMS_sign_receipt(CMS_SignerInfo *si, X509 *signcert, EVP_PKEY *pkey,
 {
 	CMS_SignerInfo *rct_si;
 	CMS_ContentInfo *cms = NULL;
-	ASN1_OCTET_STRING **pos, *os;
+	ASN1_OCTET_STRING **pos, *os = NULL;
 	BIO *rct_cont = NULL;
 	int r = 0;
 
@@ -629,6 +629,7 @@ CMS_sign_receipt(CMS_SignerInfo *si, X509 *signcert, EVP_PKEY *pkey,
 	if (r)
 		return cms;
 	CMS_ContentInfo_free(cms);
+	ASN1_OCTET_STRING_free(os);
 
 	return NULL;
 }
