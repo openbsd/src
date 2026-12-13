@@ -1,4 +1,4 @@
-/*	$OpenBSD: uipc_socket2.c,v 1.187 2026/12/02 14:55:43 bluhm Exp $	*/
+/*	$OpenBSD: uipc_socket2.c,v 1.188 2026/12/13 22:10:26 mvs Exp $	*/
 /*	$NetBSD: uipc_socket2.c,v 1.11 1996/02/04 02:17:55 christos Exp $	*/
 
 /*
@@ -47,6 +47,12 @@
 
 /*
  * Primitive routines for operating on sockets and socket buffers
+ */
+
+/*
+ * Locks used to protect global data:
+ *	I	immutable after creation
+ *	a	atomic
  */
 
 u_long sb_max = SB_MAX;		/* [I] patchable */
