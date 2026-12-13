@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_ioctl.c,v 1.85 2026/12/06 14:53:06 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_ioctl.c,v 1.86 2026/12/13 12:57:21 stsp Exp $	*/
 /*	$NetBSD: ieee80211_ioctl.c,v 1.15 2004/05/06 02:58:16 dyoung Exp $	*/
 
 /*-
@@ -612,6 +612,11 @@ ieee80211_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 				error = ENETRESET;
 			}
 		} else {
+			/* save nwid for auto-join */
+			error = ieee80211_add_ess(ic, &join);
+			if (error)
+				break;
+			ic->ic_flags |= IEEE80211_F_AUTO_JOIN;
 			if (ic->ic_des_esslen == join.i_len &&
 			    memcmp(join.i_nwid, ic->ic_des_essid,
 			    join.i_len) == 0) {
@@ -624,10 +629,6 @@ ieee80211_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 					ieee80211_free_node(ic, ni);
 				error = ENETRESET;
 			}
-			/* save nwid for auto-join */
-			error = ieee80211_add_ess(ic, &join);
-			if (error == 0)
-				ic->ic_flags |= IEEE80211_F_AUTO_JOIN;
 		}
 		break;
 	case SIOCG80211JOIN:
