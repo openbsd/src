@@ -1,4 +1,4 @@
-/* $OpenBSD: armreg.h,v 1.45 2026/05/04 20:43:42 kettenis Exp $ */
+/* $OpenBSD: armreg.h,v 1.46 2026/12/13 20:10:51 kettenis Exp $ */
 /*-
  * Copyright (c) 2013, 2014 Andrew Turner
  * Copyright (c) 2015 The FreeBSD Foundation
@@ -813,6 +813,9 @@
 #define	MAIR_ATTR_MASK(idx)	(0xff << ((n)* 8))
 #define	MAIR_ATTR(attr, idx) ((attr) << ((idx) * 8))
 #define	 MAIR_DEVICE_nGnRnE	0x00
+#define	 MAIR_DEVICE_nGnRE	0x04
+#define	 MAIR_DEVICE_nGRE	0x08
+#define	 MAIR_DEVICE_GRE	0x0c
 #define	 MAIR_NORMAL_NC		0x44
 #define	 MAIR_NORMAL_WT		0x88
 #define	 MAIR_NORMAL_WB		0xff

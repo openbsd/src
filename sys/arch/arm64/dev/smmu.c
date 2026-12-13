@@ -1,4 +1,4 @@
-/* $OpenBSD: smmu.c,v 1.29 2026/01/06 11:57:33 patrick Exp $ */
+/* $OpenBSD: smmu.c,v 1.30 2026/12/13 20:10:51 kettenis Exp $ */
 /*
  * Copyright (c) 2008-2009,2014-2016 Dale Rahn <drahn@dalerahn.com>
  * Copyright (c) 2021 Patrick Wildt <patrick@blueri.se>
@@ -802,13 +802,20 @@ smmu_v2_domain_create(struct smmu_domain *dom)
 		smmu_cb_write_8(sc, dom->sd_cb_idx, SMMU_CB_TTBR0, pa);
 
 	if (dom->sd_stage == 1) {
-		smmu_cb_write_4(sc, dom->sd_cb_idx, SMMU_CB_MAIR0,
-		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_nGnRnE, 0) |
-		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_nGnRE, 1) |
-		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_NC, 2) |
-		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_WB, 3));
-		smmu_cb_write_4(sc, dom->sd_cb_idx, SMMU_CB_MAIR1,
-		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_WT, 0));
+		uint64_t mair =
+		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_nGnRnE,
+			PTE_ATTR_DEV_NGNRNE) |
+		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_DEVICE_nGnRE,
+			PTE_ATTR_DEV_NGNRE) |
+		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_NORMAL_NC,
+			PTE_ATTR_CI) |
+		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_NORMAL_WB,
+			PTE_ATTR_WB) |
+		    SMMU_CB_MAIR_MAIR_ATTR(SMMU_CB_MAIR_NORMAL_WT,
+			PTE_ATTR_WT);
+			
+		smmu_cb_write_4(sc, dom->sd_cb_idx, SMMU_CB_MAIR0, mair);
+		smmu_cb_write_4(sc, dom->sd_cb_idx, SMMU_CB_MAIR1, mair >> 32);
 	}
 
 	reg = SMMU_CB_SCTLR_M | SMMU_CB_SCTLR_TRE | SMMU_CB_SCTLR_AFE |
@@ -843,10 +850,12 @@ smmu_v2_domain_create(struct smmu_domain *dom)
 
 void
 smmu_reserve_region(void *cookie, uint32_t sid, bus_addr_t addr,
-    bus_size_t size)
+    bus_size_t size, vm_prot_t prot, int cache)
 {
 	struct smmu_softc *sc = cookie;
 	struct smmu_domain *dom;
+	u_long dva, len;
+	int error;
 
 	dom = smmu_domain_lookup(sc, sid);
 	if (dom == NULL)
@@ -863,6 +872,19 @@ smmu_reserve_region(void *cookie, uint32_t sid, bus_addr_t addr,
 
 	extent_alloc_region(dom->sd_iovamap, addr, size,
 	    EX_WAITOK | EX_CONFLICTOK);
+
+	if (prot == PROT_NONE)
+		return;
+
+	dva = trunc_page(addr);
+	len = round_page(addr + size) - dva;
+
+	while (len > 0) {
+		error = smmu_enter(dom, dva, dva, prot, prot, cache);
+		KASSERT(error == 0); /* FIXME: rollback smmu_enter() */
+		dva += PAGE_SIZE;
+		len -= PAGE_SIZE;
+	}
 }
 
 /* basically pmap follows */
@@ -2061,11 +2083,16 @@ smmu_v3_domain_create(struct smmu_domain *dom)
 	    SMMU_V3_CD_0_ASID(dom->v3.sd_asid);
 	cd[1] = pa;
 	cd[3] =
-	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_nGnRnE, 0) |
-	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_nGnRE, 1) |
-	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_NC, 2) |
-	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_WB, 3) |
-	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_WT, 4);
+	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_nGnRnE,
+		PTE_ATTR_DEV_NGNRNE) |
+	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_DEVICE_nGnRE,
+		PTE_ATTR_DEV_NGNRE) |
+	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_NORMAL_NC,
+		PTE_ATTR_CI) |
+	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_NORMAL_WB,
+		PTE_ATTR_WB) |
+	    SMMU_V3_CD_3_MAIR_ATTR(SMMU_V3_CD_3_MAIR_NORMAL_WT,
+		PTE_ATTR_WT);
 	bus_dmamap_sync(sc->sc_dmat, SMMU_DMA_MAP(dom->v3.sd_cd), 0,
 	    SMMU_DMA_LEN(dom->v3.sd_cd), BUS_DMASYNC_PREWRITE);
 	smmu_v3_cfgi_cd(dom);

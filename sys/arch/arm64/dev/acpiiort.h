@@ -1,4 +1,4 @@
-/* $OpenBSD: acpiiort.h,v 1.4 2021/06/25 17:41:22 patrick Exp $ */
+/* $OpenBSD: acpiiort.h,v 1.5 2026/12/13 20:10:51 kettenis Exp $ */
 /*
  * Copyright (c) 2021 Patrick Wildt <patrick@blueri.se>
  *
@@ -15,6 +15,8 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include <uvm/uvm_extern.h>
+
 struct acpiiort_attach_args {
 	struct acpi_iort_node	*aia_node;
 	bus_space_tag_t		 aia_iot;
@@ -29,7 +31,7 @@ struct acpiiort_smmu {
 	bus_dma_tag_t		(*as_map)(void *, uint32_t,
 				    bus_dma_tag_t);
 	void			(*as_reserve)(void *, uint32_t,
-				    bus_addr_t, bus_size_t);
+				    bus_addr_t, bus_size_t, vm_prot_t, int);
 };
 
 void acpiiort_smmu_register(struct acpiiort_smmu *);

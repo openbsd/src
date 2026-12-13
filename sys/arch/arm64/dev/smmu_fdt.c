@@ -1,4 +1,4 @@
-/* $OpenBSD: smmu_fdt.c,v 1.14 2026/12/08 22:57:23 tobhe Exp $ */
+/* $OpenBSD: smmu_fdt.c,v 1.15 2026/12/13 20:10:51 kettenis Exp $ */
 /*
  * Copyright (c) 2021 Patrick Wildt <patrick@blueri.se>
  *
@@ -232,5 +232,5 @@ smmu_fdt_reserve(void *cookie, uint32_t *cells, bus_addr_t addr,
 	struct smmu_fdt_softc *fsc = (struct smmu_fdt_softc *)cookie;
 	struct smmu_softc *sc = &fsc->sc_smmu;
 
-	return smmu_reserve_region(sc, cells[0], addr, size);
+	return smmu_reserve_region(sc, cells[0], addr, size, PROT_NONE, 0);
 }

@@ -1,4 +1,4 @@
-/* $OpenBSD: smmuvar.h,v 1.12 2026/11/25 11:17:29 tobhe Exp $ */
+/* $OpenBSD: smmuvar.h,v 1.13 2026/12/13 20:10:51 kettenis Exp $ */
 /*
  * Copyright (c) 2021 Patrick Wildt <patrick@blueri.se>
  *
@@ -14,6 +14,8 @@
  * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
+
+#include <uvm/uvm_extern.h>
 
 struct smmu_dmamem {
 	bus_dmamap_t		sdm_map;
@@ -138,4 +140,5 @@ int smmu_v3_gerr_irq(void *);
 int smmu_v3_priq_irq(void *);
 
 bus_dma_tag_t smmu_device_map(void *, uint32_t, bus_dma_tag_t);
-void smmu_reserve_region(void *, uint32_t, bus_addr_t, bus_size_t);
+void smmu_reserve_region(void *, uint32_t, bus_addr_t, bus_size_t,
+    vm_prot_t, int);

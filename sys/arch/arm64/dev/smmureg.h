@@ -1,4 +1,4 @@
-/* $OpenBSD: smmureg.h,v 1.4 2025/08/24 19:49:16 patrick Exp $ */
+/* $OpenBSD: smmureg.h,v 1.5 2026/12/13 20:10:51 kettenis Exp $ */
 /*
  * Copyright (c) 2021 Patrick Wildt <patrick@blueri.se>
  *
@@ -233,12 +233,14 @@
 #define  SMMU_CB_TCR_S2_PASIZE_MASK		(0x7 << 16)
 #define SMMU_CB_MAIR0			0x038
 #define SMMU_CB_MAIR1			0x03c
-#define  SMMU_CB_MAIR_MAIR_ATTR(attr, idx)	((attr) << ((idx) * 8))
+#define  SMMU_CB_MAIR_MAIR_ATTR(attr, idx) ((uint64_t)(attr) << ((idx) * 8))
 #define  SMMU_CB_MAIR_DEVICE_nGnRnE		0x00
 #define  SMMU_CB_MAIR_DEVICE_nGnRE		0x04
-#define  SMMU_CB_MAIR_DEVICE_NC			0x44
-#define  SMMU_CB_MAIR_DEVICE_WB			0xff
-#define  SMMU_CB_MAIR_DEVICE_WT			0x88
+#define  SMMU_CB_MAIR_DEVICE_nGRE		0x08
+#define  SMMU_CB_MAIR_DEVICE_GRE		0x0c
+#define  SMMU_CB_MAIR_NORMAL_NC			0x44
+#define  SMMU_CB_MAIR_NORMAL_WB			0xff
+#define  SMMU_CB_MAIR_NORMAL_WT			0x88
 #define SMMU_CB_FSR			0x058
 #define  SMMU_CB_FSR_TF				(1 << 1)
 #define  SMMU_CB_FSR_AFF			(1 << 2)
@@ -445,9 +447,11 @@
 #define SMMU_V3_CD_3_MAIR_ATTR(attr, idx) ((uint64_t)(attr) << ((idx) * 8))
 #define SMMU_V3_CD_3_MAIR_DEVICE_nGnRnE	0x00
 #define SMMU_V3_CD_3_MAIR_DEVICE_nGnRE	0x04
-#define SMMU_V3_CD_3_MAIR_DEVICE_NC	0x44
-#define SMMU_V3_CD_3_MAIR_DEVICE_WB	0xff
-#define SMMU_V3_CD_3_MAIR_DEVICE_WT	0x88
+#define SMMU_V3_CD_3_MAIR_DEVICE_nGRE	0x08
+#define SMMU_V3_CD_3_MAIR_DEVICE_GRE	0x0c
+#define SMMU_V3_CD_3_MAIR_NORMAL_NC	0x44
+#define SMMU_V3_CD_3_MAIR_NORMAL_WB	0xff
+#define SMMU_V3_CD_3_MAIR_NORMAL_WT	0x88
 
 #define SMMU_V3_STE_0_V			(1ULL << 0)
 #define SMMU_V3_STE_0_CFG_ABORT		(0ULL << 1)

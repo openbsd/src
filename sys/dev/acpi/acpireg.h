@@ -1,4 +1,4 @@
-/*	$OpenBSD: acpireg.h,v 1.65 2026/03/27 03:56:15 hshoexer Exp $	*/
+/*	$OpenBSD: acpireg.h,v 1.66 2026/12/13 20:10:51 kettenis Exp $	*/
 /*
  * Copyright (c) 2005 Thorsten Lockert <tholo@sigmasoft.com>
  * Copyright (c) 2005 Marco Peereboom <marco@openbsd.org>
@@ -761,6 +761,7 @@ struct acpi_iort_node {
 #define ACPI_IORT_ROOT_COMPLEX		2
 #define ACPI_IORT_SMMU			3
 #define ACPI_IORT_SMMU_V3		4
+#define ACPI_IORT_RMR			6
 	uint16_t	length;
 	uint8_t		revision;
 	uint32_t	reserved1;
@@ -845,6 +846,26 @@ struct acpi_iort_smmu_v3_node {
 	uint32_t	sync;
 	uint32_t	proximity_domain;
 	uint32_t	deviceid_mapping_index;
+} __packed;
+
+struct acpi_iort_rmr_node {
+	uint32_t	flags;
+#define ACPI_IORT_RMR_ATTR_DEV_NGNRNE	(0x00 << 2)
+#define ACPI_IORT_RMR_ATTR_DEV_NGNRE	(0x01 << 2)
+#define ACPI_IORT_RMR_ATTR_DEV_NGRE	(0x02 << 2)
+#define ACPI_IORT_RMR_ATTR_DEV_GRE	(0x03 << 2)
+#define ACPI_IORT_RMR_ATTR_NORMAL_NC	(0x04 << 2)
+#define ACPI_IORT_RMR_ATTR_NORMAL_WB	(0x05 << 2)
+#define ACPI_IORT_RMR_ATTR_MASK		(0xff << 2)
+#define ACPI_IORT_RMR_ATTR_SHIFT	2
+	uint32_t	number_of_ranges;
+	uint32_t	ranges_offset;
+} __packed;
+
+struct acpi_iort_rmr_range {
+	uint64_t	offset;
+	uint64_t	length;
+	uint32_t	reserved;
 } __packed;
 
 struct acpi_iort_mapping {

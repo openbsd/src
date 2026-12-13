@@ -1,4 +1,4 @@
-/* $OpenBSD: locore.S,v 1.53 2026/09/09 16:08:18 deraadt Exp $ */
+/* $OpenBSD: locore.S,v 1.54 2026/12/13 20:10:51 kettenis Exp $ */
 /*-
  * Copyright (c) 2012-2014 Andrew Turner
  * All rights reserved.
@@ -34,6 +34,7 @@
 #include <machine/codepatch.h>
 #include <machine/hypervisor.h>
 #include <machine/param.h>
+#include <machine/pte.h>
 
 #define	VIRT_BITS	39
 
@@ -275,11 +276,11 @@ mair:
 	 * Device (nGnRnE, nGnRE) |
 	 * Normal (no cache, write-back, write-through)
 	 */
-	.quad	MAIR_ATTR(0x00, 0) |	\
-		MAIR_ATTR(0x04, 1) |	\
-		MAIR_ATTR(0x44, 2) |	\
-		MAIR_ATTR(0xff, 3) |	\
-		MAIR_ATTR(0x88, 4)
+	.quad	MAIR_ATTR(MAIR_DEVICE_nGnRnE, PTE_ATTR_DEV_NGNRNE) |	\
+		MAIR_ATTR(MAIR_DEVICE_nGnRE, PTE_ATTR_DEV_NGNRE) |	\
+		MAIR_ATTR(MAIR_NORMAL_NC, PTE_ATTR_CI) |		\
+		MAIR_ATTR(MAIR_NORMAL_WB, PTE_ATTR_WB) |		\
+		MAIR_ATTR(MAIR_NORMAL_WT, PTE_ATTR_WT)
 tcr:
 	.quad (TCR_T1SZ(64 - VIRT_BITS) | TCR_T0SZ(64 - 48) | \
 	    TCR_AS | TCR_TG1_4K | TCR_TG0_4K | TCR_CACHE_ATTRS | TCR_SMP_ATTRS)

@@ -1,4 +1,4 @@
-/* $OpenBSD: acpiiort.c,v 1.9 2022/09/07 18:25:08 patrick Exp $ */
+/* $OpenBSD: acpiiort.c,v 1.10 2026/12/13 20:10:51 kettenis Exp $ */
 /*
  * Copyright (c) 2021 Patrick Wildt <patrick@blueri.se>
  *
@@ -84,8 +84,101 @@ acpiiort_attach(struct device *parent, struct device *self, void *aux)
 }
 
 void
+acpiiort_apply_rmr(struct acpi_iort *iort, struct acpiiort_smmu *as,
+    struct acpi_iort_node *node)
+{
+	struct acpi_iort_rmr_node *rmr = (struct acpi_iort_rmr_node *)&node[1];
+	struct acpi_iort_mapping *map;
+	struct acpi_iort_rmr_range *ranges;
+	uint32_t reference;
+	uint32_t sid, count;
+	int attr, cache;
+	int i, j, k;
+
+	if (node->revision != 3) {
+		printf("%s: unsupported RMR node revision %d\n",
+		    __func__, node->revision);
+		return;
+	}
+
+	ranges = (struct acpi_iort_rmr_range *)
+	    ((char *)node + rmr->ranges_offset);
+	attr = rmr->flags & ACPI_IORT_RMR_ATTR_MASK;
+
+	switch (attr) {
+	case ACPI_IORT_RMR_ATTR_DEV_NGNRNE:
+		cache = PMAP_CACHE_DEV_NGNRNE;
+		break;
+	case ACPI_IORT_RMR_ATTR_DEV_NGNRE:
+		cache = PMAP_CACHE_DEV_NGNRE;
+		break;
+	case ACPI_IORT_RMR_ATTR_NORMAL_NC:
+		cache = PMAP_CACHE_CI;
+		break;
+	case ACPI_IORT_RMR_ATTR_NORMAL_WB:
+		cache = PMAP_CACHE_WB;
+		break;
+	default:
+		printf("%s: unsupported access attributes 0x%02x\n",
+		    __func__, attr >> ACPI_IORT_RMR_ATTR_SHIFT);
+		return;
+	}
+
+	/* Find SMMU and stream IDs that this mapping applies to. */
+	map = (struct acpi_iort_mapping *)((char *)node + node->mapping_offset);
+	reference = (char *)as->as_node - (char *)iort;
+	for (i = 0; i < node->number_of_mappings; i++) {
+		/* Only apply to *this* SMMU. */
+		if (reference != map[i].output_reference)
+			continue;
+
+		count = map[i].number_of_ids + 1;
+		if (map[i].flags & ACPI_IORT_MAPPING_SINGLE)
+			count = 1;
+
+		for (j = 0; j < rmr->number_of_ranges; j++) {
+			sid = map[i].output_base;
+			for (k = 0; k < count; k++) {
+				as->as_reserve(as->as_cookie, sid,
+				    ranges[j].offset, ranges[j].length,
+				    PROT_READ | PROT_WRITE, cache);
+				sid++;
+			}
+		}
+	}
+}
+
+void
 acpiiort_smmu_register(struct acpiiort_smmu *as)
 {
+	struct acpi_table_header *hdr;
+	struct acpi_iort *iort = NULL;
+	struct acpi_iort_node *node;
+	struct acpi_q *entry;
+	uint32_t offset;
+	int i;
+
+	/* Look for IORT table. */
+	SIMPLEQ_FOREACH(entry, &acpi_softc->sc_tables, q_next) {
+		hdr = entry->q_table;
+		if (strncmp(hdr->signature, IORT_SIG,
+		    sizeof(hdr->signature)) == 0) {
+			iort = entry->q_table;
+			break;
+		}
+	}
+	if (iort == NULL)
+		return;
+
+	/* Look for RMR nodes. */
+	offset = iort->offset;
+	for (i = 0; i < iort->number_of_nodes; i++) {
+		node = (struct acpi_iort_node *)((char *)iort + offset);
+		if (node->type == ACPI_IORT_RMR)
+			acpiiort_apply_rmr(iort, as, node);
+		offset += node->length;
+	}
+
 	SIMPLEQ_INSERT_TAIL(&acpiiort_smmu_list, as, as_list);
 }
 
@@ -111,7 +204,8 @@ acpiiort_smmu_reserve_region(struct acpi_iort_node *node, uint32_t rid,
 
 	SIMPLEQ_FOREACH(as, &acpiiort_smmu_list, as_list) {
 		if (as->as_node == node) {
-			as->as_reserve(as->as_cookie, rid, addr, size);
+			as->as_reserve(as->as_cookie, rid, addr, size,
+			    PROT_NONE, 0);
 			return;
 		}
 	}

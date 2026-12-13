@@ -1,4 +1,4 @@
-/* $OpenBSD: locore0.S,v 1.11 2026/06/23 11:45:54 kettenis Exp $ */
+/* $OpenBSD: locore0.S,v 1.12 2026/12/13 20:10:51 kettenis Exp $ */
 /*-
  * Copyright (c) 2012-2014 Andrew Turner
  * All rights reserved.
@@ -32,10 +32,6 @@
 #include <machine/armreg.h>
 #include <machine/param.h>
 #include <machine/pte.h>
-
-#define	DEVICE_MEM	0
-#define	NORMAL_UNCACHED	2
-	#define	NORMAL_MEM	3
 
 	.section .codepatch,"a"
 	.globl codepatch_begin
@@ -236,7 +232,7 @@ create_pagetables:
 
 	/* Create the kernel space L2 table */
 	mov	x6, x26				// pagetable_l2_ttbr1:
-	mov	x7, #NORMAL_MEM
+	mov	x7, #PTE_ATTR_WB
 	add	x8, x28, x29
 	mov	x9, x28
 	mov	x10, #31			// entries for 64MB - 2MB
@@ -258,7 +254,7 @@ create_pagetables:
 
 	/* Create the kernel space L2 table */
 	mov	x6, x27				// pagetable_l2_ttbr0:
-	mov	x7, #NORMAL_MEM
+	mov	x7, #PTE_ATTR_WB
 	mov	x8, x28
 	mov	x9, x28
 	mov	x10, #31			// entries for 64MB - 2MB
@@ -363,7 +359,7 @@ link_l1_pagetable:
 /*
  * Builds count 2 MiB page table entry
  *  x6  = L2 table
- *  x7  = Type (0 = Device, 1 = Normal)
+ *  x7  = Type (i.e. PTE_ATTR_WB)
  *  x8  = VA start
  *  x9  = PA start (trashed)
  *  x10 = Entry count
