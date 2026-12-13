@@ -14,6 +14,7 @@
 #include "AArch64Subtarget.h"
 #include "llvm/CodeGen/CFIInstBuilder.h"
 #include "llvm/CodeGen/MachineBasicBlock.h"
+#include "llvm/CodeGen/MachineFrameInfo.h"
 #include "llvm/CodeGen/MachineInstrBuilder.h"
 #include "llvm/CodeGen/MachineModuleInfo.h"
 
@@ -177,8 +178,12 @@ void AArch64PointerAuth::authenticateLR(
   // From v8.3a onwards there are optimised authenticate LR and return
   // instructions, namely RETA{A,B}, that can be used instead. In this case the
   // DW_CFA_AARCH64_negate_ra_state can't be emitted.
+  // RETGUARD places its epilogue check between PAUTH_EPILOGUE and the RET,
+  // and that check needs the authenticated LR. Folding the authentication
+  // into RETAA/RETAB would run the check against the signed LR.
   bool TerminatorIsCombinable =
-      TI != MBB.end() && TI->getOpcode() == AArch64::RET;
+      TI != MBB.end() && TI->getOpcode() == AArch64::RET &&
+      !MF.getFrameInfo().getReturnProtectorNeeded();
   MCSymbol *PACSym = MFnI->getSigningInstrLabel();
 
   if (Subtarget->hasPAuth() && TerminatorIsCombinable && !NeedsWinCFI &&
