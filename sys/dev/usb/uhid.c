@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhid.c,v 1.95 2026/12/12 14:57:46 armani Exp $ */
+/*	$OpenBSD: uhid.c,v 1.96 2026/12/13 18:16:55 armani Exp $ */
 /*	$NetBSD: uhid.c,v 1.57 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -66,6 +66,7 @@ int	uhiddebug = 0;
 #endif
 
 int uhid_match(struct device *, void *, void *);
+struct cfdriver *uhid_cdev_cd(const struct cdevsw *);
 
 struct cfdriver uhid_cd = { 
 	NULL, "uhid", DV_DULL 
@@ -78,25 +79,29 @@ const struct cfattach uhid_ca = {
 	uhid_detach, 
 };
 
+struct cfdriver *
+uhid_cdev_cd(const struct cdevsw *cdev)
+{
+	if (cdev->d_open == uhidopen)
+		return (&uhid_cd);
+#if NFIDO > 0
+	if (cdev->d_open == fidoopen)
+		return (&fido_cd);
+#endif
+#if NUJOY > 0
+	if (cdev->d_open == ujoyopen)
+		return (&ujoy_cd);
+#endif
+	return (NULL);
+}
+
 struct uhid_softc *
 uhid_lookup(dev_t dev)
 {
 	struct uhid_softc *sc = NULL;
-	struct cdevsw *cdev;
 	struct cfdriver *cd;
 
-	cdev = &cdevsw[major(dev)];
-	if (cdev->d_open == uhidopen)
-		cd = &uhid_cd;
-#if NFIDO > 0
-	else if (cdev->d_open == fidoopen)
-		cd = &fido_cd;
-#endif
-#if NUJOY > 0
-	else if (cdev->d_open == ujoyopen)
-    		cd = &ujoy_cd;
-#endif
-	else
+	if ((cd = uhid_cdev_cd(&cdevsw[major(dev)])) == NULL)
 		return (NULL);
 	if (UHIDUNIT(dev) < cd->cd_ndevs)
 		sc = cd->cd_devs[UHIDUNIT(dev)];
@@ -160,7 +165,7 @@ uhid_detach(struct device *self, int flags)
 
 	/* locate the major number */
 	for (maj = 0; maj < nchrdev; maj++)
-		if (cdevsw[maj].d_open == uhidopen)
+		if (uhid_cdev_cd(&cdevsw[maj]) == self->dv_cfdata->cf_driver)
 			break;
 
 	/* Nuke the vnodes for any open instances (calls close). */
