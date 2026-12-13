@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp.c,v 1.174 2023/05/16 17:48:52 op Exp $	*/
+/*	$OpenBSD: smtp.c,v 1.175 2026/12/13 22:00:54 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -403,6 +403,5 @@ smtp_accepted(struct listener *listener, int sock, const struct sockaddr_storage
 static void
 smtp_dropped(struct listener *listener, int sock, const struct sockaddr_storage *ss)
 {
-	close(sock);
-	sessions--;
+	/* nothing to do really */
 }
