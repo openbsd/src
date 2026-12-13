@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.137 2026/12/07 18:27:04 kirill Exp $ */
+/* $OpenBSD: xhci.c,v 1.138 2026/12/13 18:16:07 armani Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -238,22 +238,22 @@ usbd_dma_contig_alloc(struct usbd_bus *bus, struct usbd_dma_info *dma,
 	dma->size = size;
 
 	error = bus_dmamap_create(dma->tag, size, 1, size, boundary,
-	    BUS_DMA_NOWAIT | bus->dmaflags, &dma->map);
+	    BUS_DMA_WAITOK | bus->dmaflags, &dma->map);
 	if (error != 0)
 		return (error);
 
 	error = bus_dmamem_alloc(dma->tag, size, alignment, boundary, &dma->seg,
-	    1, &dma->nsegs, BUS_DMA_NOWAIT | BUS_DMA_ZERO | bus->dmaflags);
+	    1, &dma->nsegs, BUS_DMA_WAITOK | BUS_DMA_ZERO | bus->dmaflags);
 	if (error != 0)
 		goto destroy;
 
 	error = bus_dmamem_map(dma->tag, &dma->seg, 1, size, &dma->vaddr,
-	    BUS_DMA_NOWAIT | BUS_DMA_COHERENT);
+	    BUS_DMA_WAITOK | BUS_DMA_COHERENT);
 	if (error != 0)
 		goto free;
 
 	error = bus_dmamap_load_raw(dma->tag, dma->map, &dma->seg, 1, size,
-	    BUS_DMA_NOWAIT);
+	    BUS_DMA_WAITOK);
 	if (error != 0)
 		goto unmap;
 
