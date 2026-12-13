@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.64 2026/11/10 12:06:22 beck Exp $
+#	$OpenBSD: Makefile,v 1.65 2026/12/13 16:35:19 tb Exp $
 
 SUBDIR += aead
 SUBDIR += aes
@@ -18,6 +18,7 @@ SUBDIR += cms
 SUBDIR += crypto
 SUBDIR += ct
 SUBDIR += curve25519
+SUBDIR += db
 SUBDIR += des
 SUBDIR += dh
 SUBDIR += dsa
