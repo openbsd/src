@@ -1,4 +1,4 @@
-/*	$OpenBSD: sampdic.c,v 1.2 2026/12/04 15:51:46 mglocker Exp $ */
+/*	$OpenBSD: sampdic.c,v 1.3 2026/12/13 13:10:40 mglocker Exp $ */
 
 /*
  * Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
@@ -47,10 +47,15 @@ int sampdic_debug = 1;
  * all registers of interest so far have a high byte of 0x00.
  */
 
-/* CC status.  The upper nibble carries the cable orientation. */
+/*
+ * CC status.  The upper nibble carries the cable orientation.  Only the
+ * two values below mean a partner is attached; the PDIC parks the nibble
+ * at 4 until the driver starts polling and reports 0 once it has settled.
+ */
 #define SAMPDIC_REG_CC_STATUS			0x0011
 #define  SAMPDIC_REG_CC_ORIENTATION_SHIFT	4
-#define  SAMPDIC_REG_CC_ORIENTATION_NONE	0
+#define  SAMPDIC_REG_CC_ORIENTATION_NORMAL	1
+#define  SAMPDIC_REG_CC_ORIENTATION_REVERSE	2
 
 /* Negotiated power role.  Set when this port supplies the partner. */
 #define SAMPDIC_REG_PD_STATUS2			0x0014
@@ -136,6 +141,7 @@ struct sampdic_softc {
 	struct ksensor		sc_sensor[SAMPDIC_NSENSORS];
 	struct ksensordev	sc_sensordev;
 	int			sc_attached;
+	int			sc_source;
 	int			sc_pd_attempts;
 	int			sc_provider_tried;
 };
@@ -191,9 +197,7 @@ sampdic_attach(struct device *parent, struct device *self, void *aux)
 	if (sampdic_port_state(sc, &attached, &source))
 		attached = 0;
 	sc->sc_attached = attached;
-	DPRINTF(1, "\n%s: %s during boot", sc->sc_dev.dv_xname,
-	    attached ? (source ? "device attached" : "power source attached") :
-	    "nothing attached");
+	sc->sc_source = -1;
 
 	/* Sensor framework setup. */
 	strlcpy(sc->sc_sensor[SAMPDIC_SENSOR_ATTACHED].desc,
@@ -223,6 +227,9 @@ sampdic_attach(struct device *parent, struct device *self, void *aux)
 	}
 
 	printf("\n");
+
+	DPRINTF(1, "%s: %s during boot\n", sc->sc_dev.dv_xname,
+	    attached ? "attached" : "nothing attached");
 }
 
 int
@@ -292,8 +299,8 @@ sampdic_write(struct sampdic_softc *sc, uint16_t reg, const void *buf,
 int
 sampdic_port_state(struct sampdic_softc *sc, int *attached, int *source)
 {
-	uint8_t cc, pd;
-	int error;
+	uint8_t cc, pd = 0;
+	int error, orientation;
 
 	*attached = 0;
 	*source = 0;
@@ -302,17 +309,20 @@ sampdic_port_state(struct sampdic_softc *sc, int *attached, int *source)
 	if (error)
 		return error;
 
-	*attached = (cc >> SAMPDIC_REG_CC_ORIENTATION_SHIFT) !=
-	    SAMPDIC_REG_CC_ORIENTATION_NONE;
+	orientation = cc >> SAMPDIC_REG_CC_ORIENTATION_SHIFT;
 
-	if (*attached == 0)
-		return 0;
+	*attached = (orientation == SAMPDIC_REG_CC_ORIENTATION_NORMAL ||
+	    orientation == SAMPDIC_REG_CC_ORIENTATION_REVERSE);
 
-	error = sampdic_read(sc, SAMPDIC_REG_PD_STATUS2, &pd, sizeof(pd));
-	if (error)
-		return error;
+	if (*attached) {
+		error = sampdic_read(sc, SAMPDIC_REG_PD_STATUS2, &pd,
+		    sizeof(pd));
+		if (error)
+			return error;
+		*source = (pd & SAMPDIC_REG_PD_STATUS2_SOURCE) ? 1 : 0;
+	}
 
-	*source = (pd & SAMPDIC_REG_PD_STATUS2_SOURCE) ? 1 : 0;
+	DPRINTF(2, "%s: cc=0x%02x pd=0x%02x\n", sc->sc_dev.dv_xname, cc, pd);
 
 	return 0;
 }
@@ -503,9 +513,9 @@ sampdic_refresh(void *arg)
 	if (attached != sc->sc_attached) {
 		sc->sc_attached = attached;
 		sc->sc_pd_attempts = 0;
+		sc->sc_source = -1;
 		DPRINTF(1, "%s: %s\n", sc->sc_dev.dv_xname,
-		    attached ? (source ? "device attached" :
-		    "power source attached") : "detached");
+		    attached ? "attached" : "detached");
 	}
 
 	sc->sc_sensor[SAMPDIC_SENSOR_ATTACHED].value = attached;
@@ -531,6 +541,11 @@ sampdic_refresh(void *arg)
 	 * writes to the command register sparse.
 	 */
 	if (source) {
+		if (sc->sc_source != 1) {
+			sc->sc_source = 1;
+			DPRINTF(1, "%s: device attached\n",
+			    sc->sc_dev.dv_xname);
+		}
 		if ((status & SAMPDIC_REG_SWITCH_PROVIDER) == 0 &&
 		    !sc->sc_provider_tried) {
 			cmd = SAMPDIC_REG_CMD_PROVIDER_SWITCH_ON;
@@ -551,6 +566,16 @@ sampdic_refresh(void *arg)
 		cmd = SAMPDIC_REG_CMD_CONSUMER_SWITCH_ON;
 		(void)sampdic_write(sc, SAMPDIC_REG_CMD, &cmd, sizeof(cmd));
 		return;
+	}
+
+	/*
+	 * Only now is a source confirmed: PD_STATUS2 reads back as a sink
+	 * both for a negotiated sink role and for a partner that has not
+	 * negotiated one yet.
+	 */
+	if (sc->sc_source != 0) {
+		sc->sc_source = 0;
+		DPRINTF(1, "%s: power source attached\n", sc->sc_dev.dv_xname);
 	}
 
 	sampdic_update_pd(sc);
