@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap_encrypt.c,v 1.27 2026/12/14 19:20:32 mvs Exp $	*/
+/*	$OpenBSD: uvm_swap_encrypt.c,v 1.28 2026/12/14 20:31:48 mvs Exp $	*/
 
 /*
  * Copyright 1999 Niels Provos <provos@citi.umich.edu>
@@ -72,7 +72,7 @@ int swap_encrypt_initialized = 0;
 
 int
 swap_encrypt_ctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
-    void *newp, size_t newlen, struct proc *p)
+    void *newp, size_t newlen)
 {
 	/* all sysctl names at this level are terminal */
 	if (namelen != 1)

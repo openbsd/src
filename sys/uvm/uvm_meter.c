@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.60 2026/12/14 19:22:00 mvs Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.61 2026/12/14 20:31:48 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -166,7 +166,7 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 #ifdef UVM_SWAP_ENCRYPT
 		KERNEL_LOCK();
 		error = swap_encrypt_ctl(name + 1, namelen - 1, oldp, oldlenp,
-		    newp, newlen, p);
+		    newp, newlen);
 		KERNEL_UNLOCK();
 		return (error);
 #else
