@@ -1,4 +1,4 @@
-/*	$OpenBSD: rsync.c,v 1.67 2026/11/23 14:10:49 tb Exp $ */
+/*	$OpenBSD: rsync.c,v 1.68 2026/12/14 11:25:31 job Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -192,7 +192,6 @@ exec_rsync(const char *prog, const char *bind_addr, char *uri, char *dst,
 		args[i++] = "--include=*.gbr";
 		args[i++] = "--include=*.mft";
 		args[i++] = "--include=*.roa";
-		args[i++] = "--include=*.spl";
 		args[i++] = "--include=*.tak";
 		args[i++] = "--exclude=*";
 		if (bind_addr != NULL) {
