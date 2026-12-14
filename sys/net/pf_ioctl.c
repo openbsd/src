@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf_ioctl.c,v 1.441 2026/12/02 12:10:46 sashan Exp $ */
+/*	$OpenBSD: pf_ioctl.c,v 1.442 2026/12/14 08:04:29 sashan Exp $ */
 
 /*
  * Copyright (c) 2001 Daniel Hartmeier
@@ -3973,6 +3973,11 @@ pf_pool_copyin(struct pf_pool *from, struct pf_pool *to)
 	memmove(to, from, sizeof(*to));
 	to->kif = NULL;
 	to->addr.p.tbl = NULL;
+	memset(&to->counter, 0, sizeof(to->counter));
+	to->tblidx = 0;
+	to->states = 0;
+	to->curweight = 0;
+	to->weight = 0;
 }
 
 int
