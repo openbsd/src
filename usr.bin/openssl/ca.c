@@ -1,4 +1,4 @@
-/* $OpenBSD: ca.c,v 1.69 2026/12/13 17:31:57 tb Exp $ */
+/* $OpenBSD: ca.c,v 1.70 2026/12/14 14:45:01 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -2212,17 +2212,18 @@ do_body(X509 **xret, EVP_PKEY *pkey, X509 *x509, const EVP_MD *dgst,
 		BIO_printf(bio_err, "Memory allocation failure\n");
 		goto err;
 	}
-	for (i = 0; i < DB_NUMBER; i++) {
+	for (i = 0; i < DB_NUMBER; i++)
 		irow[i] = row[i];
-		row[i] = NULL;
-	}
 	irow[DB_NUMBER] = NULL;
 
 	if (!TXT_DB_insert(db->db, irow)) {
 		BIO_printf(bio_err, "failed to update database\n");
 		BIO_printf(bio_err, "TXT_DB error number %ld\n", db->db->error);
+		free(irow);
 		goto err;
 	}
+	for (i = 0; i < DB_NUMBER; i++)
+		row[i] = NULL;
 
 	*xret = ret;
 	ret = NULL;
@@ -2341,18 +2342,19 @@ do_revoke(X509 *x509, CA_DB *db, int type, char *value)
 			BIO_printf(bio_err, "Memory allocation failure\n");
 			goto err;
 		}
-		for (i = 0; i < DB_NUMBER; i++) {
+		for (i = 0; i < DB_NUMBER; i++)
 			irow[i] = row[i];
-			row[i] = NULL;
-		}
 		irow[DB_NUMBER] = NULL;
 
 		if (!TXT_DB_insert(db->db, irow)) {
 			BIO_printf(bio_err, "failed to update database\n");
 			BIO_printf(bio_err, "TXT_DB error number %ld\n",
 			    db->db->error);
+			free(irow);
 			goto err;
 		}
+		for (i = 0; i < DB_NUMBER; i++)
+			row[i] = NULL;
 		/* Revoke Certificate */
 		ok = do_revoke(x509, db, type, value);
 
