@@ -1,4 +1,4 @@
-/* $OpenBSD: ca.c,v 1.70 2026/12/14 14:45:01 tb Exp $ */
+/* $OpenBSD: ca.c,v 1.71 2026/12/14 14:51:04 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -90,21 +90,21 @@
 #define UTF8_IN			"utf8"
 
 #define ENV_NEW_CERTS_DIR	"new_certs_dir"
-#define ENV_CERTIFICATE 	"certificate"
+#define ENV_CERTIFICATE		"certificate"
 #define ENV_SERIAL		"serial"
 #define ENV_CRLNUMBER		"crlnumber"
 #define ENV_PRIVATE_KEY		"private_key"
-#define ENV_DEFAULT_DAYS 	"default_days"
-#define ENV_DEFAULT_STARTDATE 	"default_startdate"
-#define ENV_DEFAULT_ENDDATE 	"default_enddate"
-#define ENV_DEFAULT_CRL_DAYS 	"default_crl_days"
-#define ENV_DEFAULT_CRL_HOURS 	"default_crl_hours"
+#define ENV_DEFAULT_DAYS	"default_days"
+#define ENV_DEFAULT_STARTDATE	"default_startdate"
+#define ENV_DEFAULT_ENDDATE	"default_enddate"
+#define ENV_DEFAULT_CRL_DAYS	"default_crl_days"
+#define ENV_DEFAULT_CRL_HOURS	"default_crl_hours"
 #define ENV_DEFAULT_MD		"default_md"
 #define ENV_DEFAULT_EMAIL_DN	"email_in_dn"
 #define ENV_PRESERVE		"preserve"
-#define ENV_POLICY      	"policy"
-#define ENV_EXTENSIONS      	"x509_extensions"
-#define ENV_CRLEXT      	"crl_extensions"
+#define ENV_POLICY		"policy"
+#define ENV_EXTENSIONS		"x509_extensions"
+#define ENV_CRLEXT		"crl_extensions"
 #define ENV_NAMEOPT		"name_opt"
 #define ENV_CERTOPT		"cert_opt"
 #define ENV_EXTCOPY		"copy_extensions"
