@@ -1,4 +1,4 @@
-.\"	$OpenBSD: httpd.conf.5,v 1.138 2026/12/05 09:47:17 rsadowski Exp $
+.\"	$OpenBSD: httpd.conf.5,v 1.139 2026/12/14 21:01:26 rsadowski Exp $
 .\"
 .\" Copyright (c) 2014, 2015 Reyk Floeter <reyk@openbsd.org>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 5 2026 $
+.Dd $Mdocdate: December 14 2026 $
 .Dt HTTPD.CONF 5
 .Os
 .Sh NAME
@@ -443,6 +443,9 @@ The revision of the CGI specification used.
 .It Ic HTTP_*
 Additional HTTP headers the connected client sent in the request, if
 any.
+Proxy and headers with other characters than letters, digits and
+.Sq -
+are not passed.
 .It Ic HTTPS
 A variable that is set to
 .Qq on

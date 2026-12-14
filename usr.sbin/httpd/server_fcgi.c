@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.111 2026/12/09 22:59:35 armani Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.112 2026/12/14 21:01:26 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -86,6 +86,7 @@ int	server_fcgi_getheaders(struct server_request *);
 int	fcgi_add_param(struct server_fcgi_param *, const char *, const char *,
     struct server_request *);
 void	server_fcgi_err_log(struct server_request *);
+static int	fcgi_is_header_name(const char *);
 
 int
 server_fcgi(struct httpd *env, struct server_request *req)
@@ -739,6 +740,22 @@ server_fcgi_header(struct server_request *req, unsigned int code)
 	return (server_resp_start(req, code, &resp->http_headers, -1, flags));
 }
 
+/*
+ * Only letters, digits and "-" are allowed
+ */
+static int
+fcgi_is_header_name(const char *name)
+{
+	const unsigned char	*p = (const unsigned char *)name;
+
+	if (*p == '\0')
+		return (0);
+	for (; *p != '\0'; p++)
+		if (!isalnum(*p) && *p != '-')
+			return (0);
+	return (1);
+}
+
 int
 server_fcgi_writeheader(struct server_request *req, struct kv *hdr, void *arg)
 {
@@ -754,6 +771,15 @@ server_fcgi_writeheader(struct server_request *req, struct kv *hdr, void *arg)
 		key = hdr->kv_key;
 
 	val = hdr->kv_value;
+
+	/* HTTP_PROXY would set the proxy of the cgi app */
+	if (strcasecmp(key, "Proxy") == 0 || !fcgi_is_header_name(key)) {
+		if (stravis(&name, key, HTTPD_LOGVIS) != -1) {
+			log_debug("%s: dropped header %s", __func__, name);
+			free(name);
+		}
+		return (0);
+	}
 
 	if (strcasecmp(key, "Content-Length") == 0 ||
 	    strcasecmp(key, "Content-Type") == 0) {
