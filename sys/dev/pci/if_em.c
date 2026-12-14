@@ -31,7 +31,7 @@ POSSIBILITY OF SUCH DAMAGE.
 
 ***************************************************************************/
 
-/* $OpenBSD: if_em.c,v 1.389 2026/12/07 20:13:43 jan Exp $ */
+/* $OpenBSD: if_em.c,v 1.390 2026/12/14 23:05:14 jan Exp $ */
 /* $FreeBSD: if_em.c,v 1.46 2004/09/29 18:28:28 mlaier Exp $ */
 
 #include <dev/pci/if_em.h>
@@ -1230,25 +1230,6 @@ em_encap(struct em_queue *que, struct mbuf *m)
 	pkt = &que->tx.sc_tx_pkts_ring[head];
 	map = pkt->pkt_map;
 
-	switch (bus_dmamap_load_mbuf(sc->sc_dmat, map, m, BUS_DMA_NOWAIT)) {
-	case 0:
-		break;
-	case EFBIG:
-		if (m_defrag(m, M_DONTWAIT) == 0 &&
-		    bus_dmamap_load_mbuf(sc->sc_dmat, map, m,
-		     BUS_DMA_NOWAIT) == 0)
-			break;
-
-		/* FALLTHROUGH */
-	default:
-		sc->no_tx_dma_setup++;
-		return (0);
-	}
-
-	bus_dmamap_sync(sc->sc_dmat, map,
-	    0, map->dm_mapsize,
-	    BUS_DMASYNC_PREWRITE);
-
 	if (sc->hw.mac_type == em_82547) {
 		bus_dmamap_sync(sc->sc_dmat, que->tx.sc_tx_dma.dma_map,
 		    0, que->tx.sc_tx_dma.dma_map->dm_mapsize,
@@ -1271,6 +1252,26 @@ em_encap(struct em_queue *que, struct mbuf *m)
 	} else {
 		txd_upper = txd_lower = 0;
 	}
+
+	switch (bus_dmamap_load_mbuf(sc->sc_dmat, map, m, BUS_DMA_NOWAIT)) {
+	case 0:
+		break;
+	case EFBIG:
+		if (m_defrag(m, M_DONTWAIT) == 0 &&
+		    bus_dmamap_load_mbuf(sc->sc_dmat, map, m,
+		     BUS_DMA_NOWAIT) == 0)
+			break;
+
+		/* FALLTHROUGH */
+	default:
+		que->tx.active_checksum_context = OFFLOAD_NONE;
+		sc->no_tx_dma_setup++;
+		return (0);
+	}
+
+	bus_dmamap_sync(sc->sc_dmat, map,
+	    0, map->dm_mapsize,
+	    BUS_DMASYNC_PREWRITE);
 
 	head += used;
 	if (head >= sc->sc_tx_slots)

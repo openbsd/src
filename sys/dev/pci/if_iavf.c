@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_iavf.c,v 1.31 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_iavf.c,v 1.32 2026/12/14 23:05:14 jan Exp $	*/
 
 /*
  * Copyright (c) 2013-2015, Intel Corporation
@@ -2067,13 +2067,13 @@ iavf_start(struct ifqueue *ifq)
 		txm = &txr->txr_maps[prod];
 		map = txm->txm_map;
 
+		offload = iavf_tx_offload(m, txr, prod);
+
 		if (iavf_load_mbuf(sc->sc_dmat, map, m) != 0) {
 			ifq->ifq_errors++;
 			m_freem(m);
 			continue;
 		}
-
-		offload = iavf_tx_offload(m, txr, prod);
 
 		if (ISSET(m->m_pkthdr.csum_flags, M_TCP_TSO)) {
 			prod++;

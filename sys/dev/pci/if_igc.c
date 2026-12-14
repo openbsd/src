@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_igc.c,v 1.33 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_igc.c,v 1.34 2026/12/14 23:05:14 jan Exp $	*/
 /*-
  * SPDX-License-Identifier: BSD-2-Clause
  *
@@ -970,7 +970,7 @@ igc_start(struct ifqueue *ifq)
 	unsigned int mask;
 	uint32_t cmd_type_len;
 	uint32_t olinfo_status;
-	int post = 0;
+	int ctx, post = 0;
 #if NBPFILTER > 0
 	caddr_t if_bpf;
 #endif
@@ -1004,22 +1004,22 @@ igc_start(struct ifqueue *ifq)
 		txbuf = &txr->tx_buffers[prod];
 		map = txbuf->map;
 
+		olinfo_status = m->m_pkthdr.len << IGC_ADVTXD_PAYLEN_SHIFT;
+		cmd_type_len = IGC_ADVTXD_DCMD_IFCS | IGC_ADVTXD_DTYP_DATA |
+		    IGC_ADVTXD_DCMD_DEXT;
+		ctx = igc_tx_ctx_setup(txr, m, prod, &cmd_type_len,
+		    &olinfo_status);
+
 		if (igc_load_mbuf(txr->txdma.dma_tag, map, m) != 0) {
 			ifq->ifq_errors++;
 			m_freem(m);
 			continue;
 		}
 
-		olinfo_status = m->m_pkthdr.len << IGC_ADVTXD_PAYLEN_SHIFT;
-
 		bus_dmamap_sync(txr->txdma.dma_tag, map, 0,
 		    map->dm_mapsize, BUS_DMASYNC_PREWRITE);
 
-		cmd_type_len = IGC_ADVTXD_DCMD_IFCS | IGC_ADVTXD_DTYP_DATA |
-		    IGC_ADVTXD_DCMD_DEXT;
-
-		if (igc_tx_ctx_setup(txr, m, prod, &cmd_type_len,
-		    &olinfo_status)) {
+		if (ctx) {
 			/* Consume the first descriptor */
 			prod++;
 			prod &= mask;
