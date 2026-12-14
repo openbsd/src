@@ -1,4 +1,4 @@
-/* $OpenBSD: req.c,v 1.30 2026/11/07 08:46:56 beck Exp $ */
+/* $OpenBSD: req.c,v 1.31 2026/12/14 14:53:30 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -1674,6 +1674,7 @@ set_keygen_ctx(BIO * err, const char *gstr, int *pkey_type,
 		const char *anam;
 		ameth = EVP_PKEY_asn1_find(NULL, *pkey_type);
 		if (!ameth) {
+			EVP_PKEY_free(param);
 			BIO_puts(err, "Internal error: can't find key algorithm\n");
 			return NULL;
 		}
