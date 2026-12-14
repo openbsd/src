@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap.h,v 1.23 2026/07/11 13:13:16 kettenis Exp $	*/
+/*	$OpenBSD: uvm_swap.h,v 1.24 2026/12/14 19:20:32 mvs Exp $	*/
 /*	$NetBSD: uvm_swap.h,v 1.5 2000/01/11 06:57:51 chs Exp $	*/
 
 /*
@@ -52,7 +52,6 @@ struct swapdev		*uvm_swap_getsdp(int);
 int			uvm_hibswap(dev_t, u_long *, u_long *);
 #endif /* HIBERNATE */
 #ifdef UVM_SWAP_ENCRYPT
-void			uvm_swap_initcrypt_all(void);
 void			uvm_swap_finicrypt_all(void);
 void			uvm_swap_encryptpg(struct swapdev *, caddr_t, caddr_t,
 			    int);

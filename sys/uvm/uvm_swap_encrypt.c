@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap_encrypt.c,v 1.26 2026/12/10 15:18:11 mvs Exp $	*/
+/*	$OpenBSD: uvm_swap_encrypt.c,v 1.27 2026/12/14 19:20:32 mvs Exp $	*/
 
 /*
  * Copyright 1999 Niels Provos <provos@citi.umich.edu>
@@ -32,6 +32,7 @@
 
 #include <sys/param.h>
 #include <sys/systm.h>
+#include <sys/atomic.h>
 #include <sys/kernel.h>
 #include <sys/malloc.h>
 #include <sys/sysctl.h>
@@ -40,6 +41,11 @@
 
 #include <uvm/uvm.h>
 #include <uvm/uvm_swap_encrypt.h>
+
+/*
+ * Locks used to protect data:
+ *	a	atomic
+ */
 
 int	swap_key_prepare_rijndael(struct swap_key *, int);
 void	swap_key_cleanup_rijndael(void);
@@ -58,11 +64,10 @@ void	(*swap_decrypt_fcn)(caddr_t, caddr_t, u_int64_t, size_t) =
 struct swap_key *kcur = NULL;
 int kencrypt;
 
-int uvm_doswapencrypt = 1;
+int uvm_doswapencrypt = 1;	/* [a] */
 u_int uvm_swpkeyscreated = 0;
 u_int uvm_swpkeysdeleted = 0;
 
-struct rwlock swap_encrypt_lock = RWLOCK_INITIALIZER("swenclk");
 int swap_encrypt_initialized = 0;
 
 int
@@ -74,28 +79,9 @@ swap_encrypt_ctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		return (ENOTDIR);		/* overloaded */
 
 	switch (name[0]) {
-	case SWPENC_ENABLE: {
-		int doencrypt = uvm_doswapencrypt;
-		int result;
-
-		result = sysctl_int_bounded(oldp, oldlenp, newp, newlen,
-		    &doencrypt, 0, 1);
-		if (result)
-			return result;
-
-		/*
-		 * Swap Encryption has been turned on, we need to
-		 * initialize state for swap devices that have been
-		 * added.
-		 */
-		rw_enter_write(&swap_encrypt_lock);
-		if (doencrypt)
-			uvm_swap_initcrypt_all();
-		uvm_doswapencrypt = doencrypt;
-		rw_exit_write(&swap_encrypt_lock);
-
-		return (0);
-	}
+	case SWPENC_ENABLE:
+		return (sysctl_int_bounded(oldp, oldlenp, newp, newlen,
+		    &uvm_doswapencrypt, 0, 1));
 	case SWPENC_CREATED:
 		return (sysctl_rdint(oldp, oldlenp, newp, uvm_swpkeyscreated));
 	case SWPENC_DELETED:
