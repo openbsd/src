@@ -1,4 +1,4 @@
-/* $OpenBSD: softraid_crypto.c,v 1.148 2026/06/05 08:22:12 asou Exp $ */
+/* $OpenBSD: softraid_crypto.c,v 1.149 2026/12/14 19:19:18 mvs Exp $ */
 /*
  * Copyright (c) 2007 Marco Peereboom <marco@peereboom.us>
  * Copyright (c) 2008 Hans-Joerg Hoexer <hshoexer@openbsd.org>
@@ -781,6 +781,10 @@ fail:
 	/* keep `open = 1' to close dev */
 done:
 	free(label, M_DEVBUF, sizeof(*label));
+	if (omi) {
+		explicit_bzero(omi->omi_som, sizeof(struct sr_meta_keydisk));
+		free(omi->omi_som, M_DEVBUF, sizeof(struct sr_meta_keydisk));
+	}
 	free(omi, M_DEVBUF, sizeof(struct sr_meta_opt_item));
 	if (fakesd && fakesd->sd_vol.sv_chunks)
 		free(fakesd->sd_vol.sv_chunks, M_DEVBUF,
