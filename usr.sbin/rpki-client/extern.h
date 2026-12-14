@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.348 2026/12/13 08:22:44 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.349 2026/12/14 13:42:27 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -73,6 +73,12 @@ enum afi {
 	AFI_IPV4 = 1,
 	AFI_IPV6 = 2
 };
+
+static inline uint8_t
+afi_bytes(enum afi afi)
+{
+	return afi == AFI_IPV4 ? 4 : 16;
+}
 
 /*
  * An IP address as parsed from RFC 3779, section 2.2.3.8.

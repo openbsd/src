@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.103 2026/12/14 10:14:21 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.104 2026/12/14 13:42:27 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -74,7 +74,7 @@ roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 	if (a->afi > b->afi)
 		return 1;
 
-	length = a->afi == AFI_IPV4 ? 4 : 16;
+	length = afi_bytes(a->afi);
 	if ((cmp = memcmp(a->addr.addr, b->addr.addr, length)) != 0) {
 		if (cmp < 0)
 			return -1;
@@ -116,7 +116,7 @@ roa_parse_address(const char *fn, CBS *cbs, enum afi afi, struct roa_ip *roaip)
 		return 0;
 	}
 
-	if (CBS_len(cbs) > ((afi == AFI_IPV4) ? 4 : 16)) {
+	if (CBS_len(cbs) > afi_bytes(afi)) {
 		warnx("%s: RFC 3779, section 2.2.3.8: overlong IP address", fn);
 		return 0;
 	}
@@ -151,7 +151,7 @@ roa_parse_maxlength(const char *fn, CBS *cbs, struct roa_ip *roaip)
 		return 0;
 	}
 
-	if (maxlength > ((roaip->afi == AFI_IPV4) ? 32 : 128)) {
+	if (maxlength > 8 * afi_bytes(roaip->afi)) {
 		warnx("%s: maxLength (%llu) too large", fn,
 		    (unsigned long long)maxlength);
 		return 0;
@@ -660,20 +660,8 @@ vrpcmp(struct vrp *a, struct vrp *b)
 	if (a->afi < b->afi)
 		return -1;
 
-	switch (a->afi) {
-	case AFI_IPV4:
-		rv = memcmp(&a->addr.addr, &b->addr.addr, 4);
-		if (rv)
-			return rv;
-		break;
-	case AFI_IPV6:
-		rv = memcmp(&a->addr.addr, &b->addr.addr, 16);
-		if (rv)
-			return rv;
-		break;
-	default:
-		break;
-	}
+	if ((rv = memcmp(&a->addr.addr, b->addr.addr, afi_bytes(a->afi))) != 0)
+		return rv;
 	/* a smaller prefixlen is considered bigger, e.g. /8 vs /10 */
 	if (a->addr.prefixlen < b->addr.prefixlen)
 		return 1;

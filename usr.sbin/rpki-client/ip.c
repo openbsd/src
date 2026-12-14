@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.49 2026/12/14 10:10:42 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.50 2026/12/14 13:42:27 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -82,7 +82,9 @@ ip_addr_check_covered(enum afi afi,
     const unsigned char *min, const unsigned char *max,
     const struct cert_ip *ips, size_t num_ips)
 {
-	size_t	 i, sz = AFI_IPV4 == afi ? 4 : 16;
+	size_t i, sz;
+
+	sz = afi_bytes(afi);
 
 	for (i = 0; i < num_ips; i++) {
 		if (ips[i].afi != afi)
@@ -107,7 +109,7 @@ int
 ip_addr_check_overlap(const struct cert_ip *ip, const char *fn,
     const struct cert_ip *ips, size_t num_ips)
 {
-	size_t	 i, sz = ip->afi == AFI_IPV4 ? 4 : 16;
+	size_t	 i, sz;
 	int	 inherit_v4 = 0, inherit_v6 = 0;
 	int	 has_v4 = 0, has_v6 = 0;
 
@@ -115,6 +117,8 @@ ip_addr_check_overlap(const struct cert_ip *ip, const char *fn,
 	 * FIXME: cache this by having a flag on the cert_ip, else we're
 	 * going to need to do a lot of scanning for big allocations.
 	 */
+
+	sz = afi_bytes(ip->afi);
 
 	for (i = 0; i < num_ips; i++)
 		if (ips[i].type == CERT_IP_INHERIT) {
@@ -192,8 +196,7 @@ ip_addr_parse(const ASN1_BIT_STRING *abs,
 
 	/* Limit possible sizes of addresses. */
 
-	if ((afi == AFI_IPV4 && length > 4) ||
-	    (afi == AFI_IPV6 && length > 16)) {
+	if (length > afi_bytes(afi)) {
 		warnx("%s: RFC 3779 section 2.2.3.8: "
 		    "IP address too long", fn);
 		return 0;
@@ -346,7 +349,7 @@ ip_addr_allowed(struct cert_ip *ips, size_t count)
 	last = &ips[count - 1];
 	ip = &ips[count];
 
-	length = ip->afi == AFI_IPV4 ? 4 : 16;
+	length = afi_bytes(ip->afi);
 
 	/* There is no gap after the maximum possible address. */
 	if (memcmp(last->max, max_ip_addr, length) == 0)
@@ -392,7 +395,7 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 		return 0;
 	}
 
-	length = afi == AFI_IPV4 ? 4 : 16;
+	length = afi_bytes(afi);
 	if (CBS_len(&val) > length) {
 		warnx("%s: RFC 3779, section 2.2.3.8: IP prefix too long", fn);
 		return 0;
@@ -512,7 +515,7 @@ ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 		return 0;
 	}
 
-	length = afi == AFI_IPV4 ? 4 : 16;
+	length = afi_bytes(afi);
 	if (CBS_len(&min) > length || CBS_len(&max) > length) {
 		warnx("%s: RFC 3779, section 2.3.3.9: IP min/max too long", fn);
 		return 0;

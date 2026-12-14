@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.55 2026/12/14 10:14:21 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.56 2026/12/14 13:42:27 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -838,21 +838,8 @@ ccr_vrp_cmp(const struct vrp *a, const struct vrp *b)
 	if (a->afi < b->afi)
 		return -1;
 
-	switch (a->afi) {
-	case AFI_IPV4:
-		rv = memcmp(&a->addr.addr, &b->addr.addr, 4);
-		if (rv)
-			return rv;
-		break;
-	case AFI_IPV6:
-		rv = memcmp(&a->addr.addr, &b->addr.addr, 16);
-		if (rv)
-			return rv;
-		break;
-	default:
-		abort();
-		break;
-	}
+	if ((rv = memcmp(&a->addr.addr, &b->addr.addr, afi_bytes(a->afi))) != 0)
+		return rv;
 
 	if (a->addr.prefixlen > b->addr.prefixlen)
 		return 1;
