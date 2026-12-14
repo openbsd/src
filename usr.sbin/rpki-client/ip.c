@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.47 2026/12/11 20:02:20 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.48 2026/12/14 10:07:15 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -397,6 +397,11 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 		warnx("%s: RFC 3779, section 2.3.3: malformed IP Prefix", fn);
 		return 0;
 	}
+	if (CBS_len(addr) > 0) {
+		warnx("%s: RFC 3779, section 2.3.3: trailing garbage in "
+		    "IP Prefix", fn);
+		return 0;
+	}
 
 	/*
 	 * In the RFC 3779 encoding, the prefix length is the same as the bit
@@ -498,6 +503,12 @@ ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 		warnx("%s: RFC 3779, 2.2.3.9: malformed addressRange", fn);
 		return 0;
 	}
+	if (CBS_len(cbs) > 0) {
+		warnx("%s: RFC 3779, section 2.3.3: trailing garbage in "
+		    "addressRange", fn);
+		return 0;
+	}
+
 	if (!CBS_get_asn1(&range, &min, CBS_ASN1_BITSTRING)) {
 		warnx("%s: RFC 3779, 2.2.3.9: malformed addressRange min", fn);
 		return 0;
@@ -744,6 +755,12 @@ ip_parse_addresses(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 		} else if (CBS_ASN1_SEQUENCE) {
 			if (!ip_parse_range(fn, &aor, afi, ips, count))
 				return 0;
+		}
+
+		if (CBS_len(&aor) > 0) {
+			warnx("%s: RFC 3779, 2.2.3: trailing garbage in "
+			    "IPAddressOrRange", fn);
+			return 0;
 		}
 
 		count++;
