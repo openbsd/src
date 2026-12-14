@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.48 2026/12/14 10:07:15 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.49 2026/12/14 10:10:42 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -295,28 +295,6 @@ ip_warn(const char *fn, const char *msg, const struct cert_ip *ip)
 		warnx("%s: corrupt cert", fn);
 		break;
 	}
-}
-
-static const uint8_t iana_afi_ipv4[] = {
-	0x00, 0x01,
-};
-
-static const uint8_t iana_afi_ipv6[] = {
-	0x00, 0x02,
-};
-
-static int
-ip_parse_afi(CBS *cbs, enum afi *out_afi)
-{
-	if (CBS_mem_equal(cbs, iana_afi_ipv4, sizeof(iana_afi_ipv4))) {
-		*out_afi = AFI_IPV4;
-		return 1;
-	}
-	if (CBS_mem_equal(cbs, iana_afi_ipv6, sizeof(iana_afi_ipv6))) {
-		*out_afi = AFI_IPV6;
-		return 1;
-	}
-	return 0;
 }
 
 static int
@@ -644,7 +622,7 @@ ip_get_addresses(const char *fn, CBS *af, enum afi *out_afi, CBS *out_addrs,
 		    "STRING", fn);
 		return 0;
 	}
-	if (!ip_parse_afi(&afi, out_afi)) {
+	if (!cbs_get_afi(&afi, out_afi)) {
 		warnx("%s: RFC 6487, section 4.8.10: unsupported AFI", fn);
 		return 0;
 	}

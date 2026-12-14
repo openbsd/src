@@ -1,4 +1,4 @@
-/*	$OpenBSD: rpki-der.c,v 1.7 2026/12/10 19:33:09 tb Exp $ */
+/*	$OpenBSD: rpki-der.c,v 1.8 2026/12/14 10:10:42 tb Exp $ */
 
 /*
  * Copyright (c) 2026 Theo Buehler <tb@openbsd.org>
@@ -149,6 +149,24 @@ cbs_get_asid(CBS *cbs, uint32_t *out)
 
 	*out = asid;
 	return 1;
+}
+
+static const uint8_t iana_afi_ipv4[] = { 0x00, 0x01, };
+static const uint8_t iana_afi_ipv6[] = { 0x00, 0x02, };
+
+int
+cbs_get_afi(CBS *cbs, enum afi *out_afi)
+{
+	if (CBS_mem_equal(cbs, iana_afi_ipv4, sizeof(iana_afi_ipv4))) {
+		*out_afi = AFI_IPV4;
+		return CBS_skip(cbs, CBS_len(cbs));
+	}
+	if (CBS_mem_equal(cbs, iana_afi_ipv6, sizeof(iana_afi_ipv6))) {
+		*out_afi = AFI_IPV6;
+		return CBS_skip(cbs, CBS_len(cbs));
+	}
+
+	return 0;
 }
 
 int
