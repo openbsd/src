@@ -1,4 +1,4 @@
-/*	$OpenBSD: parse.y,v 1.140 2026/10/23 05:44:54 rsadowski Exp $	*/
+/*	$OpenBSD: parse.y,v 1.141 2026/12/14 22:12:28 armani Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -166,6 +166,10 @@ typedef struct {
 %type	<v.tv>		timeout
 %type	<v.string>	numberstring optstring
 %type	<v.auth>	authopts
+
+/* "fastcgi pass chunked": pass is the fastcgi option */
+%nonassoc	FCGIBARE
+%nonassoc	PASS
 
 %%
 
@@ -954,18 +958,15 @@ fastcgi		: NO FCGI		{
 			srv_conf->flags &= ~SRVFLAG_FCGI;
 			srv_conf->flags |= SRVFLAG_NO_FCGI;
 		}
-		| FCGI			{
+		| fcgi %prec FCGIBARE
+		| fcgi '{' optnl fcgiflags_l '}'
+		| fcgi fcgiflags
+		;
+
+fcgi		: FCGI			{
 			srv_conf->flags &= ~SRVFLAG_NO_FCGI;
 			srv_conf->flags |= SRVFLAG_FCGI;
 		}
-		| FCGI			{
-			srv_conf->flags &= ~SRVFLAG_NO_FCGI;
-			srv_conf->flags |= SRVFLAG_FCGI;
-		} '{' optnl fcgiflags_l '}'
-		| FCGI			{
-			srv_conf->flags &= ~SRVFLAG_NO_FCGI;
-			srv_conf->flags |= SRVFLAG_FCGI;
-		} fcgiflags
 		;
 
 fcgiflags_l	: fcgiflags optcommanl fcgiflags_l
