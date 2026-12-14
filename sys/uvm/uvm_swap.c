@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap.c,v 1.187 2026/12/10 13:32:15 renaud Exp $	*/
+/*	$OpenBSD: uvm_swap.c,v 1.188 2026/12/14 12:26:12 mvs Exp $	*/
 /*	$NetBSD: uvm_swap.c,v 1.40 2000/11/17 11:39:39 mrg Exp $	*/
 
 /*
@@ -582,11 +582,6 @@ sys_swapctl(struct proc *p, void *v, register_t *retval)
 		return error;
 
 	/*
-	 * ensure serialized syscall access by grabbing the swap_syscall_lock
-	 */
-	rw_enter_write(&swap_syscall_lock);
-
-	/*
 	 * we handle the non-priv NSWAP and STATS request first.
 	 *
 	 * SWAP_NSWAP: return number of config'd swap devices
@@ -594,9 +589,13 @@ sys_swapctl(struct proc *p, void *v, register_t *retval)
 	 */
 	if (SCARG(uap, cmd) == SWAP_NSWAP) {
 		*retval = atomic_load_sint(&uvmexp.nswapdev);
-		error = 0;
-		goto out;
+		return 0;
 	}
+
+	/*
+	 * ensure serialized syscall access by grabbing the swap_syscall_lock
+	 */
+	rw_enter_write(&swap_syscall_lock);
 
 	/*
 	 * SWAP_STATS: get stats on current # of configured swap devs
