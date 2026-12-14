@@ -1,4 +1,4 @@
-/*	$OpenBSD: uipc_socket2.c,v 1.188 2026/12/13 22:10:26 mvs Exp $	*/
+/*	$OpenBSD: uipc_socket2.c,v 1.189 2026/12/14 21:42:15 kurt Exp $	*/
 /*	$NetBSD: uipc_socket2.c,v 1.11 1996/02/04 02:17:55 christos Exp $	*/
 
 /*
@@ -528,11 +528,21 @@ sosleep_nsec(struct socket *so, void *ident, int prio, const char *wmesg,
 	switch (so->so_proto->pr_domain->dom_family) {
 	case PF_INET:
 	case PF_INET6:
-		if (rw_status(&netlock) == RW_READ)
-			rw_exit_write(&so->so_lock);
-		ret = rwsleep_nsec(ident, &netlock, prio, wmesg, nsecs);
-		if (rw_status(&netlock) == RW_READ)
-			rw_enter_write(&so->so_lock);
+		if (rw_status(&netlock) != RW_READ) {
+			ret = rwsleep_nsec(ident, &netlock, prio, wmesg, nsecs);
+			break;
+		}
+		KASSERT((prio & ~(PRIMASK | PCATCH)) == 0);
+		KASSERT(ident != &nowake || ISSET(prio, PCATCH) ||
+		    nsecs != INFSLP);
+		rw_assert_wrlock(&so->so_lock);
+		sleep_setup(ident, prio, wmesg);
+		rw_exit_write(&so->so_lock);
+		NET_UNLOCK_SHARED();
+		/* signal may stop the process, release locks before that */
+		ret = sleep_finish(nsecs, 1);
+		NET_LOCK_SHARED();
+		rw_enter_write(&so->so_lock);
 		break;
 	default:
 		ret = rwsleep_nsec(ident, &so->so_lock, prio, wmesg, nsecs);
