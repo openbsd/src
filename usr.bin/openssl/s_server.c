@@ -1,4 +1,4 @@
-/* $OpenBSD: s_server.c,v 1.62 2026/08/30 23:03:33 jsg Exp $ */
+/* $OpenBSD: s_server.c,v 1.63 2026/12/14 15:35:51 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -1943,6 +1943,7 @@ www_body(int s, unsigned char *context)
 	/* SSL_set_fd(con,s); */
 	BIO_set_ssl(ssl_bio, con, BIO_CLOSE);
 	BIO_push(io, ssl_bio);
+	ssl_bio = NULL;
 
 	if (cfg.debug) {
 		BIO_set_callback(SSL_get_rbio(con), bio_dump_callback);
@@ -2195,7 +2196,7 @@ www_body(int s, unsigned char *context)
 
 	free(buf);
 	BIO_free_all(io);
-/*	if (ssl_bio != NULL) BIO_free(ssl_bio);*/
+	BIO_free(ssl_bio);
 	return (ret);
 }
 
