@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.186 2026/12/12 06:34:21 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.187 2026/12/14 22:11:06 armani Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -987,6 +987,12 @@ server_abort_http(struct server_request *req, unsigned int code,
 		return;
 	}
 
+	/* A started response can only be cut short */
+	if (req->req_resp_flags & SERVER_RESP_S_STARTED) {
+		server_resp_abort(req, msg == NULL ? "aborted" : msg);
+		return;
+	}
+
 	if ((httperr = server_httperror_byid(code)) == NULL)
 		httperr = "Unknown Error";
 
@@ -1969,6 +1975,32 @@ server_resp_end(struct server_request *req)
 		ret = server_bufferevent_print(clt, "0\r\n\r\n");
 	req->req_resp_flags = 0;
 	return (ret);
+}
+
+/*
+ * Cut short a started response: send nothing more and close once the
+ * queued output is written. The connection may be closed on return.
+ */
+void
+server_resp_abort(struct server_request *req, const char *msg)
+{
+	struct client		*clt = req->req_clt;
+
+	req->req_resp_flags = 0;
+	if (req->req_srvbev != NULL)
+		bufferevent_disable(req->req_srvbev, EV_READ|EV_WRITE);
+
+	clt->clt_persist = 0;
+	if (clt->clt_bev == NULL ||
+	    EVBUFFER_LENGTH(EVBUFFER_OUTPUT(clt->clt_bev)) == 0) {
+		server_close(clt, msg);
+		return;
+	}
+	free(clt->clt_close_msg);
+	clt->clt_close_msg = strdup(msg);
+	clt->clt_close_after_write = 1;
+	bufferevent_disable(clt->clt_bev, EV_READ);
+	bufferevent_enable(clt->clt_bev, EV_WRITE);
 }
 
 /* Returns 0 while the client is too slow to take more data */

@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.204 2026/12/12 06:32:19 rsadowski Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.205 2026/12/14 22:11:06 armani Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -752,6 +752,8 @@ int			 server_resp_body(struct server_request *, const void *,
 int			 server_resp_body_buffer(struct server_request *,
     struct evbuffer *);
 int			 server_resp_end(struct server_request *);
+void			 server_resp_abort(struct server_request *,
+    const char *);
 int			 server_resp_writable(struct server_request *);
 
 /* server_file.c */
