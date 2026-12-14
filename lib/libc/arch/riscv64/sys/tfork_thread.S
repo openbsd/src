@@ -1,4 +1,4 @@
-/*	$OpenBSD: tfork_thread.S,v 1.2 2021/05/04 04:26:00 drahn Exp $	*/
+/*	$OpenBSD: tfork_thread.S,v 1.3 2026/12/14 13:03:50 jca Exp $	*/
 /*
  * Copyright (c) 2020 Brian Bamsch <bbamsch@google.com>
  * All rights reserved.
@@ -47,7 +47,12 @@ ENTRY(__tfork_thread)
 	ret
 
 1:	/* child thread */
+	.cfi_startproc
+	.cfi_undefined	ra
+	mv	fp, zero
 	mv	a0, a3
 	jalr	a2
+	mv	a0, zero
 	SYSTRAP(__threxit)
+	.cfi_endproc
 END(__tfork_thread)
