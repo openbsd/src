@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.59 2026/12/14 12:27:51 mvs Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.60 2026/12/14 19:22:00 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -110,16 +110,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		return (sysctl_rdstruct(oldp, oldlenp, newp, &uexp,
 		    sizeof(uexp)));
 
-	case VM_NKMEMPAGES:
-		return (sysctl_rdint(oldp, oldlenp, newp, nkmempages));
-
-	case VM_PSSTRINGS: {
-		struct process *pr = p->p_p;
-		vaddr_t buf = pr->ps_strings;
-
-		return (sysctl_rdstruct(oldp, oldlenp, newp,
-		    &buf, sizeof(buf)));
-	}
 	case VM_ANONMIN:
 		t = uvmexp.anonminpct;
 		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
@@ -190,6 +180,16 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	}
 
 	switch (name[0]) {
+	case VM_NKMEMPAGES:
+		return (sysctl_rdint(oldp, oldlenp, newp, nkmempages));
+
+	case VM_PSSTRINGS: {
+		struct process *pr = p->p_p;
+		vaddr_t buf = pr->ps_strings;
+
+		return (sysctl_rdstruct(oldp, oldlenp, newp,
+		    &buf, sizeof(buf)));
+	}
 	case VM_MAXSLP:
 		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
 

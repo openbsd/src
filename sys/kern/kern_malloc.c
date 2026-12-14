@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_malloc.c,v 1.159 2026/10/26 18:52:27 miod Exp $	*/
+/*	$OpenBSD: kern_malloc.c,v 1.160 2026/12/14 19:22:00 mvs Exp $	*/
 /*	$NetBSD: kern_malloc.c,v 1.15.4.2 1996/06/13 17:10:56 cgd Exp $	*/
 
 /*
@@ -91,7 +91,7 @@ struct vm_map *kmem_map = NULL;
 #ifndef NKMEMPAGES
 #define	NKMEMPAGES	-1
 #endif
-u_int	nkmempages = NKMEMPAGES;
+u_int	nkmempages = NKMEMPAGES;		/* [I] */
 
 struct mutex malloc_mtx = MUTEX_INITIALIZER(IPL_VM);
 struct kmembuckets bucket[MINBUCKET + 16];
