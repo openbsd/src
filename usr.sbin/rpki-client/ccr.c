@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.54 2026/12/13 08:22:44 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.55 2026/12/14 10:14:21 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -101,6 +101,19 @@ ASN1_SEQUENCE(ManifestInstance) = {
 } ASN1_SEQUENCE_END(ManifestInstance);
 
 IMPLEMENT_ASN1_FUNCTIONS(ManifestInstance);
+
+ASN1_ITEM_EXP ROAIPAddressFamily_it;
+ASN1_ITEM_EXP ROAIPAddress_it;
+
+ASN1_SEQUENCE(ROAIPAddressFamily) = {
+	ASN1_SIMPLE(ROAIPAddressFamily, addressFamily, ASN1_OCTET_STRING),
+	ASN1_SEQUENCE_OF(ROAIPAddressFamily, addresses, ROAIPAddress),
+} ASN1_SEQUENCE_END(ROAIPAddressFamily);
+
+ASN1_SEQUENCE(ROAIPAddress) = {
+	ASN1_SIMPLE(ROAIPAddress, address, ASN1_BIT_STRING),
+	ASN1_OPT(ROAIPAddress, maxLength, ASN1_INTEGER),
+} ASN1_SEQUENCE_END(ROAIPAddress);
 
 ASN1_SEQUENCE(ROAPayloadState) = {
 	ASN1_SEQUENCE_OF(ROAPayloadState, rps, ROAPayloadSet),

@@ -1,4 +1,4 @@
-/* $OpenBSD: rpki-asn1.h,v 1.19 2026/12/11 13:06:17 tb Exp $ */
+/* $OpenBSD: rpki-asn1.h,v 1.20 2026/12/14 10:14:21 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  * Copyright (c) 2025 Theo Buehler <tb@openbsd.org>
@@ -260,7 +260,6 @@ DECLARE_ASN1_FUNCTIONS(Manifest);
 
 extern ASN1_ITEM_EXP ROAIPAddress_it;
 extern ASN1_ITEM_EXP ROAIPAddressFamily_it;
-extern ASN1_ITEM_EXP RouteOriginAttestation_it;
 
 typedef struct {
 	ASN1_BIT_STRING *address;
@@ -291,13 +290,5 @@ DECLARE_STACK_OF(ROAIPAddressFamily);
 #define sk_ROAIPAddressFamily_value(st, i) \
     SKM_sk_value(ROAIPAddressFamily, (st), (i))
 #endif
-
-typedef struct {
-	ASN1_INTEGER *version;
-	ASN1_INTEGER *asid;
-	STACK_OF(ROAIPAddressFamily) *ipAddrBlocks;
-} RouteOriginAttestation;
-
-DECLARE_ASN1_FUNCTIONS(RouteOriginAttestation);
 
 #endif /* ! RPKI_ASN1_H */

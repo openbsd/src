@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.102 2026/12/01 14:34:15 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.103 2026/12/14 10:14:21 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -16,48 +16,52 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
+#include <sys/tree.h>
+
 #include <assert.h>
 #include <err.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
-#include <openssl/asn1.h>
-#include <openssl/asn1t.h>
-#include <openssl/stack.h>
-#include <openssl/safestack.h>
-#include <openssl/x509.h>
+#include <openssl/objects.h>
 
+#include "bytestring.h"
 #include "extern.h"
-#include "rpki-asn1.h"
+#include "rpki-der.h"
 
 /*
  * ROA eContent definition in RFC 9582, section 4.
  */
 
-ASN1_ITEM_EXP RouteOriginAttestation_it;
-ASN1_ITEM_EXP ROAIPAddressFamily_it;
-ASN1_ITEM_EXP ROAIPAddress_it;
+static int
+roa_parse_version(const char *fn, CBS *cbs, struct roa *roa)
+{
+	uint64_t version;
 
-ASN1_SEQUENCE(RouteOriginAttestation) = {
-	ASN1_EXP_OPT(RouteOriginAttestation, version, ASN1_INTEGER, 0),
-	ASN1_SIMPLE(RouteOriginAttestation, asid, ASN1_INTEGER),
-	ASN1_SEQUENCE_OF(RouteOriginAttestation, ipAddrBlocks,
-	    ROAIPAddressFamily),
-} ASN1_SEQUENCE_END(RouteOriginAttestation);
+	if (!cbs_get_econtent_version(cbs, &version)) {
+		warnx("%s: RFC 9582, section 4.1: failed to parse version", fn);
+		return 0;
+	}
+	if (version != 0) {
+		warnx("%s: RFC 9582, section 4.1: unexpected version "
+		    "(expected 0, got %llu)", fn, (unsigned long long)version);
+		return 0;
+	}
+	return 1;
+}
 
-IMPLEMENT_ASN1_FUNCTIONS(RouteOriginAttestation);
-
-ASN1_SEQUENCE(ROAIPAddressFamily) = {
-	ASN1_SIMPLE(ROAIPAddressFamily, addressFamily, ASN1_OCTET_STRING),
-	ASN1_SEQUENCE_OF(ROAIPAddressFamily, addresses, ROAIPAddress),
-} ASN1_SEQUENCE_END(ROAIPAddressFamily);
-
-ASN1_SEQUENCE(ROAIPAddress) = {
-	ASN1_SIMPLE(ROAIPAddress, address, ASN1_BIT_STRING),
-	ASN1_OPT(ROAIPAddress, maxLength, ASN1_INTEGER),
-} ASN1_SEQUENCE_END(ROAIPAddress);
+static int
+roa_parse_asid(const char *fn, CBS *cbs, struct roa *roa)
+{
+	if (!cbs_get_asid(cbs, &roa->asid)) {
+		warnx("%s: RFC 9582, section 4.2: malformed AS identifier", fn);
+		return 0;
+	}
+	return 1;
+}
 
 /* XXX - very similar to vrpcmp() below apart from prefixlen. Can we dedup? */
 static int
@@ -91,6 +95,310 @@ roa_ip_cmp(const struct roa_ip *a, const struct roa_ip *b)
 	return 0;
 }
 
+static int
+roa_ip_allowed(const struct roa_ip *ips, size_t count)
+{
+	if (count == 0)
+		return 1;
+
+	return roa_ip_cmp(&ips[count - 1], &ips[count]) < 0;
+}
+
+static int
+roa_parse_address(const char *fn, CBS *cbs, enum afi afi, struct roa_ip *roaip)
+{
+	struct ip_addr *ipaddr = &roaip->addr;
+	uint8_t unused;
+
+	/* This is an easy version of ip_addr_parse(). */
+	if (!cbs_get_unused_bits(cbs, &unused)) {
+		warnx("%s: invalid bit string in IP address", fn);
+		return 0;
+	}
+
+	if (CBS_len(cbs) > ((afi == AFI_IPV4) ? 4 : 16)) {
+		warnx("%s: RFC 3779, section 2.2.3.8: overlong IP address", fn);
+		return 0;
+	}
+
+	ipaddr->prefixlen = CBS_len(cbs) * 8 - unused;
+	if (!CBS_write_bytes(cbs, ipaddr->addr, sizeof(ipaddr->addr), NULL)) {
+		warnx("%s: RFC 3779, section 2.2.3.8: failed to write address",
+		    fn);
+		return 0;
+	}
+	roaip->afi = afi;
+
+	return 1;
+}
+
+static int
+roa_parse_maxlength(const char *fn, CBS *cbs, struct roa_ip *roaip)
+{
+	uint64_t maxlength;
+
+	roaip->maxlength = roaip->addr.prefixlen;
+
+	if (CBS_len(cbs) == 0)
+		return 1;
+
+	if (!CBS_get_asn1_uint64(cbs, &maxlength)) {
+		warnx("%s: RFC 9582, section 4.3.2, malformed maxLength", fn);
+		return 0;
+	}
+	if (CBS_len(cbs) > 0) {
+		warnx("%s: RFC 9582, section 4.3.2, trailing garbage", fn);
+		return 0;
+	}
+
+	if (maxlength > ((roaip->afi == AFI_IPV4) ? 32 : 128)) {
+		warnx("%s: maxLength (%llu) too large", fn,
+		    (unsigned long long)maxlength);
+		return 0;
+	}
+
+	if (roaip->addr.prefixlen > maxlength) {
+		warnx("%s: prefixlen (%u) larger than maxLength (%llu)",
+		    fn, roaip->addr.prefixlen, (unsigned long long)maxlength);
+		return 0;
+	}
+	if (roaip->addr.prefixlen == maxlength)
+		roaip->superfluous = 1;
+
+	roaip->maxlength = maxlength;
+
+	return 1;
+}
+
+static int
+roa_parse_roaipaddress(const char *fn, CBS *cbs, enum afi afi,
+    struct roa_ip *ips, size_t count)
+{
+	CBS address;
+
+	/*
+	 * ROAIPAddress {INTEGER: ub} ::= SEQUENCE {
+	 *   address       BIT STRING (SIZE(0..ub)),
+	 *   maxLength     INTEGER (0..ub) OPTIONAL }
+	 * ub is 32 for IPv4 and 128 for IPv6.
+	 */
+	if (!CBS_get_asn1(cbs, &address, CBS_ASN1_BITSTRING)) {
+		warnx("%s: RFC 9582, section 4.3.2, malformed ROAIPAddress",
+		    fn);
+		return 0;
+	}
+
+	if (!roa_parse_address(fn, &address, afi, &ips[count]))
+		return 0;
+
+	/*
+	 * XXX - CBS_get_optional_*_element() is missing from the API and
+	 * the uint64 parser wants the tag to be present, so pass cbs itself.
+	 * CBS_get_optional_asn1_uint64() doesn't indicate presence or absence.
+	 */
+	if (!roa_parse_maxlength(fn, cbs, &ips[count]))
+		return 0;
+
+	if (!roa_ip_allowed(ips, count)) {
+		warnx("%s: RFC 9582, section 4.3.3: non-canonical order", fn);
+		return 0;
+	}
+
+	return 1;
+}
+
+static int
+roa_ip_get_addresses(const char *fn, CBS *af, enum afi *out_afi, CBS *out_addrs,
+    size_t *out_num_addrs)
+{
+	CBS afi, addrs;
+	size_t num = 0;
+
+	if (!CBS_get_asn1(af, &afi, CBS_ASN1_OCTETSTRING)) {
+		warnx("%s: RFC 9582, section 4.3.1, addressFamily not OCTET "
+		    "STRING", fn);
+		return 0;
+	}
+	if (!cbs_get_afi(&afi, out_afi)) {
+		warnx("%s: RFC 9582, section 4.3.1, unsupported AFI", fn);
+		return 0;
+	}
+
+	/* SEQUENCE (SIZE(1..MAX)) OF ROAIPAddress(...) */
+	if (!CBS_get_asn1(af, &addrs, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 9582, section 4.3.1, malformed addresses", fn);
+		return 0;
+	}
+	if (CBS_len(af) > 0) {
+		warnx("%s: RFC 9582, section 4.3.1, trailing garbage "
+		    "in addresses", fn);
+		return 0;
+	}
+
+	CBS_dup(&addrs, out_addrs);
+
+	while (CBS_len(&addrs) > 0) {
+		if (++num >= MAX_IP_SIZE) {
+			warnx("%s: too many ROAIPAddress entries: limit %d",
+			    fn, MAX_IP_SIZE);
+			return 0;
+		}
+
+		if (!CBS_get_asn1(&addrs, NULL, CBS_ASN1_SEQUENCE)) {
+			warnx("%s: RFC 9582, section 4.3.2, "
+			    "malformed ROAIPAddress", fn);
+			return 0;
+		}
+	}
+
+	if (num == 0) {
+		warnx("%s: RFC 9582, section 4.3.1: empty addresses", fn);
+		return 0;
+	}
+
+	*out_num_addrs = num;
+
+	return 1;
+}
+
+static int
+roa_parse_addresses(const char *fn, CBS *cbs, enum afi afi, struct roa_ip *ips,
+    size_t num)
+{
+	size_t count;
+	int superfluous = 0;
+
+	if (num == 0)
+		return 1;
+
+	count = 0;
+	while (CBS_len(cbs) > 0) {
+		CBS child;
+
+		if (!CBS_get_asn1(cbs, &child, CBS_ASN1_SEQUENCE)) {
+			warnx("%s: RFC 9582, section 4.3.2, "
+			    "malformed ROAIPAddress", fn);
+			return 0;
+		}
+
+		assert(count < num);
+
+		if (!roa_parse_roaipaddress(fn, &child, afi, ips, count))
+			return 0;
+		if (CBS_len(&child) > 0) {
+			warnx("%s: trailing garbage in ROAIPAddress", fn);
+			return 0;
+		}
+
+		superfluous |= ips[count].superfluous;
+		count++;
+	}
+
+	assert(count == num);
+
+	/* XXX - this might warn twice per ROA. Worth fixing? */
+	if (verbose > 1 && superfluous)
+		warnx("%s: superfluous maxLength encoding", fn);
+
+	return 1;
+}
+
+static int
+roa_ip_addrblocks_parse(const char *fn, CBS *cbs, struct roa_ip **out_ips,
+    size_t *out_num_ips)
+{
+	CBS child, ipv4, ipv6;
+	struct roa_ip *ips = NULL;
+	size_t num_ipv4 = 0, num_ipv6 = 0;
+	int rc = 0;
+
+	assert(*out_ips == NULL && *out_num_ips == 0);
+
+	if (!CBS_get_asn1(cbs, &child, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RFC 9582, section 4.3: malformed ipAddrBlocks", fn);
+		goto out;
+	}
+
+	/* ipaddrblocks contains one or two ROAIPAddressFamily SEQUENCEs */
+	while (CBS_len(&child) > 0) {
+		CBS af, addrs;
+		size_t num_addrs;
+		enum afi afi;
+
+		if (!CBS_get_asn1(&child, &af, CBS_ASN1_SEQUENCE)) {
+			warnx("%s: RFC 9582, section 4.3: malformed "
+			    "ROAIPAddressFamily", fn);
+			goto out;
+		}
+		if (!roa_ip_get_addresses(fn, &af, &afi, &addrs, &num_addrs))
+			goto out;
+
+		assert(afi == AFI_IPV4 || afi == AFI_IPV6);
+		assert(num_addrs > 0);
+
+		if (afi == AFI_IPV4) {
+			if (num_ipv6 > 0) {
+				warnx("%s: RFC 9582 section 4.3.3.1: "
+				    "IPv4 should precede IPv6", fn);
+				goto out;
+			}
+			if (num_ipv4 > 0) {
+				warnx("%s: RFC 9582 section 4.3.1: "
+				    "IPv4 appears twice", fn);
+				goto out;
+			}
+
+			CBS_dup(&addrs, &ipv4);
+			num_ipv4 = num_addrs;
+		} else if (afi == AFI_IPV6) {
+			if (num_ipv6 > 0) {
+				warnx("%s: RFC 9582 section 4.3.1: "
+				    "IPv6 appears twice", fn);
+				goto out;;
+			}
+
+			CBS_dup(&addrs, &ipv6);
+			num_ipv6 = num_addrs;
+		}
+	}
+
+	if (num_ipv4 + num_ipv6 == 0) {
+		warnx("%s: empty ROAIPAddrBlocks", fn);
+		goto out;
+	}
+
+	if (num_ipv4 + num_ipv6 >= MAX_IP_SIZE) {
+		warnx("%s: too many ROAIPAddress entries: limit %d",
+		    fn, MAX_IP_SIZE);
+		goto out;
+	}
+
+	if ((ips = calloc(num_ipv4 + num_ipv6, sizeof(ips[0]))) == NULL)
+		err(1, NULL);
+
+	if (!roa_parse_addresses(fn, &ipv4, AFI_IPV4, &ips[0], num_ipv4))
+		goto out;
+	if (!roa_parse_addresses(fn, &ipv6, AFI_IPV6, &ips[num_ipv4], num_ipv6))
+		goto out;
+
+	*out_ips = ips;
+	ips = NULL;
+	*out_num_ips = num_ipv4 + num_ipv6;
+
+	rc = 1;
+
+ out:
+	free(ips);
+
+	return rc;
+}
+
+static int
+roa_parse_ipaddrblocks(const char *fn, CBS *cbs, struct roa *roa)
+{
+	return roa_ip_addrblocks_parse(fn, cbs, &roa->ips, &roa->num_ips);
+}
+
 /*
  * Parses the eContent section of an ROA file, RFC 9582, section 4.
  * Returns zero on failure, non-zero on success.
@@ -99,166 +407,41 @@ static int
 roa_parse_econtent(const char *fn, void *obj, const unsigned char *d,
     size_t dsz)
 {
-	struct roa			*roa = obj;
-	const unsigned char		*oder;
-	RouteOriginAttestation		*roa_asn1;
-	const ROAIPAddressFamily	*addrfam;
-	const STACK_OF(ROAIPAddress)	*addrs;
-	int				 addrsz, ipv4_seen = 0, ipv6_seen = 0;
-	enum afi			 afi;
-	const ROAIPAddress		*addr;
-	uint64_t			 maxlen;
-	struct ip_addr			 ipaddr;
-	struct roa_ip			*res, *last = NULL;
-	int				 ipaddrblocksz, superfluous, warned = 0;
-	int				 i, j, rc = 0;
+	CBS cbs, econtent;
+	struct roa *roa = obj;
 
-	oder = d;
-	if ((roa_asn1 = d2i_RouteOriginAttestation(NULL, &d, dsz)) == NULL) {
-		warnx("%s: RFC 9582 section 4: failed to parse "
-		    "RouteOriginAttestation", fn);
-		goto out;
-	}
-	if (d != oder + dsz) {
-		warnx("%s: %td bytes trailing garbage in eContent", fn,
-		    oder + dsz - d);
-		goto out;
-	}
-
-	if (!valid_econtent_version(fn, roa_asn1->version, 0))
-		goto out;
+	CBS_init(&econtent, d, dsz);
 
 	/*
-	 * XXX: from here until the function end should be refactored
-	 * to deduplicate similar code in ccr.c.
+	 * RouteOriginAttestation ::= SEQUENCE {
+	 *   version [0]   INTEGER DEFAULT 0,
+	 *   asID          ASID,
+	 *   ipAddrBlocks  SEQUENCE (SIZE(1..2)) OF ROAIPAddressFamily }
 	 */
-
-	if (!as_id_parse(roa_asn1->asid, &roa->asid)) {
-		warnx("%s: RFC 9582 section 4.2: asID: "
-		    "malformed AS identifier", fn);
-		goto out;
+	if (!CBS_get_asn1(&econtent, &cbs, CBS_ASN1_SEQUENCE)) {
+		warnx("%s: RC 9582, section 4: failed to parse "
+		    "RouteOriginAttestation", fn);
+		return 0;
+	}
+	if (CBS_len(&econtent) > 0) {
+		warnx("%s: %zu bytes trailing garbage in eContent",
+		    fn, CBS_len(&econtent));
+		return 0;
 	}
 
-	ipaddrblocksz = sk_ROAIPAddressFamily_num(roa_asn1->ipAddrBlocks);
-	if (ipaddrblocksz != 1 && ipaddrblocksz != 2) {
-		warnx("%s: RFC 9582: unexpected number of ipAddrBlocks "
-		    "(got %d, expected 1 or 2)", fn, ipaddrblocksz);
-		goto out;
+	if (!roa_parse_version(fn, &cbs, roa))
+		return 0;
+	if (!roa_parse_asid(fn, &cbs, roa))
+		return 0;
+	if (!roa_parse_ipaddrblocks(fn, &cbs, roa))
+		return 0;
+
+	if (CBS_len(&cbs) > 0) {
+		warnx("%s: trailing garbage in RouteOriginAttestation", fn);
+		return 0;
 	}
 
-	for (i = 0; i < ipaddrblocksz; i++) {
-		addrfam = sk_ROAIPAddressFamily_value(roa_asn1->ipAddrBlocks,
-		    i);
-		addrs = addrfam->addresses;
-		addrsz = sk_ROAIPAddress_num(addrs);
-
-		if (!ip_addr_afi_parse(fn, addrfam->addressFamily, &afi)) {
-			warnx("%s: RFC 9582 section 4.3: addressFamily: "
-			    "invalid", fn);
-			goto out;
-		}
-
-		switch (afi) {
-		case AFI_IPV4:
-			if (ipv4_seen++ > 0) {
-				warnx("%s: RFC 9582 section 4.3.1: "
-				    "IPv4 appears twice", fn);
-				goto out;
-			}
-			if (ipv6_seen) {
-				warnx("%s: RFC 9582 section 4.3.3.1: "
-				    "IPv4 should precede IPv6", fn);
-				roa->noncanonical = 1;
-			}
-			break;
-		case AFI_IPV6:
-			if (ipv6_seen++ > 0) {
-				warnx("%s: RFC 9582 section 4.3.1: "
-				    "IPv6 appears twice", fn);
-				goto out;
-			}
-			break;
-		}
-
-		if (addrsz == 0) {
-			warnx("%s: RFC 9582, section 4.3.1: "
-			    "empty ROAIPAddressFamily", fn);
-			goto out;
-		}
-
-		if (roa->num_ips + addrsz >= MAX_IP_SIZE) {
-			warnx("%s: too many ROAIPAddress entries: limit %d",
-			    fn, MAX_IP_SIZE);
-			goto out;
-		}
-		roa->ips = recallocarray(roa->ips, roa->num_ips,
-		    roa->num_ips + addrsz, sizeof(struct roa_ip));
-		if (roa->ips == NULL)
-			err(1, NULL);
-
-		last = NULL;
-		for (j = 0; j < addrsz; j++) {
-			addr = sk_ROAIPAddress_value(addrs, j);
-
-			if (!ip_addr_parse(addr->address, afi, fn, &ipaddr)) {
-				warnx("%s: RFC 9582 section 4.3.2.1: address: "
-				    "invalid IP address", fn);
-				goto out;
-			}
-			maxlen = ipaddr.prefixlen;
-			superfluous = 0;
-
-			if (addr->maxLength != NULL) {
-				if (!ASN1_INTEGER_get_uint64(&maxlen,
-				    addr->maxLength)) {
-					warnx("%s: RFC 9582 section 4.3.2.2: "
-					    "ASN1_INTEGER_get_uint64 failed",
-					    fn);
-					goto out;
-				}
-				if (ipaddr.prefixlen > maxlen) {
-					warnx("%s: prefixlen (%d) larger than "
-					    "maxLength (%llu)", fn,
-					    ipaddr.prefixlen,
-					    (unsigned long long)maxlen);
-					goto out;
-				}
-				if (maxlen > ((afi == AFI_IPV4) ? 32 : 128)) {
-					warnx("%s: maxLength (%llu) too large",
-					    fn, (unsigned long long)maxlen);
-					goto out;
-				}
-				if (ipaddr.prefixlen == maxlen) {
-					superfluous = 1;
-					if (!warned && verbose > 1) {
-						warnx("%s: superfluous "
-						    "maxLength encoding", fn);
-						warned = 1;
-					}
-				}
-			}
-
-			res = &roa->ips[roa->num_ips++];
-			res->addr = ipaddr;
-			res->afi = afi;
-			res->maxlength = maxlen;
-			res->superfluous = superfluous;
-
-			if (last != NULL) {
-				if (roa_ip_cmp(last, res) >= 0)
-					roa->noncanonical = 1;
-			}
-			last = res;
-		}
-	}
-
-	if (verbose && roa->noncanonical)
-		warnx("%s: RFC 9582, 4.3.3: non-canonical address order", fn);
-
-	rc = 1;
- out:
-	RouteOriginAttestation_free(roa_asn1);
-	return rc;
+	return 1;
 }
 
 static int
