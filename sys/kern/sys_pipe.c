@@ -1,4 +1,4 @@
-/*	$OpenBSD: sys_pipe.c,v 1.150 2026/10/31 21:41:43 miod Exp $	*/
+/*	$OpenBSD: sys_pipe.c,v 1.151 2026/12/14 00:18:02 gnezdo Exp $	*/
 
 /*
  * Copyright (c) 1996 John S. Dyson
@@ -39,6 +39,7 @@
 #include <sys/mount.h>
 #include <sys/syscallargs.h>
 #include <sys/event.h>
+#include <sys/refcnt.h>
 #ifdef KTRACE
 #include <sys/ktrace.h>
 #endif
@@ -51,6 +52,7 @@ struct pipe_pair {
 	struct pipe pp_wpipe;
 	struct pipe pp_rpipe;
 	struct rwlock pp_lock;
+	struct refcnt pp_refcnt;	/* one per pipe not yet destroyed */
 };
 
 /*
@@ -808,8 +810,7 @@ pipe_destroy(struct pipe *cpipe)
 
 	rw_exit_write(cpipe->pipe_lock);
 
-	if (ppipe == NULL)
-		pipe_pair_destroy(cpipe->pipe_pair);
+	pipe_pair_destroy(cpipe->pipe_pair);
 }
 
 /*
@@ -1001,6 +1002,8 @@ pipe_pair_create(void)
 	 * the pipe pair.
 	 */
 	rw_init(&pp->pp_lock, "pipelk");
+	refcnt_init(&pp->pp_refcnt);
+	refcnt_take(&pp->pp_refcnt);
 	pp->pp_wpipe.pipe_lock = &pp->pp_lock;
 	pp->pp_rpipe.pipe_lock = &pp->pp_lock;
 
@@ -1019,6 +1022,8 @@ err:
 void
 pipe_pair_destroy(struct pipe_pair *pp)
 {
+	if (refcnt_rele(&pp->pp_refcnt) == 0)
+		return;
 	klist_free(&pp->pp_wpipe.pipe_klist);
 	klist_free(&pp->pp_rpipe.pipe_klist);
 	pool_put(&pipe_pair_pool, pp);
