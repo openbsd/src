@@ -1,4 +1,4 @@
-/* $OpenBSD: x509_utl.c,v 1.29 2026/07/31 00:50:52 kenjiro Exp $ */
+/* $OpenBSD: x509_utl.c,v 1.30 2026/12/14 13:49:46 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project.
  */
@@ -745,6 +745,7 @@ append_ia5(STACK_OF(OPENSSL_STRING) **sk, ASN1_IA5STRING *email)
 		return 1;
 	emtmp = strdup((char *)email->data);
 	if (!emtmp || !sk_OPENSSL_STRING_push(*sk, emtmp)) {
+		free(emtmp);
 		X509_email_free(*sk);
 		*sk = NULL;
 		return 0;
