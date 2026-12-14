@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.58 2026/12/11 00:24:55 mvs Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.59 2026/12/14 12:27:51 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -54,6 +54,7 @@
 
 /*
  * Locks used to protect global data and struct members:
+ *	I	immutable after creation
  *	M	malloc_conf_lock
  */
 
@@ -68,7 +69,7 @@
  */
 #define	MAXSLP	20
 
-int maxslp = MAXSLP;	/* patchable ... */
+int maxslp = MAXSLP;	/* [I] patchable ... */
 
 extern struct loadavg averunnable;
 
@@ -158,12 +159,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		uvmexp.vnodemin = t * 256 / 100;
 		return rv;
 
-	case VM_MAXSLP:
-		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
-
-	case VM_USPACE:
-		return (sysctl_rdint(oldp, oldlenp, newp, USPACE));
-
 	default:
 		return (EOPNOTSUPP);
 	}
@@ -195,6 +190,12 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	}
 
 	switch (name[0]) {
+	case VM_MAXSLP:
+		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
+
+	case VM_USPACE:
+		return (sysctl_rdint(oldp, oldlenp, newp, USPACE));
+
 	case VM_MALLOC_CONF: {
 		char buf[sizeof(malloc_conf)];
 
