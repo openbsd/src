@@ -1,4 +1,4 @@
-/*	$OpenBSD: ldapd.c,v 1.34 2026/09/10 01:55:03 jmatthew Exp $ */
+/*	$OpenBSD: ldapd.c,v 1.35 2026/12/14 20:00:53 bluhm Exp $ */
 
 /*
  * Copyright (c) 2009, 2010 Martin Hedenfalk <martin@bzero.se>
@@ -335,6 +335,8 @@ ldapd_auth_classful(char *name, char *password)
 		as = NULL;
 
 	as = auth_verify(as, style, name, lc->lc_class, (char *)NULL);
+	if (as != NULL && (auth_getstate(as) & AUTH_ALLOW))
+		auth_check_expire(as);
 	login_close(lc);
 	return (as != NULL ? auth_close(as) : 0);
 }
