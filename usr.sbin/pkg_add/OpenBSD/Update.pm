@@ -1,5 +1,5 @@
 # ex:ts=8 sw=4:
-# $OpenBSD: Update.pm,v 1.172 2025/05/06 18:36:20 tb Exp $
+# $OpenBSD: Update.pm,v 1.173 2026/12/15 21:39:56 sthen Exp $
 #
 # Copyright (c) 2004-2014 Marc Espie <espie@openbsd.org>
 #
@@ -65,8 +65,9 @@ sub look_for_debug($self, $set, $oldname, $newname, $state)
 	# hurdles to pass before adding debug packages
 	return unless $state->{debug_packages};
 
-	return if $state->tracker->is_to_update("debug-".$oldname);
-	my $dbg = "debug-".$newname;
+	return if $state->tracker->is_to_update(
+	    OpenBSD::PackageName::pkg2debug($oldname));
+	my $dbg = OpenBSD::PackageName::pkg2debug($newname);
 	my $l = $set->match_locations(OpenBSD::Search::Exact->new($dbg));
 	# TODO if @$l == 0, I should look for other packages with similar names
 	# just so I can warn for out-of-date/shearing in the mirrors.

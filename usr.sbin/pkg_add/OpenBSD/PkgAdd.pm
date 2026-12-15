@@ -1,7 +1,7 @@
 #! /usr/bin/perl
 
 # ex:ts=8 sw=4:
-# $OpenBSD: PkgAdd.pm,v 1.153 2026/07/26 09:34:12 sthen Exp $
+# $OpenBSD: PkgAdd.pm,v 1.154 2026/12/15 21:39:56 sthen Exp $
 #
 # Copyright (c) 2003-2014 Marc Espie <espie@openbsd.org>
 #
@@ -1085,8 +1085,8 @@ sub process_set($self, $set, $state)
 
 sub may_grab_debug_for($class, $orig, $kept, $state)
 {
-	return if $orig =~ m/^debug\-/;
-	my $dbg = "debug-$orig";
+	return if OpenBSD::PackageName::is_debug($orig);
+	my $dbg = OpenBSD::PackageName::pkg2debug($orig);
 	return if $state->tracker->is_known($dbg);
 	return if OpenBSD::PackageInfo::is_installed($dbg);
 	my $d = $state->debug_cache_directory;

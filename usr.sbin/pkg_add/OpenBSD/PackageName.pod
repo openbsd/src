@@ -1,4 +1,4 @@
-$OpenBSD: PackageName.pod,v 1.1 2020/12/20 15:30:58 daniel Exp $
+$OpenBSD: PackageName.pod,v 1.2 2026/12/15 21:39:56 sthen Exp $
 
 =head1 NAME
 
@@ -15,6 +15,9 @@ OpenBSD::PackageName - package names handling
 
    OpenBSD::PackageName::is_stem($stem) == 1;
    OpenBSD::PackageName::is_stem($pkgname) == 0;
+   OpenBSD::PackageName::is_debug($dbgname) == 1;
+
+   $dbg = OpenBSD::PackageName::pkg2debug($pkgname);
 
    @candidates = OpenBSD::PackageName::findstem($stem, @pkgnames);
    # alternate interface
@@ -48,6 +51,14 @@ short version of C<splitname> that extracts only the C<$stem>.
 check whether a C<$string> is a valid stem, as opposed to a full package name.
 Useful for commands that take either full names or stems, and need to
 reconstruct the full name from the stem.
+
+=item C<OpenBSD::PackageName::is_debug($string)>
+
+check whether a C<$string> is a debug package name
+
+=item C<OpenBSD::PackageName::pkg2debug($string)>
+
+turn a packagename into the corresponding debug package.
 
 =item C<OpenBSD::PackageName::findstem($stem, @pkgnames)>
 

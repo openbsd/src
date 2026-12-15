@@ -1,5 +1,5 @@
 # ex:ts=8 sw=4:
-# $OpenBSD: PackageName.pm,v 1.58 2023/06/13 09:07:17 espie Exp $
+# $OpenBSD: PackageName.pm,v 1.59 2026/12/15 21:39:56 sthen Exp $
 #
 # Copyright (c) 2003-2010 Marc Espie <espie@openbsd.org>
 #
@@ -82,12 +82,31 @@ sub pkg2stem($pkg)
 	return $s;
 
 }
+
 sub is_stem($s)
 {
 	if ($s =~ m/\-\d/o || $s eq '-') {
 		return 0;
 	} else {
 		return 1;
+	}
+}
+
+# relies on the fact debug packages still follow the usual syntax for pkgnames
+sub pkg2debug($pkg)
+{
+	my $r = $pkg;
+
+	$r =~ s/(\-[0-9])/.dbg$1/;
+	return $r;
+}
+
+sub is_debug($s)
+{
+	if ($s =~ m/\.dbg\-[0-9]/) {
+		return 1;
+	} else {
+		return 0;
 	}
 }
 
