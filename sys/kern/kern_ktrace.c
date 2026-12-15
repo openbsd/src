@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_ktrace.c,v 1.116 2026/05/13 14:18:20 deraadt Exp $	*/
+/*	$OpenBSD: kern_ktrace.c,v 1.117 2026/12/15 15:21:34 claudio Exp $	*/
 /*	$NetBSD: kern_ktrace.c,v 1.23 1996/02/09 18:59:36 christos Exp $	*/
 
 /*
@@ -463,11 +463,16 @@ doktrace(struct vnode *vp, int ops, int facs, pid_t pid, struct proc *p)
 	 */
 	if (ops == KTROP_CLEARFILE) {
 		LIST_FOREACH(pr, &allprocess, ps_list) {
+			if (pr->ps_flags & (PS_EMBRYO | PS_EXITING))
+				continue;
 			if (pr->ps_tracevp == vp) {
-				if (ktrcanset(p, pr))
+				if (ktrcanset(p, pr)) {
+					refcnt_take(&pr->ps_refcnt);
 					ktrcleartrace(pr);
-				else
+					refcnt_rele_wake(&pr->ps_refcnt);
+				} else {
 					error = EPERM;
+				}
 			}
 		}
 		goto done;
@@ -499,6 +504,8 @@ doktrace(struct vnode *vp, int ops, int facs, pid_t pid, struct proc *p)
 			goto done;
 		}
 		LIST_FOREACH(pr, &pg->pg_members, ps_pglist) {
+			if (pr->ps_flags & (PS_EMBRYO | PS_EXITING))
+				continue;
 			if (descend)
 				ret |= ktrsetchildren(p, pr, ops, facs, vp,
 				    cred);
@@ -510,7 +517,7 @@ doktrace(struct vnode *vp, int ops, int facs, pid_t pid, struct proc *p)
 		 * by pid
 		 */
 		pr = prfind(pid);
-		if (pr == NULL) {
+		if (pr == NULL || pr->ps_flags & (PS_EMBRYO | PS_EXITING)) {
 			error = ESRCH;
 			goto done;
 		}
@@ -591,27 +598,20 @@ ktrsetchildren(struct proc *curp, struct process *top, int ops, int facs,
 	struct process *pr;
 	int ret = 0;
 
-	pr = top;
-	for (;;) {
+	refcnt_take(&top->ps_refcnt);
+	LIST_FOREACH(pr, &allprocess, ps_list) {
+		if (pr->ps_flags & (PS_EMBRYO | PS_EXITING))
+			continue;
+		/* XXX inferior excludes pid 1 and 0, so can't match on those */
+		if (!inferior(pr, top))
+			continue;
+
+		refcnt_take(&pr->ps_refcnt);
 		ret |= ktrops(curp, pr, ops, facs, vp, cred);
-		/*
-		 * If this process has children, descend to them next,
-		 * otherwise do any siblings, and if done with this level,
-		 * follow back up the tree (but not past top).
-		 */
-		if (!LIST_EMPTY(&pr->ps_children))
-			pr = LIST_FIRST(&pr->ps_children);
-		else for (;;) {
-			if (pr == top)
-				return (ret);
-			if (LIST_NEXT(pr, ps_sibling) != NULL) {
-				pr = LIST_NEXT(pr, ps_sibling);
-				break;
-			}
-			pr = pr->ps_pptr;
-		}
+		refcnt_rele_wake(&pr->ps_refcnt);
 	}
-	/*NOTREACHED*/
+	refcnt_rele_wake(&top->ps_refcnt);
+	return (ret);
 }
 
 int
@@ -703,10 +703,15 @@ bad:
 	log(LOG_NOTICE, "ktrace write failed, errno %d, tracing stopped\n",
 	    error);
 	LIST_FOREACH(pr, &allprocess, ps_list) {
+		if (pr->ps_flags & (PS_EMBRYO | PS_EXITING))
+			continue;
 		if (pr == curp->p_p)
 			continue;
-		if (pr->ps_tracevp == vp && pr->ps_tracecred == cred)
+		if (pr->ps_tracevp == vp && pr->ps_tracecred == cred) {
+			refcnt_take(&pr->ps_refcnt);
 			ktrcleartrace(pr);
+			refcnt_rele_wake(&pr->ps_refcnt);
+		}
 	}
 	ktrcleartrace(curp->p_p);
 	return (error);
