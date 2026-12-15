@@ -1,7 +1,7 @@
-#	$OpenBSD: Makefile,v 1.4 2024/06/09 17:24:19 deraadt Exp $
+#	$OpenBSD: Makefile,v 1.5 2026/12/15 10:15:22 deraadt Exp $
 
 FS=		install${OSrev}.img
-FSSIZE=		832192
+FSSIZE=		896000
 
 MOUNT_POINT=	/mnt
 
