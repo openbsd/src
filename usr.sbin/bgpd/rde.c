@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.c,v 1.718 2026/11/24 12:12:57 claudio Exp $ */
+/*	$OpenBSD: rde.c,v 1.719 2026/12/15 09:30:53 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -1465,7 +1465,8 @@ rde_dispatch_imsg_peer(struct rde_peer *peer, void *bula)
 			break;
 		default:
 			log_peer_warnx(&peer->conf,
-			    "route refresh: bad subtype %d", rr.subtype);
+			    "route refresh: unhandled subtype %d AID %s",
+			        rr.subtype, aid2str(rr.aid));
 			break;
 		}
 		break;

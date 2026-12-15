@@ -1,4 +1,4 @@
-/*	$OpenBSD: session_bgp.c,v 1.14 2026/09/25 20:45:41 claudio Exp $ */
+/*	$OpenBSD: session_bgp.c,v 1.15 2026/12/15 09:30:53 claudio Exp $ */
 
 /*
  * Copyright (c) 2004 - 2025 Claudio Jeker <claudio@openbsd.org>
@@ -555,7 +555,8 @@ session_rrefresh(struct peer *p, uint8_t aid, uint8_t subtype)
 			p->stats.refresh_sent_eorr++;
 		break;
 	default:
-		fatalx("session_rrefresh: bad subtype %d", subtype);
+		fatalx("session_rrefresh: unhandled subtype %d, AID %s",
+		    subtype, aid2str(aid));
 	}
 
 	if (aid2afi(aid, &afi, &safi) == -1)
@@ -1096,6 +1097,13 @@ parse_rrefresh(struct peer *peer, struct ibuf *msg)
 		fatalx("%s: message too small", __func__);
 	}
 
+	/* afi/safi unchecked -	unrecognized values will be ignored anyway */
+	if (afi2aid(afi, safi, &aid) == -1) {
+		log_peer_warnx(&peer->conf, "peer sent bad refresh, "
+		    "invalid afi/safi pair");
+		return;
+	}
+
 	/* check subtype if peer announced enhanced route refresh */
 	if (peer->capa.neg.enhanced_rr) {
 		switch (subtype) {
@@ -1133,20 +1141,13 @@ parse_rrefresh(struct peer *peer, struct ibuf *msg)
 			break;
 		default:
 			log_peer_warnx(&peer->conf, "peer sent bad refresh, "
-			    "bad subtype %d", subtype);
+			    "bad subtype %d AID %s", subtype, aid2str(aid));
 			return;
 		}
 	} else {
 		/* force subtype to default */
 		subtype = ROUTE_REFRESH_REQUEST;
 		peer->stats.refresh_rcvd_req++;
-	}
-
-	/* afi/safi unchecked -	unrecognized values will be ignored anyway */
-	if (afi2aid(afi, safi, &aid) == -1) {
-		log_peer_warnx(&peer->conf, "peer sent bad refresh, "
-		    "invalid afi/safi pair");
-		return;
 	}
 
 	if (!peer->capa.neg.refresh && !peer->capa.neg.enhanced_rr) {
