@@ -1,4 +1,4 @@
-/*	$OpenBSD: subr_disk.c,v 1.293 2026/11/22 22:39:41 jsg Exp $	*/
+/*	$OpenBSD: subr_disk.c,v 1.294 2026/12/15 21:30:29 chris Exp $	*/
 /*	$NetBSD: subr_disk.c,v 1.17 1996/03/16 23:17:08 christos Exp $	*/
 
 /*
@@ -553,6 +553,7 @@ sbfulllabel(dev_t dev, void (*strat)(struct buf *), const struct disklabel *lp)
 			is_ufs2 = 1;
 			break;
 		case FS_UFS1_MAGIC:
+			is_ufs2 = 0;
 			break;
 		default:
 			continue;
