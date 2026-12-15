@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_adjout.c,v 1.24 2026/12/10 21:35:56 claudio Exp $ */
+/*	$OpenBSD: rde_adjout.c,v 1.25 2026/12/15 12:12:03 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004, 2025 Claudio Jeker <claudio@openbsd.org>
@@ -772,30 +772,28 @@ adjout_prefix_unlink(struct adjout_prefix *p, struct pt_entry *pte,
 void
 adjout_prefix_collect(struct pt_entry *pte)
 {
-	uint32_t i, j;
+	uint32_t i, j, diff;
 
 	/* collect all tombstones and shift array forward */
-	for (i = 0, j = 0; i + j < pte->adjoutlen; i++) {
-		for (; i + j < pte->adjoutlen; j++) {
-			if (pte->adjout[i + j].attrs != NULL)
-				break;
-			adjout_prefix_destroy(&pte->adjout[i + j]);
+	for (i = 0, j = 0; i < pte->adjoutlen; i++) {
+		if (pte->adjout[i].attrs == NULL) {
+			adjout_prefix_destroy(&pte->adjout[i]);
+			continue;
 		}
-		if (i + j == pte->adjoutlen)
-			break;
-		pte->adjout[i] = pte->adjout[i + j];
+		pte->adjout[j++] = pte->adjout[i];
 	}
 
+	diff = pte->adjoutlen - j;
 	/* TODO shrink array if X% empty */
-	if (i < pte->adjoutlen)
-		memset(&pte->adjout[i], 0, sizeof(pte->adjout[0]) * j);
-	pte->adjoutlen = i;
+	if (diff != 0)
+		memset(&pte->adjout[j], 0, sizeof(pte->adjout[0]) * diff);
+	pte->adjoutlen = j;
 
 	/* finally drop the references the pte may get freed doing so */
-	for (i = 0; i < j; i++)
+	for (i = 0; i < diff; i++)
 		pt_unref(pte);
 
-	rdemem.adjout_prefix_cnt -= j;
+	rdemem.adjout_prefix_cnt -= diff;
 }
 
 static void

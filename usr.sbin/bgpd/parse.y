@@ -1,4 +1,4 @@
-/*	$OpenBSD: parse.y,v 1.510 2026/12/09 08:26:42 claudio Exp $ */
+/*	$OpenBSD: parse.y,v 1.511 2026/12/15 12:12:03 claudio Exp $ */
 
 /*
  * Copyright (c) 2002, 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -5594,14 +5594,12 @@ merge_aspa_set(uint32_t as, struct aspa_tas_l *tas, time_t expires)
 	/* sort then ... */
 	qsort(newtas, num, sizeof(newtas[0]), as_cmp);
 	/* ... drop duplicates */
-	for (i = 0, j = 0; i + j < num; i++) {
-		for (; i + j < num; j++) {
-			if (i == 0 || newtas[i - 1] != newtas[i + j])
-				break;
-		}
-		newtas[i] = newtas[i + j];
+	for (i = 1, j = 1; i < num; i++) {
+		if (newtas[j - 1] == newtas[i])
+			continue;
+		newtas[j++] = newtas[i];
 	}
-	num = i;
+	num = j;
 
 	aspa->num = num;
 	aspa->tas = newtas;
