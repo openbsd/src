@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_gre.c,v 1.198 2026/11/15 03:59:08 dlg Exp $ */
+/*	$OpenBSD: if_gre.c,v 1.199 2026/12/15 14:10:45 yasuoka Exp $ */
 /*	$NetBSD: if_gre.c,v 1.9 1999/10/25 19:18:11 drochner Exp $ */
 
 /*
@@ -1033,6 +1033,7 @@ gre_input_1(struct gre_tunnel *key, struct mbuf *m,
 
 				if (m0 == NULL)
 					return (NULL);
+				m = m0;
 			}
 		}
 #endif
