@@ -1,4 +1,4 @@
-/*	$OpenBSD: machdep.c,v 1.682 2026/11/06 05:25:03 jsg Exp $	*/
+/*	$OpenBSD: machdep.c,v 1.683 2026/12/15 10:33:19 kettenis Exp $	*/
 /*	$NetBSD: machdep.c,v 1.214 1996/11/10 03:16:17 thorpej Exp $	*/
 
 /*-
@@ -140,8 +140,7 @@ extern struct proc *npxproc;
 
 #ifdef HIBERNATE
 #include <machine/hibernate_var.h>
-#include <sys/hibernate.h>
-#endif /* HIBERNATE */
+#endif
 
 #include "ukbd.h"
 #include "pckbc.h"
@@ -414,10 +413,6 @@ cpu_startup(void)
 
 	/* initialize CPU0's TSS and GDT and put them in the u-k maps */
 	cpu_enter_pages(&cpu_info_full_primary);
-
-#ifdef HIBERNATE
-	preallocate_hibernate_memory();
-#endif /* HIBERNATE */
 }
 
 void

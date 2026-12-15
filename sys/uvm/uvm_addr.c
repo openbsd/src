@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_addr.c,v 1.37 2024/09/04 07:54:53 mglocker Exp $	*/
+/*	$OpenBSD: uvm_addr.c,v 1.38 2026/12/15 10:33:19 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2011 Ariane van der Steldt <ariane@stack.nl>
@@ -519,22 +519,31 @@ uaddr_rnd_create(vaddr_t minaddr, vaddr_t maxaddr)
 	return &uaddr->ur_uaddr;
 }
 
+vaddr_t
+uaddr_rnd_hint(struct vm_map *map, vm_prot_t prot, vaddr_t minaddr,
+    vaddr_t maxaddr)
+{
+	if (map->flags & VM_MAP_ISVMSPACE) {
+		return uvm_map_hint((struct vmspace *)map, prot,
+		    minaddr, maxaddr);
+	}
+
+	maxaddr = MIN(uvm_maxkaddr, maxaddr);
+	return minaddr + ptoa(arc4random_uniform(atop(maxaddr - minaddr)));
+}
+
 int
 uaddr_rnd_select(struct vm_map *map, struct uvm_addr_state *uaddr,
     struct vm_map_entry **entry_out, vaddr_t *addr_out,
     vsize_t sz, vaddr_t align, vaddr_t offset,
     vm_prot_t prot, vaddr_t hint)
 {
-	struct vmspace		*vm;
 	vaddr_t			 minaddr, maxaddr;
 	vaddr_t			 guard_sz;
 	vaddr_t			 low_addr, high_addr;
 	struct vm_map_entry	*entry, *next;
 	vsize_t			 before_gap, after_gap;
 	vaddr_t			 tmp;
-
-	KASSERT((map->flags & VM_MAP_ISVMSPACE) != 0);
-	vm = (struct vmspace *)map;
 
 	/* Deal with guardpages: search for space with one extra page. */
 	guard_sz = ((map->flags & VM_MAP_GUARDPAGES) == 0 ? 0 : PAGE_SIZE);
@@ -551,7 +560,7 @@ uaddr_rnd_select(struct vm_map *map, struct uvm_addr_state *uaddr,
 
 	/* Select a hint. */
 	if (hint == 0)
-		hint = uvm_map_hint(vm, prot, minaddr, maxaddr);
+		hint = uaddr_rnd_hint(map, prot, minaddr, maxaddr);
 	/* Clamp hint to uaddr range. */
 	hint = MIN(MAX(hint, minaddr), maxaddr);
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_km.c,v 1.162 2026/12/02 12:54:32 kettenis Exp $	*/
+/*	$OpenBSD: uvm_km.c,v 1.163 2026/12/15 10:33:19 kettenis Exp $	*/
 /*	$NetBSD: uvm_km.c,v 1.42 2001/01/14 02:10:01 thorpej Exp $	*/
 
 /* 
@@ -171,7 +171,7 @@ uvm_km_init(vaddr_t base, vaddr_t start, vaddr_t end)
 	 */
 
 	uvm_map_setup(&kernel_map_store, pmap_kernel(), base, end,
-#ifdef KVA_GUARDPAGES
+#ifdef __LP64__
 	    VM_MAP_PAGEABLE | VM_MAP_GUARDPAGES
 #else
 	    VM_MAP_PAGEABLE

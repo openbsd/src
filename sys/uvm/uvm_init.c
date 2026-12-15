@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_init.c,v 1.43 2025/04/16 09:16:48 mpi Exp $	*/
+/*	$OpenBSD: uvm_init.c,v 1.44 2026/12/15 10:33:19 kettenis Exp $	*/
 /*	$NetBSD: uvm_init.c,v 1.14 2000/06/27 17:29:23 mrg Exp $	*/
 
 /*
@@ -41,6 +41,10 @@
 #include <sys/malloc.h>
 #include <sys/vnode.h>
 #include <sys/pool.h>
+
+#ifdef HIBERNATE
+#include <sys/hibernate.h>
+#endif
 
 #include <uvm/uvm.h>
 #include <uvm/uvm_addr.h>
@@ -176,6 +180,10 @@ uvm_init(void)
 	 */
 	uvm_anon_init();
 
+#ifdef HIBERNATE
+	preallocate_hibernate_memory();
+#endif
+
 #ifndef SMALL_KERNEL
 	/*
 	 * Switch kernel and kmem_map over to a best-fit allocator,
@@ -184,9 +192,19 @@ uvm_init(void)
 	uvm_map_set_uaddr(kernel_map, &kernel_map->uaddr_any[3],
 	    uaddr_bestfit_create(vm_map_min(kernel_map),
 	    vm_map_max(kernel_map)));
+#ifdef __LP64__
+	uvm_map_set_uaddr(kernel_map, &kernel_map->uaddr_any[0],
+	    uaddr_rnd_create(vm_map_min(kernel_map),
+	    vm_map_max(kernel_map)));
+#endif
 	uvm_map_set_uaddr(kmem_map, &kmem_map->uaddr_any[3],
 	    uaddr_bestfit_create(vm_map_min(kmem_map),
 	    vm_map_max(kmem_map)));
+#ifdef __LP64__
+	uvm_map_set_uaddr(kmem_map, &kmem_map->uaddr_any[0],
+	    uaddr_rnd_create(vm_map_min(kmem_map),
+	    vm_map_max(kmem_map)));
+#endif
 #endif /* !SMALL_KERNEL */
 }
 

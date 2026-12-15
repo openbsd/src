@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_map.c,v 1.359 2026/12/11 12:06:03 kettenis Exp $	*/
+/*	$OpenBSD: uvm_map.c,v 1.360 2026/12/15 10:33:19 kettenis Exp $	*/
 /*	$NetBSD: uvm_map.c,v 1.86 2000/11/27 08:40:03 chs Exp $	*/
 
 /*
@@ -256,6 +256,7 @@ int uvm_map_printlocks = 0;
 static struct mutex uvm_kmapent_mtx;
 static struct timeval uvm_kmapent_last_warn_time;
 static struct timeval uvm_kmapent_warn_rate = { 10, 0 };
+int uvm_kmapent_free;
 
 const char vmmapbsy[] = "vmmapbsy";
 
@@ -1492,23 +1493,26 @@ uvm_mapent_alloc(struct vm_map *map, int flags)
 
 	if (map->flags & VM_MAP_INTRSAFE || cold) {
 		mtx_enter(&uvm_kmapent_mtx);
-		if (SLIST_EMPTY(&uvm.kentry_free)) {
+		if (uvm_kmapent_free < (MAX_KMAPENT / 2)) {
 			ne = km_alloc(PAGE_SIZE, &kv_page, &kp_dirty,
 			    &kd_nowait);
-			if (ne == NULL)
-				panic("uvm_mapent_alloc: cannot allocate map "
-				    "entry");
-			for (i = 0; i < PAGE_SIZE / sizeof(*ne); i++) {
-				SLIST_INSERT_HEAD(&uvm.kentry_free,
-				    &ne[i], daddrs.addr_kentry);
+			if (ne != NULL) {
+				for (i = 0; i < PAGE_SIZE / sizeof(*ne); i++) {
+					SLIST_INSERT_HEAD(&uvm.kentry_free,
+					    &ne[i], daddrs.addr_kentry);
+					uvm_kmapent_free++;
+				}
+			} else if (ratecheck(&uvm_kmapent_last_warn_time,
+			    &uvm_kmapent_warn_rate)) {
+				printf("%s: can't replenish static "
+				    "map entries\n", __func__);
 			}
-			if (ratecheck(&uvm_kmapent_last_warn_time,
-			    &uvm_kmapent_warn_rate))
-				printf("uvm_mapent_alloc: out of static "
-				    "map entries\n");
 		}
 		me = SLIST_FIRST(&uvm.kentry_free);
+		if (me == NULL)
+			panic("%s: out of static map entries", __func__);
 		SLIST_REMOVE_HEAD(&uvm.kentry_free, daddrs.addr_kentry);
+		uvm_kmapent_free--;
 		atomic_inc_int(&uvmexp.kmapent);
 		mtx_leave(&uvm_kmapent_mtx);
 		me->flags = UVM_MAP_STATIC;
@@ -1542,6 +1546,7 @@ uvm_mapent_free(struct vm_map_entry *me)
 	if (me->flags & UVM_MAP_STATIC) {
 		mtx_enter(&uvm_kmapent_mtx);
 		SLIST_INSERT_HEAD(&uvm.kentry_free, me, daddrs.addr_kentry);
+		uvm_kmapent_free++;
 		atomic_dec_int(&uvmexp.kmapent);
 		mtx_leave(&uvm_kmapent_mtx);
 	} else if (me->flags & UVM_MAP_KMEM) {
@@ -2816,6 +2821,7 @@ uvm_map_init(void)
 	for (lcv = 0 ; lcv < MAX_KMAPENT ; lcv++) {
 		SLIST_INSERT_HEAD(&uvm.kentry_free,
 		    &kernel_map_entry[lcv], daddrs.addr_kentry);
+		uvm_kmapent_free++;
 	}
 
 	/* initialize the map-related pools. */

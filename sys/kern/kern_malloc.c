@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_malloc.c,v 1.160 2026/12/14 19:22:00 mvs Exp $	*/
+/*	$OpenBSD: kern_malloc.c,v 1.161 2026/12/15 10:33:19 kettenis Exp $	*/
 /*	$NetBSD: kern_malloc.c,v 1.15.4.2 1996/06/13 17:10:56 cgd Exp $	*/
 
 /*
@@ -524,7 +524,7 @@ kmeminit_nkmempages(void)
 	 */
 	npages = MIN(physmem, atop(1024 * 1024 * 1024)) / 4;
 	if (physmem > atop(1024 * 1024 * 1024))
-		npages += (physmem - atop(1024 * 1024 * 1024)) / 64;
+		npages += (physmem - atop(1024 * 1024 * 1024)) / 4;
 
 	if (VM_KERNEL_SPACE_SIZE <= 512 * 1024 * 1024) {
 		if (npages > atop(64 * 1024 * 1024))
@@ -564,7 +564,7 @@ kmeminit(void)
 	base = vm_map_min(kernel_map);
 	kmem_map = uvm_km_suballoc(kernel_map, &base, &limit,
 	    (vsize_t)nkmempages << PAGE_SHIFT,
-#ifdef KVA_GUARDPAGES
+#ifdef __LP64__
 	    VM_MAP_INTRSAFE | VM_MAP_GUARDPAGES,
 #else
 	    VM_MAP_INTRSAFE,

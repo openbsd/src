@@ -1,4 +1,4 @@
-/* $OpenBSD: machdep.c,v 1.101 2026/09/06 18:25:22 mglocker Exp $ */
+/* $OpenBSD: machdep.c,v 1.102 2026/12/15 10:33:19 kettenis Exp $ */
 /*
  * Copyright (c) 2014 Patrick Wildt <patrick@blueri.se>
  * Copyright (c) 2021 Mark Kettenis <kettenis@openbsd.org>
@@ -54,11 +54,6 @@
 #if NSOFTRAID > 0
 #include <dev/softraidvar.h>
 #endif
-
-#ifdef HIBERNATE
-#include <machine/hibernate_var.h>
-#include <sys/hibernate.h>
-#endif /* HIBERNATE */
 
 extern vaddr_t virtual_avail;
 extern uint64_t esym;
@@ -310,9 +305,6 @@ cpu_startup(void)
 		printf("kernel does not support -c; continuing..\n");
 #endif
 	}
-#ifdef HIBERNATE
-	preallocate_hibernate_memory();
-#endif /* HIBERNATE */
 }
 
 void    cpu_switchto_asm(struct proc *, struct proc *);
