@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vnops.c,v 1.103 2025/03/27 23:30:54 tedu Exp $	*/
+/*	$OpenBSD: ffs_vnops.c,v 1.104 2026/12/15 22:12:34 chris Exp $	*/
 /*	$NetBSD: ffs_vnops.c,v 1.7 1996/05/11 18:27:24 mycroft Exp $	*/
 
 /*
@@ -189,12 +189,10 @@ ffs_read(void *v)
 	daddr_t lbn, nextlbn;
 	off_t bytesinfile;
 	int size, xfersize, blkoffset;
-	mode_t mode;
 	int error;
 
 	vp = ap->a_vp;
 	ip = VTOI(vp);
-	mode = DIP(ip, mode);
 	uio = ap->a_uio;
 
 #ifdef DIAGNOSTIC
