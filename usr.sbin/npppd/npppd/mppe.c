@@ -1,4 +1,4 @@
-/*	$OpenBSD: mppe.c,v 1.16 2026/10/24 06:08:27 yasuoka Exp $ */
+/*	$OpenBSD: mppe.c,v 1.17 2026/12/15 14:10:01 yasuoka Exp $ */
 
 /*-
  * Copyright (c) 2009 Internet Initiative Japan Inc.
@@ -25,7 +25,7 @@
  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
  * SUCH DAMAGE.
  */
-/* $Id: mppe.c,v 1.16 2026/10/24 06:08:27 yasuoka Exp $ */
+/* $Id: mppe.c,v 1.17 2026/12/15 14:10:01 yasuoka Exp $ */
 /**@file
  *
  * The implementation of MPPE(Microsoft Point-To-Point Encryption Protocol)
@@ -303,6 +303,8 @@ mppe_create_our_bits(mppe *_this, uint32_t peer_bits)
 }
 
 #define	COHERENCY_CNT_MASK	0x0fff;
+/* limit the number of key changes for one packet in stateless mode */
+#define	MPPE_KEY_CHANGE_LIMIT	256
 
 /**
  * receiving packets via MPPE.
@@ -377,8 +379,12 @@ mppe_input(mppe *_this, u_char *pktp, int len)
 			while (_this->recv.coher_cnt != coher_cnt) {
 				_this->recv.coher_cnt++;
 				_this->recv.coher_cnt &= COHERENCY_CNT_MASK;
+				if (++pktloss >= MPPE_KEY_CHANGE_LIMIT) {
+					mppe_log(_this, LOG_DEBUG,
+					    "too many packets loss, dropped");
+					return;
+				}
 				mppe_key_change(_this, &_this->recv);
-				pktloss++;
 			}
 		}
 		mppe_rc4_setoldkey(_this, &_this->recv, coher_cnt);

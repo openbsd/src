@@ -1,4 +1,4 @@
-/*	$OpenBSD: pipex.c,v 1.165 2026/11/03 16:55:23 miod Exp $ */
+/*	$OpenBSD: pipex.c,v 1.166 2026/12/15 14:10:01 yasuoka Exp $ */
 
 /*-
  * Copyright (c) 2009 Internet Initiative Japan Inc.
@@ -2327,6 +2327,7 @@ pipex_l2tp_userland_output(struct mbuf *m0, struct pipex_session *session)
  * MPPE
  ***********************************************************************/
 #define	PIPEX_COHERENCY_CNT_MASK		0x0fff
+#define	PIPEX_MPPE_KEY_CHANGE_LIMIT	256
 
 static inline int
 pipex_mppe_setkey(struct pipex_mppe *mppe)
@@ -2552,8 +2553,15 @@ pipex_mppe_input(struct mbuf *m0, struct pipex_session *session)
 			while (mppe->coher_cnt != coher_cnt) {
 				mppe->coher_cnt++;
 				mppe->coher_cnt &= PIPEX_COHERENCY_CNT_MASK;
+				if (++pktloss >= PIPEX_MPPE_KEY_CHANGE_LIMIT) {
+					mtx_leave(&mppe->pxm_mtx);
+					pipex_session_log(session, LOG_DEBUG,
+					    "too many packets loss, dropped "
+					    "(%d => %d)", mppe->coher_cnt,
+					    coher_cnt);
+					goto drop;
+				}
 				mppe_key_change(mppe);
-				pktloss++;
 			}
 		}
 		pipex_mppe_setoldkey(mppe, coher_cnt);
