@@ -1,4 +1,4 @@
-/*	$Id: test-ip.c,v 1.14 2026/12/11 20:02:20 tb Exp $ */
+/*	$Id: test-ip.c,v 1.15 2026/12/15 12:20:00 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -46,30 +46,17 @@ int experimental;
  * Returns zero on failure (misordered ranges), non-zero on success.
  */
 static int
-ip_cert_compose_ranges(struct cert_ip *p)
+ip_expand(struct cert_ip *p)
 {
 	size_t sz;
 
 	switch (p->type) {
 	case CERT_IP_ADDR:
-		sz = PREFIX_SIZE(p->ip.prefixlen);
-		memset(p->min, 0x0, sizeof(p->min));
-		memcpy(p->min, p->ip.addr, sz);
+		sz = PREFIX_SIZE(p->prefixlen);
 		memset(p->max, 0xff, sizeof(p->max));
-		memcpy(p->max, p->ip.addr, sz);
-		if (sz > 0 && p->ip.prefixlen % 8 != 0)
-			p->max[sz - 1] |= (1 << (8 - p->ip.prefixlen % 8)) - 1;
-		break;
-	case CERT_IP_RANGE:
-		memset(p->min, 0x0, sizeof(p->min));
-		sz = PREFIX_SIZE(p->range.min.prefixlen);
-		memcpy(p->min, p->range.min.addr, sz);
-		memset(p->max, 0xff, sizeof(p->max));
-		sz = PREFIX_SIZE(p->range.max.prefixlen);
-		memcpy(p->max, p->range.max.addr, sz);
-		if (sz > 0 && p->range.max.prefixlen % 8 != 0)
-			p->max[sz - 1] |=
-			    (1 << (8 - p->range.max.prefixlen % 8)) - 1;
+		memcpy(p->max, p->min, sz);
+		if (sz > 0 && p->prefixlen % 8 != 0)
+			p->max[sz - 1] |= (1 << (8 - p->prefixlen % 8)) - 1;
 		break;
 	default:
 		return 1;
@@ -110,8 +97,8 @@ test(const char *res, uint16_t afiv, size_t sz, size_t unused, ...)
 
 	ip.afi = afi;
 	ip.type = CERT_IP_ADDR;
-	ip.ip = addr;
-	rc = ip_cert_compose_ranges(&ip);
+	memcpy(ip.min, addr.addr, sizeof(addr.addr));
+	rc = ip_expand(&ip);
 
 	inet_ntop((afiv == 1) ? AF_INET : AF_INET6, ip.min, buf, sizeof(buf));
 	warnx("minimum: %s", buf);
