@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.c,v 1.719 2026/12/15 09:30:53 claudio Exp $ */
+/*	$OpenBSD: rde.c,v 1.720 2026/12/15 19:54:46 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -1647,11 +1647,15 @@ rde_update_dispatch(struct rde_peer *peer, struct ibuf *buf)
 
 			switch (aid) {
 			case AID_INET:
-				log_peer_warnx(&peer->conf,
-				    "bad MP withdraw for %s", aid2str(aid));
-				rde_update_err(peer, ERR_UPDATE,
-				    ERR_UPD_OPTATTR, &unreachbuf);
-				goto done;
+				if (nlri_get_prefix(&unreachbuf,
+				    &prefix, &prefixlen) == -1) {
+					log_peer_warnx(&peer->conf,
+					    "bad IPv4 MP withdraw prefix");
+					rde_update_err(peer, ERR_UPDATE,
+					    ERR_UPD_OPTATTR, &unreachbuf);
+					goto done;
+				}
+				break;
 			case AID_INET6:
 				if (nlri_get_prefix6(&unreachbuf,
 				    &prefix, &prefixlen) == -1) {
@@ -1823,7 +1827,6 @@ rde_update_dispatch(struct rde_peer *peer, struct ibuf *buf)
 		nexthop_unref(state.nexthop);
 		state.nexthop = NULL;
 		if (rde_get_mp_nexthop(&reachbuf, aid, peer, &state) == -1) {
-			log_peer_warnx(&peer->conf, "bad nlri nexthop");
 			rde_update_err(peer, ERR_UPDATE, ERR_UPD_OPTATTR,
 			    &reachbuf);
 			goto done;
@@ -1843,10 +1846,6 @@ rde_update_dispatch(struct rde_peer *peer, struct ibuf *buf)
 
 			switch (aid) {
 			case AID_INET:
-				/*
-				 * rde_get_mp_nexthop already enforces that
-				 * this is only used for RFC 8950.
-				 */
 				if (nlri_get_prefix(&reachbuf,
 				    &prefix, &prefixlen) == -1) {
 					log_peer_warnx(&peer->conf,
@@ -2581,9 +2580,15 @@ rde_get_mp_nexthop(struct ibuf *buf, uint8_t aid,
 	memset(&nexthop, 0, sizeof(nexthop));
 	switch (aid) {
 	case AID_INET:
-		log_peer_warnx(&peer->conf, "bad multiprotocol nexthop, "
-		    "IPv4 unexpected");
-		return (-1);
+		if (nhlen != 4) {
+			log_peer_warnx(&peer->conf, "bad %s nexthop, "
+			    "bad size %d", aid2str(aid), nhlen);
+			return (-1);
+		}
+		if (ibuf_get(&nhbuf, &nexthop.v4, sizeof(nexthop.v4)) == -1)
+			return (-1);
+		nexthop.aid = AID_INET;
+		break;
 	case AID_INET6:
 		/*
 		 * RFC2545 describes that there may be a link-local
@@ -2698,7 +2703,7 @@ rde_get_mp_nexthop(struct ibuf *buf, uint8_t aid,
 		return (0);
 	default:
 		log_peer_warnx(&peer->conf, "bad multiprotocol nexthop, "
-		    "bad AID");
+		    "bad AID %s", aid2str(aid));
 		return (-1);
 	}
 
