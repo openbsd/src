@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.52 2026/12/15 12:32:17 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.53 2026/12/15 13:24:33 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -358,13 +358,54 @@ ip_addr_allowed(struct cert_ip *ips, size_t count)
 }
 
 static int
+ip_expand_min(CBS *cbs, enum afi afi, uint8_t *min, size_t len)
+{
+	return CBS_write_bytes(cbs, min, len, NULL);
+}
+
+static int
+ip_expand_max(CBS *cbs, uint8_t unused, enum afi afi, uint8_t *max, size_t len)
+{
+	size_t length, sz;
+	uint8_t last;
+
+	length = afi_bytes(afi);
+
+	/* For empty cbs, cbs_get_unused_bits() has ensured that unused == 0. */
+	if (CBS_len(cbs) == 0) {
+		memset(max, 0xff, length);
+		return 1;
+	}
+
+	/*
+	 * The last octet in cbs may have unused bits which we need to set to 1
+	 * in max. Remove that octet from val so we can combine it with as many
+	 * ones as needed.
+	 */
+	if (!CBS_get_last_u8(cbs, &last))
+		return 0;
+
+	/* Write out the full octets remaining in cbs (if any). */
+	if (!CBS_write_bytes(cbs, max, len, &sz))
+		return 0;
+
+	assert(sz < length);
+	max[sz++] = last | ((1 << unused) - 1);
+
+	for (; sz < length; sz++)
+		max[sz] = 0xff;
+
+	return 1;
+}
+
+static int
 ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
     size_t count)
 {
 	CBS prefix;
 	struct cert_ip *ip;
-	size_t length, sz;
-	uint8_t unused, last;
+	size_t length;
+	uint8_t unused;
 
 	if (!CBS_get_asn1(addr, &prefix, CBS_ASN1_BITSTRING)) {
 		warnx("%s: RFC 3779, section 2.3.3: malformed IP Prefix", fn);
@@ -399,50 +440,14 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 	ip->type = CERT_IP_ADDR;
 	ip->prefixlen = CBS_len(&prefix) * 8 - unused;
 
-	/*
-	 * Expand the prefix into ip->min and ip->max.
-	 * ip->min is simply a copy of the prefix, zero padded to full length.
-	 * ip->max has all bits that aren't covered by the BIT STRING set to 1.
-	 */
-
-	if (!CBS_write_bytes(&prefix, ip->min, sizeof(ip->min), NULL)) {
+	if (!ip_expand_min(&prefix, afi, ip->min, sizeof(ip->min))) {
 		warnx("%s: RFC 3779, section 2.2.3.8: failed to write min", fn);
 		return 0;
 	}
-
-	/*
-	 * If prefix is empty cbs_get_unused_bits() has ensured that unused == 0
-	 * and we thus have 0/0 or ::/0.
-	 */
-	if (CBS_len(&prefix) == 0) {
-		memset(ip->max, 0xff, length);
-		goto check;
-	}
-
-	/*
-	 * The last octet in prefix may have unused bits which we need to set
-	 * to one in max. Remove that octet from prefix so we can combine it
-	 * with as many ones as needed.
-	 */
-	if (!CBS_get_last_u8(&prefix, &last)) {
-		warnx("%s: RFC 3779, section 2.3.3.8: failed to decode prefix",
-		    fn);
+	if (!ip_expand_max(&prefix, unused, afi, ip->max, sizeof(ip->max))) {
+		warnx("%s: RFC 3779, section 2.2.3.8: failed to write min", fn);
 		return 0;
 	}
-
-	/* Write out the full octets remaining in prefix (if any). */
-	if (!CBS_write_bytes(&prefix, ip->max, sizeof(ip->max), &sz)) {
-		warnx("%s: RFC 3779, section 2.2.3.8: failed to write max", fn);
-		return 0;
-	}
-
-	assert(sz < length);
-	ip->max[sz++] = last | ((1 << unused) - 1);
-
-	for (; sz < length; sz++)
-		ip->max[sz] = 0xff;
-
- check:
 
 	if (!ip_addr_allowed(ips, count)) {
 		warnx("%s: RFC 3779, section 2.2.3.6: IP addresses not ordered",
@@ -454,13 +459,57 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 }
 
 static int
+ip_check_range(const char *fn, CBS *min, CBS *max, enum afi afi,
+    uint8_t *out_unused_max)
+{
+	size_t length;
+	uint8_t last_min, last_max, unused_min, unused_max;
+
+	if (!cbs_get_unused_bits(min, &unused_min)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: incorrect unused bits"
+		    "in min", fn);
+		return 0;
+	}
+	if (!cbs_get_unused_bits(max, &unused_max)) {
+		warnx("%s: RFC 3779, section 2.3.3.9: incorrect unused bits"
+		    "in max", fn);
+		return 0;
+	}
+
+	length = afi_bytes(afi);
+	if (CBS_len(min) > length || CBS_len(max) > length) {
+		warnx("%s: RFC 3779, section 2.3.3.9: IP min/max too long", fn);
+		return 0;
+	}
+
+	if (CBS_peek_last_u8(min, &last_min)) {
+		if ((last_min & (1 << unused_min)) == 0) {
+			warnx("%s: RFC 3779, 2.3.3.9: not all zero bits "
+			    "removed from min", fn);
+			return 0;
+		}
+	}
+	if (CBS_peek_last_u8(max, &last_max)) {
+		if ((last_max & (1 << unused_max)) != 0) {
+			warnx("%s: RFC 3779, 2.3.3.9: not all one bits "
+			    "removed from max", fn);
+			return 0;
+		}
+	}
+
+	*out_unused_max = unused_max;
+
+	return 1;
+}
+
+static int
 ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
     size_t count)
 {
 	CBS range, min, max;
 	struct cert_ip *ip;
-	size_t length, sz;
-	uint8_t unused_min, unused_max, last;
+	size_t length;
+	uint8_t unused_max;
 
 	/* RFC 3779, 2.2.3: an addressRange is a SEQUENCE of two BIT STRINGs. */
 	if (!CBS_get_asn1(cbs, &range, CBS_ASN1_SEQUENCE)) {
@@ -487,77 +536,24 @@ ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 		return 0;
 	}
 
-	if (!cbs_get_unused_bits(&min, &unused_min)) {
-		warnx("%s: RFC 3779, section 2.3.3.9: incorrect unused bits"
-		    "in min", fn);
+	if (!ip_check_range(fn, &min, &max, afi, &unused_max))
 		return 0;
-	}
-	if (!cbs_get_unused_bits(&max, &unused_max)) {
-		warnx("%s: RFC 3779, section 2.3.3.9: incorrect unused bits"
-		    "in max", fn);
-		return 0;
-	}
 
 	length = afi_bytes(afi);
-	if (CBS_len(&min) > length || CBS_len(&max) > length) {
-		warnx("%s: RFC 3779, section 2.3.3.9: IP min/max too long", fn);
-		return 0;
-	}
-
-	if (CBS_peek_last_u8(&min, &last)) {
-		if ((last & (1 << unused_min)) == 0) {
-			warnx("%s: RFC 3779, 2.3.3.9: not all zero bits "
-			    "removed from min", fn);
-			return 0;
-		}
-	}
-	if (CBS_peek_last_u8(&max, &last)) {
-		if ((last & (1 << unused_max)) != 0) {
-			warnx("%s: RFC 3779, 2.3.3.9: not all one bits "
-			    "removed from max", fn);
-			return 0;
-		}
-	}
 
 	ip = &ips[count];
 	ip->afi = afi;
 	ip->type = CERT_IP_RANGE;
 
-	/*
-	 * The min bit string needs to be padded with 0 to full length, so just
-	 * write it out. The max bit string needs padding with ones like in the
-	 * prefix case.  XXX - deduplicate with ip_parse_addr().
-	 */
-
-	if (!CBS_write_bytes(&min, ip->min, sizeof(ip->min), NULL)) {
+	if (!ip_expand_min(&min, afi, ip->min, sizeof(ip->min))) {
 		warnx("%s: RFC 3779, section 2.3.3.9: failed to write min", fn);
 		return 0;
 	}
-
-	/* If max is empty, the upper bound is all ones. */
-	if (CBS_len(&max) == 0) {
-		memset(ip->max, 0xff, length);
-		goto check;
-	}
-
-	if (!CBS_get_last_u8(&max, &last)) {
-		warnx("%s: RFC 3779, section 2.3.3.8: failed to decode max",
-		    fn);
+	if (!ip_expand_max(&max, unused_max, afi, ip->max, sizeof(ip->max))) {
+		warnx("%s: RFC 3779, section 2.3.3.9: failed to write max", fn);
 		return 0;
 	}
 
-	if (!CBS_write_bytes(&max, ip->max, sizeof(ip->max), &sz)) {
-		warnx("%s: RFC 3779, section 2.2.3.8: failed to write max", fn);
-		return 0;
-	}
-
-	assert(sz < length);
-	ip->max[sz++] = last | ((1 << unused_max) - 1);
-
-	for (; sz < length; sz++)
-		ip->max[sz] = 0xff;
-
- check:
 	/* XXX - check that range is not a prefix. */
 
 	if (memcmp(ip->min, ip->max, length) >= 0) {
