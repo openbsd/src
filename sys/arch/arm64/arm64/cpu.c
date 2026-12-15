@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.c,v 1.154 2026/09/09 22:15:49 tobhe Exp $	*/
+/*	$OpenBSD: cpu.c,v 1.155 2026/12/15 21:40:04 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2016 Dale Rahn <drahn@dalerahn.com>
@@ -2605,6 +2605,43 @@ cpu_opp_set_cooling_level(void *cookie, uint32_t *cells, uint32_t level)
 	}
 }
 
+void
+cpu_psci_idle_state_init(struct cpu_info *ci, uint32_t state)
+{
+	uint32_t entry, exit, residency, param;
+	int32_t features;
+	int node;
+
+	node = OF_getnodebyphandle(state);
+	if (!node)
+		return;
+	
+	param = OF_getpropint(node, "arm,psci-suspend-param", 0);
+	entry = OF_getpropint(node, "entry-latency-us", 0);
+	exit = OF_getpropint(node, "exit-latency-us", 0);
+	residency = OF_getpropint(node, "min-residency-us", 0);
+	ci->ci_psci_idle_latency += entry + exit + 2 * residency;
+
+	/* Skip states that stop the local timer. */
+	if (OF_getpropbool(node, "local-timer-stop"))
+		param = 0;
+
+	/* Skip powerdown states. */
+	features = psci_features(CPU_SUSPEND);
+	if (features == PSCI_NOT_SUPPORTED ||
+	    (features & PSCI_FEATURE_POWER_STATE_EXT) == 0) {
+		if (param & PSCI_POWER_STATE_POWERDOWN)
+			param = 0;
+	} else {
+		if (param & PSCI_POWER_STATE_EXT_POWERDOWN)
+			param = 0;
+	}
+
+	if (param) {
+		ci->ci_psci_idle_param = param;
+		cpu_idle_cycle_fcn = cpu_psci_idle_cycle;
+	}
+}
 
 void
 cpu_psci_init(struct cpu_info *ci)
@@ -2620,45 +2657,17 @@ cpu_psci_init(struct cpu_info *ci)
 	 * Find the shallowest (for now) idle state for this CPU.
 	 * This should be the first one that is listed.  We'll use it
 	 * in the idle loop.
+	 *
+	 * Idle states can be found through the "cpu-idle-states"
+	 * property or as part of the "psci" power domain.
 	 */
 
 	len = OF_getproplen(ci->ci_node, "cpu-idle-states");
-	if (len < (int)sizeof(uint32_t))
-		return;
-
-	states = malloc(len, M_TEMP, M_WAITOK);
-	OF_getpropintarray(ci->ci_node, "cpu-idle-states", states, len);
-	node = OF_getnodebyphandle(states[0]);
-	free(states, M_TEMP, len);
-	if (node) {
-		uint32_t entry, exit, residency, param;
-		int32_t features;
-
-		param = OF_getpropint(node, "arm,psci-suspend-param", 0);
-		entry = OF_getpropint(node, "entry-latency-us", 0);
-		exit = OF_getpropint(node, "exit-latency-us", 0);
-		residency = OF_getpropint(node, "min-residency-us", 0);
-		ci->ci_psci_idle_latency += entry + exit + 2 * residency;
-
-		/* Skip states that stop the local timer. */
-		if (OF_getpropbool(node, "local-timer-stop"))
-			ci->ci_psci_idle_param = 0;
-
-		/* Skip powerdown states. */
-		features = psci_features(CPU_SUSPEND);
-		if (features == PSCI_NOT_SUPPORTED ||
-		    (features & PSCI_FEATURE_POWER_STATE_EXT) == 0) {
-			if (param & PSCI_POWER_STATE_POWERDOWN)
-				param = 0;
-		} else {
-			if (param & PSCI_POWER_STATE_EXT_POWERDOWN)
-				param = 0;
-		}
-
-		if (param) {
-			ci->ci_psci_idle_param = param;
-			cpu_idle_cycle_fcn = cpu_psci_idle_cycle;
-		}
+	if (len >= (int)sizeof(uint32_t)) {
+		states = malloc(len, M_TEMP, M_WAITOK);
+		OF_getpropintarray(ci->ci_node, "cpu-idle-states", states, len);
+		cpu_psci_idle_state_init(ci, states[0]);
+		free(states, M_TEMP, len);
 	}
 
 	/*
@@ -2707,7 +2716,8 @@ cpu_psci_init(struct cpu_info *ci)
 
 	/*
 	 * Get the deepest idle state for the CPU; this should be the
-	 * last one that is listed.
+	 * last one that is listed.  Also have another go at finding
+	 * the shallowest idle state if we don't have it yet.
 	 */
 
 	len = OF_getproplen(node, "domain-idle-states");
@@ -2716,6 +2726,9 @@ cpu_psci_init(struct cpu_info *ci)
 
 	states = malloc(len, M_TEMP, M_WAITOK);
 	OF_getpropintarray(node, "domain-idle-states", states, len);
+
+	if (ci->ci_psci_idle_param == 0)
+		cpu_psci_idle_state_init(ci, states[0]);
 
 	node = OF_getnodebyphandle(states[len / sizeof(uint32_t) - 1]);
 	free(states, M_TEMP, len);
