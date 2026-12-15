@@ -1,4 +1,4 @@
-/*	$OpenBSD: print-gtp.c,v 1.14 2026/09/01 07:15:47 jsg Exp $ */
+/*	$OpenBSD: print-gtp.c,v 1.15 2026/12/15 08:53:34 jan Exp $ */
 /*
  * Copyright (c) 2009, 2010 Joel Sing <jsing@openbsd.org>
  *
@@ -452,7 +452,7 @@ gtp_print_apn(const u_char *cp, u_int len)
 	while (len > 0) {
 
 		llen = (u_int8_t)cp[0];
-		if (llen > 99)
+		if (llen >= len)
 			return;
 
 		bcopy(cp + 1, label, llen);
