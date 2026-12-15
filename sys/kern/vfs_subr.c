@@ -1,4 +1,4 @@
-/*	$OpenBSD: vfs_subr.c,v 1.342 2026/11/14 22:28:44 kirill Exp $	*/
+/*	$OpenBSD: vfs_subr.c,v 1.343 2026/12/15 11:37:43 mvs Exp $	*/
 /*	$NetBSD: vfs_subr.c,v 1.53 1996/04/22 01:39:13 christos Exp $	*/
 
 /*
@@ -920,7 +920,7 @@ vdrop(struct vnode *vp)
  * that are found.
  */
 #ifdef DEBUG_SYSCTL
-int busyprt = 0;	/* print out busy vnodes */
+int busyprt = 0;	/* [a] print out busy vnodes */
 struct ctldebug debug_vfs_busyprt = { "vfs_busyprt", &busyprt };
 #endif
 
@@ -1013,7 +1013,7 @@ vflush_vnode(struct vnode *vp, void *arg)
 		return (0);
 
 #if defined(DEBUG_SYSCTL) && (defined(DEBUG) || defined(DIAGNOSTIC))
-	if (busyprt)
+	if (atomic_load_int(&busyprt))
 		vprint("vflush: busy vnode", vp);
 #endif
 	va->busy++;

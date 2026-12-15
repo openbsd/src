@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.510 2026/12/10 15:18:11 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.511 2026/12/15 11:37:43 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -287,6 +287,7 @@ sys_sysctl(struct proc *p, void *v, register_t *retval)
 		break;
 #ifdef DEBUG_SYSCTL
 	case CTL_DEBUG:
+		dolock = 0;
 		fn = debug_sysctl;
 		break;
 #endif
