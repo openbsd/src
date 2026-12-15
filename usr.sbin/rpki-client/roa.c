@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.104 2026/12/14 13:42:27 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.105 2026/12/15 08:13:46 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -469,31 +469,61 @@ static int
 roa_validate(const char *fn, void *obj, struct cert *cert)
 {
 	struct roa *roa = obj;
-	size_t i;
+	const struct ip_addr *addr;
+	char buf[64];
+	size_t i, j, len;
 
-	for (i = 0; i < roa->num_ips; i++) {
-		char buf[64];
+	for (i = 0, j = 0; i < roa->num_ips && j < cert->num_ips; i++) {
+		const uint8_t *min;
 		uint8_t max[16];
-		struct ip_addr *addr = &roa->ips[i].addr;
-		size_t sz = (addr->prefixlen + 7) / 8;
+		size_t sz;
 
+		addr = &roa->ips[i].addr;
+		sz = (addr->prefixlen + 7) / 8;
+
+		min = addr->addr;
 		memset(max, 0xff, sizeof(max));
-		memcpy(max, addr->addr, sz);
+		memcpy(max, min, sz);
 		if (sz > 0 && addr->prefixlen % 8 != 0)
 			max[sz - 1] |= (1 << (8 - addr->prefixlen % 8)) - 1;
 
-		if (ip_addr_check_covered(roa->ips[i].afi, addr->addr, max,
-		    cert->ips, cert->num_ips) > 0)
-			continue;
+		len = afi_bytes(roa->ips[i].afi);
 
-		ip_addr_print(addr, roa->ips[i].afi, buf, sizeof(buf));
-		warnx("%s: RFC 9582: uncovered IP: %s", fn, buf);
-		goto out;
+		do {
+			const struct cert_ip *certip = &cert->ips[j];
+
+			if (roa->ips[i].afi != certip->afi) {
+				if (roa->ips[i].afi == AFI_IPV6)
+					continue;
+				/* Give up: remaining certips are IPv6. */
+				goto warn;
+			}
+
+			/*
+			 * If certip covers the roa prefix, break out of the
+			 * while loop to reuse certip: the next prefix might
+			 * be the same (larger maxLength) or overlap.
+			 */
+			if (memcmp(certip->min, min, len) <= 0 &&
+			    memcmp(certip->max, max, len) >= 0)
+				break;
+		} while (++j < cert->num_ips);
+	}
+
+	/* i < roa->num_ips is equivalent to j == cert->num_ips. */
+	if (i < roa->num_ips) {
+		addr = &roa->ips[i].addr;
+		goto warn;
 	}
 
 	roa->valid = 1;
 
- out:
+	return 1;
+
+ warn:
+	ip_addr_print(addr, roa->ips[i].afi, buf, sizeof(buf));
+	warnx("%s: RFC 9582: uncovered IP: %s", fn, buf);
+
 	/* return success for filemode and accounting in the main process */
 	return 1;
 }
