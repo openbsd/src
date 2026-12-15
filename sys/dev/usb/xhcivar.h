@@ -1,4 +1,4 @@
-/* $OpenBSD: xhcivar.h,v 1.17 2025/02/01 22:46:34 patrick Exp $ */
+/* $OpenBSD: xhcivar.h,v 1.18 2026/12/15 19:15:41 armani Exp $ */
 
 /*
  * Copyright (c) 2014 Martin Pieuchot
@@ -25,6 +25,7 @@
 #define	XHCI_MAX_CMDS		(16 * 1)
 #define	XHCI_MAX_EVTS		(16 * 13)
 #define	XHCI_MAX_XFER		(16 * 16)
+#define	XHCI_RING_CACHE		16
 
 struct usbd_dma_info {
 	bus_dma_tag_t		 tag;
@@ -110,6 +111,9 @@ struct xhci_softc {
 
 	struct xhci_erst	 sc_erst;	/* Event ring segment table */
 	struct xhci_ring	 sc_evt_ring;	/* Event ring */
+
+	struct xhci_ring	 sc_ring_cache[XHCI_RING_CACHE];
+	int			 sc_ring_ncache;	/* Free transfer rings */
 
 	struct xhci_scratchpad	 sc_spad;	/* Optional scratchpad */
 
