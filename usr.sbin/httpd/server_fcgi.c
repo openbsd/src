@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.112 2026/12/14 21:01:26 rsadowski Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.113 2026/12/15 06:42:38 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -749,11 +749,11 @@ fcgi_is_header_name(const char *name)
 	const unsigned char	*p = (const unsigned char *)name;
 
 	if (*p == '\0')
-		return (0);
+		return (-1);
 	for (; *p != '\0'; p++)
 		if (!isalnum(*p) && *p != '-')
-			return (0);
-	return (1);
+			return (-1);
+	return (0);
 }
 
 int
@@ -773,7 +773,8 @@ server_fcgi_writeheader(struct server_request *req, struct kv *hdr, void *arg)
 	val = hdr->kv_value;
 
 	/* HTTP_PROXY would set the proxy of the cgi app */
-	if (strcasecmp(key, "Proxy") == 0 || !fcgi_is_header_name(key)) {
+	if (strcasecmp(key, "Proxy") == 0 ||
+	    fcgi_is_header_name(key) == -1) {
 		if (stravis(&name, key, HTTPD_LOGVIS) != -1) {
 			log_debug("%s: dropped header %s", __func__, name);
 			free(name);
