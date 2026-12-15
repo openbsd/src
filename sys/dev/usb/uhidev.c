@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhidev.c,v 1.120 2026/12/13 18:17:55 armani Exp $	*/
+/*	$OpenBSD: uhidev.c,v 1.121 2026/12/15 19:14:47 armani Exp $	*/
 /*	$NetBSD: uhidev.c,v 1.14 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -539,7 +539,14 @@ uhidev_intr(struct usbd_xfer *xfer, void *addr, usbd_status status)
 		printf("uhidev_intr: bad repid %d\n", rep);
 		return;
 	}
+	/* Hand the report over with its declared size. */
 	if (cc > sc->sc_irepsizes[rep])
+		cc = sc->sc_irepsizes[rep];
+	else if (cc < sc->sc_irepsizes[rep]) {
+		memset(p + cc, 0, sc->sc_irepsizes[rep] - cc);
+		cc = sc->sc_irepsizes[rep];
+	}
+	if (cc == 0)
 		return;
 	scd = sc->sc_subdevs[rep];
 	DPRINTFN(5,("uhidev_intr: rep=%d, scd=%p state=0x%x\n",
@@ -998,7 +1005,7 @@ uhidev_ioctl(struct uhidev *sc, u_long cmd, caddr_t addr, int flag,
 {
 	struct usb_ctl_report_desc *rd;
 	struct usb_ctl_report *re;
-	int size;
+	int size, n;
 	void *desc;
 
 	switch (cmd) {
@@ -1026,9 +1033,12 @@ uhidev_ioctl(struct uhidev *sc, u_long cmd, caddr_t addr, int flag,
 		}
 		if (size > sizeof(re->ucr_data))
 			return EINVAL;
-		if (uhidev_get_report(sc->sc_parent, re->ucr_report,
-		    sc->sc_report_id, re->ucr_data, size) != size)
+		n = uhidev_get_report(sc->sc_parent, re->ucr_report,
+		    sc->sc_report_id, re->ucr_data, size);
+		if (n <= 0)
 			return EIO;
+		/* A short report reads as zeros past its end. */
+		memset(re->ucr_data + n, 0, size - n);
 		break;
 	case USB_SET_REPORT:
 		re = (struct usb_ctl_report *)addr;

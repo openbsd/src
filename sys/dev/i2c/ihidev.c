@@ -1,4 +1,4 @@
-/* $OpenBSD: ihidev.c,v 1.46 2026/07/04 16:22:47 kirill Exp $ */
+/* $OpenBSD: ihidev.c,v 1.47 2026/12/15 19:14:47 armani Exp $ */
 /*
  * HID-over-i2c driver
  *
@@ -167,8 +167,9 @@ ihidev_attach(struct device *parent, struct device *self, void *aux)
 		    hid_input, repid);
 		repsizes[repid] = repsz;
 		sc->sc_repsizes[repid] = repsz;
-		if (repsz > sc->sc_isize)
-			sc->sc_isize = repsz;
+		/* Room for the length and the report ID in front. */
+		if (repsz > 0 && repsz + 3 > sc->sc_isize)
+			sc->sc_isize = repsz + 3;
 		if (repsz != 0)
 			DPRINTF(("%s: repid %d size %d\n", sc->sc_dev.dv_xname,
 			    repid, repsz));
@@ -698,7 +699,7 @@ ihidev_intr(void *arg)
 {
 	struct ihidev_softc *sc = arg;
 	struct ihidev *scd;
-	int psize, res, i, fast = 0;
+	int psize, res, rsz, i, fast = 0;
 	u_char *p;
 	u_int rep = 0;
 
@@ -759,6 +760,22 @@ ihidev_intr(void *arg)
 	if (rep >= sc->sc_nrepid) {
 		printf("%s: %s: bad report id %d\n", sc->sc_dev.dv_xname,
 		    __func__, rep);
+		if (sc->sc_poll) {
+			sc->sc_fastpoll = 0;
+			goto more_polling;
+		}
+		return (1);
+	}
+
+	/* Hand the report over with its declared size. */
+	rsz = sc->sc_repsizes[rep];
+	if (psize > rsz)
+		psize = rsz;
+	else if (psize < rsz) {
+		memset(p + psize, 0, rsz - psize);
+		psize = rsz;
+	}
+	if (psize == 0) {
 		if (sc->sc_poll) {
 			sc->sc_fastpoll = 0;
 			goto more_polling;
