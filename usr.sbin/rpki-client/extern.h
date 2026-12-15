@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.349 2026/12/14 13:42:27 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.350 2026/12/15 12:19:06 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -90,15 +90,6 @@ struct ip_addr {
 	unsigned char	 prefixlen; /* number of valid bits in address */
 };
 
-/*
- * An IP address (IPv4 or IPv6) range starting at the minimum and making
- * its way to the maximum.
- */
-struct ip_addr_range {
-	struct ip_addr min; /* minimum ip */
-	struct ip_addr max; /* maximum ip */
-};
-
 enum cert_ip_type {
 	CERT_IP_ADDR, /* IP address range w/shared prefix */
 	CERT_IP_INHERIT, /* inherited IP address */
@@ -114,12 +105,9 @@ enum cert_ip_type {
 struct cert_ip {
 	enum afi		afi; /* AFI value */
 	enum cert_ip_type	type; /* type of IP entry */
-	unsigned char		min[16]; /* full range minimum */
-	unsigned char		max[16]; /* full range maximum */
-	union {
-		struct ip_addr_range range; /* range */
-		struct ip_addr ip; /* singular address */
-	};
+	uint8_t			min[16]; /* full range minimum or prefix */
+	uint8_t			max[16]; /* full range maximum */
+	uint8_t			prefixlen;
 };
 
 enum cert_purpose {
@@ -793,6 +781,7 @@ int		 ip_addr_parse(const ASN1_BIT_STRING *,
 		    enum afi, const char *, struct ip_addr *);
 void		 ip_addr_print(const struct ip_addr *, enum afi, char *,
 		    size_t);
+void		 ip_addr_prefix_print(const struct cert_ip *, char *, size_t);
 int		 ip_addr_check_overlap(const struct cert_ip *,
 		    const char *, const struct cert_ip *, size_t);
 int		 ip_addr_check_covered(enum afi, const unsigned char *,

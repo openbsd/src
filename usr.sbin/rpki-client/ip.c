@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.50 2026/12/14 13:42:27 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.51 2026/12/15 12:19:06 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -238,38 +238,31 @@ ip_addr_print(const struct ip_addr *addr,
 		err(1, "malformed IP address");
 }
 
+void
+ip_addr_prefix_print(const struct cert_ip *ip, char *buf, size_t bufsz)
+{
+	struct ip_addr addr;
+
+	memcpy(&addr.addr, ip->min, sizeof(addr.addr));
+	addr.prefixlen = ip->prefixlen;
+	ip_addr_print(&addr, ip->afi, buf, bufsz);
+}
+
 /*
  * Convert a ip_addr into a NUL-terminated range notation string.
  * The size of the buffer must be at least 95 (inclusive).
  */
 static void
-ip_addr_range_print(const struct ip_addr_range *range,
-    enum afi afi, char *buf, size_t bufsz)
+ip_addr_range_print(const struct cert_ip *ip, char *buf, size_t bufsz)
 {
-	struct cert_ip ip;
 	char min[INET6_ADDRSTRLEN], max[INET6_ADDRSTRLEN];
 	int ret, af;
 
-	switch (afi) {
-	case AFI_IPV4:
-		af = AF_INET;
-		break;
-	case AFI_IPV6:
-		af = AF_INET6;
-		break;
-	default:
-		errx(1, "unsupported address family identifier");
-	}
+	af = ip->afi == AFI_IPV4 ? AF_INET : AF_INET6;
 
-	memset(&ip, 0, sizeof(ip));
-
-	ip.afi = afi;
-	ip.type = CERT_IP_RANGE;
-	ip.range = *range;
-
-	if (inet_ntop(af, ip.min, min, sizeof(min)) == NULL)
+	if (inet_ntop(af, ip->min, min, sizeof(min)) == NULL)
 		err(1, "inet_ntop");
-	if (inet_ntop(af, ip.max, max, sizeof(max)) == NULL)
+	if (inet_ntop(af, ip->max, max, sizeof(max)) == NULL)
 		err(1, "inet_ntop");
 
 	ret = snprintf(buf, bufsz, "%s--%s", min, max);
@@ -284,11 +277,11 @@ ip_warn(const char *fn, const char *msg, const struct cert_ip *ip)
 
 	switch (ip->type) {
 	case CERT_IP_ADDR:
-		ip_addr_print(&ip->ip, ip->afi, buf, sizeof(buf));
+		ip_addr_prefix_print(ip, buf, sizeof(buf));
 		warnx("%s: %s: %s", fn, msg, buf);
 		break;
 	case CERT_IP_RANGE:
-		ip_addr_range_print(&ip->range, ip->afi, buf, sizeof(buf));
+		ip_addr_range_print(ip, buf, sizeof(buf));
 		warnx("%s: %s: %s", fn, msg, buf);
 		break;
 	case CERT_IP_INHERIT:
@@ -370,7 +363,6 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 {
 	CBS val;
 	struct cert_ip *ip;
-	struct ip_addr *prefix;
 	size_t length, sz;
 	uint8_t unused, last;
 
@@ -405,15 +397,7 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 
 	ip->afi = afi;
 	ip->type = CERT_IP_ADDR;
-
-	/* XXX - remove */
-	prefix = &ip->ip;
-	if (!CBS_write_bytes(&val, prefix->addr, sizeof(prefix->addr), NULL)) {
-		warnx("%s: RFC 3779, section 2.2.3.8: failed to write prefix",
-		    fn);
-		return 0;
-	}
-	prefix->prefixlen = CBS_len(&val) * 8 - unused;
+	ip->prefixlen = CBS_len(&val) * 8 - unused;
 
 	/*
 	 * Expand the prefix in val into ip->min and ip->max.
@@ -475,7 +459,6 @@ ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 {
 	CBS range, min, max;
 	struct cert_ip *ip;
-	struct ip_addr *rmin, *rmax;
 	size_t length, sz;
 	uint8_t unused_min, unused_max, last;
 
@@ -539,22 +522,6 @@ ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 	ip = &ips[count];
 	ip->afi = afi;
 	ip->type = CERT_IP_RANGE;
-
-	/* XXX - remove */
-	rmin = &ip->range.min;
-	rmin->prefixlen = CBS_len(&min) * 8 - unused_min;
-	if (!CBS_write_bytes(&min, rmin->addr, sizeof(rmin->addr), NULL)) {
-		warnx("%s: RFC 3779, section 2.3.3.9: failed to write min", fn);
-		return 0;
-	}
-
-	/* XXX - remove */
-	rmax = &ip->range.max;
-	rmax->prefixlen = CBS_len(&min) * 8 - unused_max;
-	if (!CBS_write_bytes(&max, rmax->addr, sizeof(rmax->addr), NULL)) {
-		warnx("%s: RFC 3779, section 2.3.3.9: failed to write max", fn);
-		return 0;
-	}
 
 	/*
 	 * The min bit string needs to be padded with 0 to full length, so just

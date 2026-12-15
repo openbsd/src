@@ -1,4 +1,4 @@
-/*	$OpenBSD: print.c,v 1.89 2026/12/10 08:37:54 job Exp $ */
+/*	$OpenBSD: print.c,v 1.90 2026/12/15 12:19:06 tb Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -247,8 +247,7 @@ ip_resources_print(struct cert_ip *ips, size_t num_ips, size_t num_ases)
 			}
 			break;
 		case CERT_IP_ADDR:
-			ip_addr_print(&ips[i].ip, ips[i].afi, buf1,
-			    sizeof(buf1));
+			ip_addr_prefix_print(&ips[i], buf1, sizeof(buf1));
 			if (outformats & FORMAT_JSON) {
 				json_do_string("ip_prefix", buf1);
 			} else {
