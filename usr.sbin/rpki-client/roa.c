@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.105 2026/12/15 08:13:46 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.106 2026/12/15 15:19:00 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -110,7 +110,7 @@ roa_parse_address(const char *fn, CBS *cbs, enum afi afi, struct roa_ip *roaip)
 	struct ip_addr *ipaddr = &roaip->addr;
 	uint8_t unused;
 
-	/* This is an easy version of ip_addr_parse(). */
+	/* This is an easy version of ip_parse_addr(). */
 	if (!cbs_get_unused_bits(cbs, &unused)) {
 		warnx("%s: invalid bit string in IP address", fn);
 		return 0;
