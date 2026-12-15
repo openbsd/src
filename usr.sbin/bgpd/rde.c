@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.c,v 1.720 2026/12/15 19:54:46 claudio Exp $ */
+/*	$OpenBSD: rde.c,v 1.721 2026/12/15 20:01:46 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -2847,16 +2847,20 @@ rde_aspa_validity(struct rde_peer *peer, struct rde_aspath *asp, uint8_t aid)
 	if (aid != AID_INET && aid != AID_INET6) /* skip uncovered aids */
 		return ASPA_NEVER_KNOWN;
 
-#ifdef MAYBE
+	/* if no role is set, the outcome is unknown */
+	if (peer->role == ROLE_NONE)
+		return ASPA_UNKNOWN;
+
 	/*
-	 * By default enforce neighbor-as is set for all ebgp sessions.
-	 * So if a admin disables this check should we really "reenable"
-	 * it here in such a dubious way?
-	 * This just fails the ASPA validation for these paths so maybe
-	 * this can be helpful. But it is not transparent to the admin.
+	 * Empty ASPATHs and ASPATH with AS_SET are marked invalid by
+	 * aspa_validation.
 	 */
 
-	/* skip neighbor-as check for transparent RS sessions */
+	/*
+	 * By default enforce neighbor-as is set for all ebgp sessions.
+	 * If not enabled check the neighbor-as and mark the path invalid
+	 * on mismatch unless the role is rs-client.
+	 */
 	if (peer->role != ROLE_RS_CLIENT &&
 	    peer->conf.enforce_as != ENFORCE_AS_ON) {
 		uint32_t fas;
@@ -2865,11 +2869,6 @@ rde_aspa_validity(struct rde_peer *peer, struct rde_aspath *asp, uint8_t aid)
 		if (peer->conf.remote_as != fas)
 			return ASPA_INVALID;
 	}
-#endif
-
-	/* if no role is set, the outcome is unknown */
-	if (peer->role == ROLE_NONE)
-		return ASPA_UNKNOWN;
 
 	if (peer->role == ROLE_CUSTOMER)
 		return asp->aspa_state.downup;
