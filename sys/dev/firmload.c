@@ -1,4 +1,4 @@
-/*	$OpenBSD: firmload.c,v 1.16 2018/08/13 23:12:39 deraadt Exp $	*/
+/*	$OpenBSD: firmload.c,v 1.17 2026/12/15 22:40:29 chris Exp $	*/
 
 /*
  * Copyright (c) 2004 Theo de Raadt <deraadt@openbsd.org>
@@ -100,6 +100,8 @@ loadfirmware(const char *name, u_char **bufp, size_t *buflen)
 	uio.uio_procp = p;
 
 	error = VOP_READ(nid.ni_vp, &uio, 0, p->p_ucred);
+	if (error == 0 && uio.uio_resid != 0)
+		error = EIO;
 
 	if (error == 0) {
 		*bufp = ptr;
