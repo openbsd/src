@@ -1,4 +1,4 @@
-/*	$OpenBSD: subr_disk.c,v 1.294 2026/12/15 21:30:29 chris Exp $	*/
+/*	$OpenBSD: subr_disk.c,v 1.295 2026/12/15 21:32:15 chris Exp $	*/
 /*	$NetBSD: subr_disk.c,v 1.17 1996/03/16 23:17:08 christos Exp $	*/
 
 /*
@@ -641,7 +641,7 @@ getfulllabel(dev_t dev, void (*strat)(struct buf *), struct disklabel *lp,
 	error = checklabel(bp->b_dev, rlp, rlp, DL_GETBSTART(rlp),
 	    DL_GETBEND(rlp), MAXPARTITIONS);
 	if (!error)
-		memcpy(lp, rlp, sizeof(*lp))
+		memcpy(lp, rlp, sizeof(*lp));
 
 	DPRINTF("readfulllabel return: %d, checkdisklabel() of daddr_t "
 	    "%lld %s\n", error, blk, error ? "failed" : "ok");
