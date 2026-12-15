@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_peer.c,v 1.81 2026/07/21 08:04:44 claudio Exp $ */
+/*	$OpenBSD: rde_peer.c,v 1.82 2026/12/15 09:36:49 claudio Exp $ */
 
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
@@ -32,6 +32,7 @@ struct rde_peer		*peerself;
 
 CTASSERT(sizeof(peerself->recv_eor) * 8 >= AID_MAX);
 CTASSERT(sizeof(peerself->sent_eor) * 8 >= AID_MAX);
+CTASSERT(sizeof(peerself->blasting) * 8 >= AID_MAX);
 
 int
 peer_has_as4byte(struct rde_peer *peer)
@@ -451,6 +452,7 @@ peer_up(struct rde_peer *peer, struct session_up *sup)
 		peer->sent_eor = ~0;
 		peer->recv_eor = ~0;
 	}
+	peer->blasting = 0;
 	peer->state = PEER_UP;
 
 	if (!force_sync) {
@@ -617,6 +619,7 @@ peer_blast_done(void *ptr, uint8_t aid)
 
 	/* Adj-RIB-Out ready, unthrottle peer and inject EOR */
 	peer->throttled = 0;
+	peer->blasting &= ~(1 << aid);
 	if (peer->capa.grestart.restart)
 		pend_eor_add(peer, aid);
 }
@@ -628,6 +631,12 @@ peer_blast_done(void *ptr, uint8_t aid)
 void
 peer_blast(struct rde_peer *peer, uint8_t aid)
 {
+	if (peer->blasting & (1 << aid)) {
+		log_peer_warnx(&peer->conf, "Adj-RIB-Out sync ongoing for %s, "
+		    "ignoring request", aid2str(aid));
+		return;
+	}
+	peer->blasting |= 1 << aid;
 	if (peer->capa.enhanced_rr && (peer->sent_eor & (1 << aid)))
 		rde_peer_send_rrefresh(peer, aid, ROUTE_REFRESH_BEGIN_RR);
 
