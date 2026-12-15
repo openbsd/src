@@ -1,4 +1,4 @@
-/*	$OpenBSD: vmctl.c,v 1.99 2026/09/18 02:35:55 mlarkin Exp $	*/
+/*	$OpenBSD: vmctl.c,v 1.100 2026/12/15 00:50:42 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2014 Mike Larkin <mlarkin@openbsd.org>
@@ -265,7 +265,11 @@ vm_start_complete(struct imsg *imsg, int *ret, int autoconnect)
 				break;
 			default:
 				errno = res;
-				warn("start vm command failed");
+				if (vmr.vmr_ifname[0] != '\0')
+					warn("can't open /dev/%s",
+					    vmr.vmr_ifname);
+				else
+					warn("start vm command failed");
 				*ret = EIO;
 			}
 		} else if (autoconnect) {
@@ -915,6 +919,7 @@ vmop_result_read(struct imsg *imsg, struct vmop_result *vmr)
 		fatal("%s", __func__);
 
 	vmr->vmr_ttyname[sizeof(vmr->vmr_ttyname) - 1] = '\0';
+	vmr->vmr_ifname[sizeof(vmr->vmr_ifname) - 1] = '\0';
 }
 
 void

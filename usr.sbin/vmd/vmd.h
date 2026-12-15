@@ -1,4 +1,4 @@
-/*	$OpenBSD: vmd.h,v 1.155 2026/11/11 17:32:23 hshoexer Exp $	*/
+/*	$OpenBSD: vmd.h,v 1.156 2026/12/15 00:50:43 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
@@ -157,6 +157,7 @@ struct vmop_result {
 	uint32_t		 vmr_id;
 	pid_t			 vmr_pid;
 	char			 vmr_ttyname[VM_TTYNAME_MAX];
+	char			 vmr_ifname[IF_NAMESIZE];
 };
 
 struct vmop_info_result {
@@ -580,7 +581,8 @@ void	 config_purge(struct vmd *, unsigned int);
 int	 config_setconfig(struct vmd *);
 int	 config_getconfig(struct vmd *, struct imsg *);
 int	 config_setreset(struct vmd *, unsigned int);
-int	 config_setvm(struct privsep *, struct vmd_vm *, uint32_t, uid_t);
+int	 config_setvm(struct privsep *, struct vmd_vm *, uint32_t, uid_t,
+	    char *);
 int	 config_getvm(struct privsep *, struct imsg *);
 int	 config_getdisk(struct privsep *, struct imsg *);
 int	 config_getif(struct privsep *, struct imsg *);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: vm.c,v 1.135 2026/09/19 17:21:52 dv Exp $	*/
+/*	$OpenBSD: vm.c,v 1.136 2026/12/15 00:50:43 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
@@ -387,7 +387,7 @@ vm_dispatch_vmm(int fd, short event, void *arg)
 				_exit(0);
 			break;
 		case IMSG_VMDOP_PAUSE_VM:
-			vmr.vmr_result = 0;
+			memset(&vmr, 0, sizeof(vmr));
 			vmr.vmr_id = vm->vm_vmid;
 			pause_vm(vm);
 			imsg_compose_event(&vm->vm_iev,
@@ -395,7 +395,7 @@ vm_dispatch_vmm(int fd, short event, void *arg)
 			    sizeof(vmr));
 			break;
 		case IMSG_VMDOP_UNPAUSE_VM:
-			vmr.vmr_result = 0;
+			memset(&vmr, 0, sizeof(vmr));
 			vmr.vmr_id = vm->vm_vmid;
 			unpause_vm(vm);
 			imsg_compose_event(&vm->vm_iev,

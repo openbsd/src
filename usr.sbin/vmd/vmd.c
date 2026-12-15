@@ -1,4 +1,4 @@
-/*	$OpenBSD: vmd.c,v 1.189 2026/12/11 17:45:03 dv Exp $	*/
+/*	$OpenBSD: vmd.c,v 1.190 2026/12/15 00:50:43 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -99,6 +99,7 @@ vmd_dispatch_control(int fd, struct privsep_proc *p, struct imsg *imsg)
 	struct vmop_result		 vmr;
 	struct vmd_vm			*vm = NULL;
 	char				*str = NULL;
+	char				 failed_ifname[IF_NAMESIZE] = "";
 	uint32_t			 peer_id, type, vm_id = 0;
 
 	peer_id = imsg_get_id(imsg);
@@ -159,7 +160,7 @@ vmd_dispatch_control(int fd, struct privsep_proc *p, struct imsg *imsg)
 		/* Try to start the launch of the VM. */
 		from_config = vm->vm_from_config;
 		res = config_setvm(ps, vm, peer_id,
-		    vm->vm_params.vmc_owner.uid);
+		    vm->vm_params.vmc_owner.uid, failed_ifname);
 		if (res) {
 			if (from_config)
 				vm->vm_params.vmc_ncpus = vm->vm_ncpus_config;
@@ -295,6 +296,8 @@ vmd_dispatch_control(int fd, struct privsep_proc *p, struct imsg *imsg)
 		memset(&vmr, 0, sizeof(vmr));
 		vmr.vmr_result = res;
 		vmr.vmr_id = vm_id;
+		(void)strlcpy(vmr.vmr_ifname, failed_ifname,
+		    sizeof(vmr.vmr_ifname));
 		if (proc_compose_imsg(ps, PROC_CONTROL, cmd, peer_id, -1,
 		    &vmr, sizeof(vmr)) == -1)
 			return (-1);
@@ -415,7 +418,7 @@ vmd_dispatch_vmm(int fd, struct privsep_proc *p, struct imsg *imsg)
 		} else {
 			/* Stop VM instance but keep the tty open */
 			vm_stop(vm, 1, __func__);
-			config_setvm(ps, vm, (uint32_t)-1, vm->vm_uid);
+			config_setvm(ps, vm, (uint32_t)-1, vm->vm_uid, NULL);
 		}
 
 		/* The error is meaningless for deferred responses */
@@ -792,7 +795,8 @@ start_vm_batch(int fd, short type, void *args)
 			break;
 		}
 		vm->vm_state &= ~VM_STATE_WAITING;
-		config_setvm(&env->vmd_ps, vm, -1, vm->vm_params.vmc_owner.uid);
+		config_setvm(&env->vmd_ps, vm, -1,
+		    vm->vm_params.vmc_owner.uid, NULL);
 	}
 	log_debug("%s: done starting vms", __func__);
 }
@@ -1819,6 +1823,7 @@ vmop_result_read(struct imsg *imsg, struct vmop_result *vmr)
 		fatal("%s", __func__);
 
 	vmr->vmr_ttyname[sizeof(vmr->vmr_ttyname) - 1] = '\0';
+	vmr->vmr_ifname[sizeof(vmr->vmr_ifname) - 1] = '\0';
 }
 
 void

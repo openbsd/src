@@ -1,4 +1,4 @@
-/*	$OpenBSD: config.c,v 1.85 2026/11/11 14:32:21 dv Exp $	*/
+/*	$OpenBSD: config.c,v 1.86 2026/12/15 00:50:43 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -186,7 +186,8 @@ config_setreset(struct vmd *env, unsigned int reset)
  * Returns 0 on success, error code on failure.
  */
 int
-config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid)
+config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid,
+    char *failed_ifname)
 {
 	int diskfds[VM_MAX_DISKS_PER_VM][VM_MAX_BASE_PER_DISK];
 	struct vmd_if		*vif;
@@ -203,6 +204,9 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid)
 	struct timeval		 tv, rate, since_last;
 	struct vmop_addr_req	 var;
 	size_t			 bytes = 0;
+
+	if (failed_ifname != NULL)
+		failed_ifname[0] = '\0';
 
 	if (vm->vm_state & VM_STATE_RUNNING) {
 		log_warnx("%s: vm is already running", __func__);
@@ -428,6 +432,8 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid)
 		}
 		if (tapfds[i] == -1) {
 			ret = errno;
+			if (failed_ifname != NULL)
+				(void)strlcpy(failed_ifname, s, IF_NAMESIZE);
 			log_warnx("%s: can't open /dev/%s", __func__, s);
 			goto fail;
 		}
