@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.51 2026/12/15 12:19:06 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.52 2026/12/15 12:32:17 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -361,12 +361,12 @@ static int
 ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
     size_t count)
 {
-	CBS val;
+	CBS prefix;
 	struct cert_ip *ip;
 	size_t length, sz;
 	uint8_t unused, last;
 
-	if (!CBS_get_asn1(addr, &val, CBS_ASN1_BITSTRING)) {
+	if (!CBS_get_asn1(addr, &prefix, CBS_ASN1_BITSTRING)) {
 		warnx("%s: RFC 3779, section 2.3.3: malformed IP Prefix", fn);
 		return 0;
 	}
@@ -380,15 +380,15 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 	 * In the RFC 3779 encoding, the prefix length is the same as the bit
 	 * length of the BIT STRING (see section 2.1.2). cbs_get_unused_bits()
 	 * ensures the DER encoding is correct. On success the bit length is
-	 * CBS_len(&val) * 8 - unused, where unused is between 0 and 7.
+	 * CBS_len(&prefix) * 8 - unused, where unused is between 0 and 7.
 	 */
-	if (!cbs_get_unused_bits(&val, &unused)) {
+	if (!cbs_get_unused_bits(&prefix, &unused)) {
 		warnx("%s: RFC 3779, section 2.3.3: incorrect unused bits", fn);
 		return 0;
 	}
 
 	length = afi_bytes(afi);
-	if (CBS_len(&val) > length) {
+	if (CBS_len(&prefix) > length) {
 		warnx("%s: RFC 3779, section 2.2.3.8: IP prefix too long", fn);
 		return 0;
 	}
@@ -397,41 +397,41 @@ ip_parse_addr(const char *fn, CBS *addr, enum afi afi, struct cert_ip *ips,
 
 	ip->afi = afi;
 	ip->type = CERT_IP_ADDR;
-	ip->prefixlen = CBS_len(&val) * 8 - unused;
+	ip->prefixlen = CBS_len(&prefix) * 8 - unused;
 
 	/*
-	 * Expand the prefix in val into ip->min and ip->max.
+	 * Expand the prefix into ip->min and ip->max.
 	 * ip->min is simply a copy of the prefix, zero padded to full length.
 	 * ip->max has all bits that aren't covered by the BIT STRING set to 1.
 	 */
 
-	if (!CBS_write_bytes(&val, ip->min, sizeof(ip->min), NULL)) {
+	if (!CBS_write_bytes(&prefix, ip->min, sizeof(ip->min), NULL)) {
 		warnx("%s: RFC 3779, section 2.2.3.8: failed to write min", fn);
 		return 0;
 	}
 
 	/*
-	 * If val is empty, cbs_get_unused_bits() has ensured that unused == 0
+	 * If prefix is empty cbs_get_unused_bits() has ensured that unused == 0
 	 * and we thus have 0/0 or ::/0.
 	 */
-	if (CBS_len(&val) == 0) {
+	if (CBS_len(&prefix) == 0) {
 		memset(ip->max, 0xff, length);
 		goto check;
 	}
 
 	/*
-	 * The last octet in val may have unused bits which we need to set to 1
-	 * in max. Remove that octet from val so we can combine it with as many
-	 * ones as needed.
+	 * The last octet in prefix may have unused bits which we need to set
+	 * to one in max. Remove that octet from prefix so we can combine it
+	 * with as many ones as needed.
 	 */
-	if (!CBS_get_last_u8(&val, &last)) {
+	if (!CBS_get_last_u8(&prefix, &last)) {
 		warnx("%s: RFC 3779, section 2.3.3.8: failed to decode prefix",
 		    fn);
 		return 0;
 	}
 
-	/* Write out the full octets remaining in val (if any). */
-	if (!CBS_write_bytes(&val, ip->max, sizeof(ip->max), &sz)) {
+	/* Write out the full octets remaining in prefix (if any). */
+	if (!CBS_write_bytes(&prefix, ip->max, sizeof(ip->max), &sz)) {
 		warnx("%s: RFC 3779, section 2.2.3.8: failed to write max", fn);
 		return 0;
 	}
