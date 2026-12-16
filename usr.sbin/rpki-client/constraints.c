@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.12 2026/12/16 14:48:51 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.13 2026/12/16 20:07:12 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -561,8 +561,6 @@ constraints_check_ip_overlap(const struct cert_ip *ip, const char *fn,
     const struct cert_ip *ips, size_t num_ips)
 {
 	size_t	 i, sz;
-	int	 inherit_v4 = 0, inherit_v6 = 0;
-	int	 has_v4 = 0, has_v6 = 0;
 
 	/*
 	 * FIXME: cache this by having a flag on the cert_ip, else we're
@@ -570,31 +568,6 @@ constraints_check_ip_overlap(const struct cert_ip *ip, const char *fn,
 	 */
 
 	sz = afi_bytes(ip->afi);
-
-	for (i = 0; i < num_ips; i++)
-		if (ips[i].type == CERT_IP_INHERIT) {
-			if (ips[i].afi == AFI_IPV4)
-				inherit_v4 = 1;
-			else
-				inherit_v6 = 1;
-		} else {
-			if (ips[i].afi == AFI_IPV4)
-				has_v4 = 1;
-			else
-				has_v6 = 1;
-		}
-
-	/* Disallow multiple inheritance per type. */
-
-	if ((inherit_v4 && ip->afi == AFI_IPV4) ||
-	    (inherit_v6 && ip->afi == AFI_IPV6) ||
-	    (has_v4 && ip->afi == AFI_IPV4 &&
-	     ip->type == CERT_IP_INHERIT) ||
-	    (has_v6 && ip->afi == AFI_IPV6 &&
-	     ip->type == CERT_IP_INHERIT))
-		return 0;
-
-	/* Check our ranges. */
 
 	for (i = 0; i < num_ips; i++) {
 		if (ips[i].afi != ip->afi)
