@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap_encrypt.c,v 1.28 2026/12/14 20:31:48 mvs Exp $	*/
+/*	$OpenBSD: uvm_swap_encrypt.c,v 1.29 2026/12/16 18:18:45 mvs Exp $	*/
 
 /*
  * Copyright 1999 Niels Provos <provos@citi.umich.edu>
@@ -70,26 +70,19 @@ u_int uvm_swpkeysdeleted = 0;
 
 int swap_encrypt_initialized = 0;
 
+const struct sysctl_bounded_args swap_encrypt_vars[] = {
+	{SWPENC_ENABLE, &uvm_doswapencrypt, 0, 1},
+	{SWPENC_CREATED, &uvm_swpkeyscreated, SYSCTL_INT_READONLY},
+	{SWPENC_DELETED, &uvm_swpkeysdeleted, SYSCTL_INT_READONLY},
+};
+
 int
 swap_encrypt_ctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
     void *newp, size_t newlen)
 {
-	/* all sysctl names at this level are terminal */
-	if (namelen != 1)
-		return (ENOTDIR);		/* overloaded */
-
-	switch (name[0]) {
-	case SWPENC_ENABLE:
-		return (sysctl_int_bounded(oldp, oldlenp, newp, newlen,
-		    &uvm_doswapencrypt, 0, 1));
-	case SWPENC_CREATED:
-		return (sysctl_rdint(oldp, oldlenp, newp, uvm_swpkeyscreated));
-	case SWPENC_DELETED:
-		return (sysctl_rdint(oldp, oldlenp, newp, uvm_swpkeysdeleted));
-	default:
-		return (EOPNOTSUPP);
-	}
-	/* NOTREACHED */
+	return (sysctl_bounded_arr(swap_encrypt_vars,
+	    nitems(swap_encrypt_vars), name, namelen, oldp, oldlenp,
+	    newp, newlen));
 }
 
 void
