@@ -1,4 +1,4 @@
-/*	$OpenBSD: htpasswd.c,v 1.22 2026/12/16 15:22:33 schwarze Exp $ */
+/*	$OpenBSD: htpasswd.c,v 1.23 2026/12/16 16:21:41 schwarze Exp $ */
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
  *
@@ -95,7 +95,7 @@ main(int argc, char** argv)
 		if (line[linelen-1] == '\n')
 			line[linelen-1] = '\0';
 
-		if ((tok = strstr(line, ":")) == NULL)
+		if ((tok = strchr(line, ':')) == NULL)
 			errx(1, "cannot find ':' in input");
 		*tok++ = '\0';
 
