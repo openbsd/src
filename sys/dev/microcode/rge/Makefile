@@ -1,11 +1,11 @@
-# $OpenBSD: Makefile,v 1.1 2026/10/27 01:38:20 kevlo Exp $
+# $OpenBSD: Makefile,v 1.2 2026/12/16 00:50:15 kevlo Exp $
 
 NOPROG=
 NOMAN=
 CC=${HOSTCC}
 
-FIRM=	rge-rtl8125 rge-rtl8125b rge-rtl8125d-1 rge-rtl8125d-2 rge-rtl8126-1 \
-	rge-rtl8126-2 rge-rtl8127
+FIRM=	rge-rtl8125 rge-rtl8125b rge-rtl8125bp rge-rtl8125d-1 rge-rtl8125d-2 \
+	rge-rtl8126-1 rge-rtl8126-2 rge-rtl8127
 
 PROG=	build
 

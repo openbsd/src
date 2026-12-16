@@ -1,4 +1,4 @@
-/*	$OpenBSD: build.c,v 1.1 2026/10/27 01:38:20 kevlo Exp $	*/
+/*	$OpenBSD: build.c,v 1.2 2026/12/16 00:50:15 kevlo Exp $	*/
 
 /*
  * Copyright (c) 2026 Kevin Lo <kevlo@openbsd.org>
@@ -44,8 +44,13 @@ struct chunks chunks_rtl8125b[] = {
 	{ mac_r25b_mcu, &rge_phylen }
 };
 
+struct chunks chunks_rtl8125bp[] = {
+	{ rtl8125bp_mac_bps, &rge_maclen },
+	{ NULL, &rge_phylen }
+};
+
 struct chunks chunks_rtl8125d_1[] = {
-	{ NULL, &rge_maclen },
+	{ rtl8125d_1_mac_bps, &rge_maclen },
 	{ mac_r25d_1_mcu, &rge_phylen }
 };
 
@@ -144,7 +149,15 @@ main(int argc, char *argv[])
 	    nitems(chunks_rtl8125b));
 
 	memset(fh, 0, sizeof(*fh));
-	rge_maclen = 0;
+	rge_maclen = sizeof(rtl8125bp_mac_bps);
+	rge_phylen = 0;
+	fh->rge_maclen = htole32(rge_maclen);
+	fh->rge_phylen = htole32(rge_phylen);
+	write_firmware(RGE_RTL8125BP_FW, fh, sizeof(*fh), chunks_rtl8125bp,
+	    nitems(chunks_rtl8125bp));
+
+	memset(fh, 0, sizeof(*fh));
+	rge_maclen = sizeof(rtl8125d_1_mac_bps);
 	rge_phylen = sizeof(mac_r25d_1_mcu);
 	fh->rge_maclen = htole32(rge_maclen);
 	fh->rge_phylen = htole32(rge_phylen);
