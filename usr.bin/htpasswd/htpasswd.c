@@ -1,4 +1,4 @@
-/*	$OpenBSD: htpasswd.c,v 1.21 2026/12/16 15:06:54 jan Exp $ */
+/*	$OpenBSD: htpasswd.c,v 1.22 2026/12/16 15:22:33 schwarze Exp $ */
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
  *
@@ -173,9 +173,12 @@ main(int argc, char** argv)
 			if ((out = fdopen(fd, "w+")) == NULL)
 				err(1, "cannot open tempfile");
 
-			while (getline(&line, &linesize, in) != -1) {
+			while ((linelen = getline(&line, &linesize, in))
+			    != -1) {
+				if (line[linelen-1] == '\n')
+					line[linelen-1] = '\0';
 				if (strncmp(line, login, loginlen) != 0) {
-					if (fprintf(out, "%s", line) == -1)
+					if (fprintf(out, "%s\n", line) == -1)
 						errx(1, "cannot write to temp "
 						    "file");
 					nag(line);
