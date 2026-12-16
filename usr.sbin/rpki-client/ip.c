@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.53 2026/12/15 13:24:33 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.54 2026/12/16 02:26:30 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -503,6 +503,38 @@ ip_check_range(const char *fn, CBS *min, CBS *max, enum afi afi,
 }
 
 static int
+ip_range_is_prefix(enum afi afi, uint8_t *min, uint8_t *max)
+{
+	int i, j, length;
+	uint8_t mask;
+
+	length = afi_bytes(afi);
+
+	for (i = 0; i < length; i++) {
+		if (min[i] != max[i])
+			break;
+	}
+	for (j = length - 1; j >= 0; j--) {
+		if (min[j] != 0x00 || max[j] != 0xff)
+			break;
+	}
+
+	if (i < j)
+		return 0;
+
+	if (i > j)
+		return 1;
+
+	mask = min[i] ^ max[i];
+
+	/* For a prefix, mask is 2^k - 1: first zeroes, then ones. */
+	if (((mask + 1) & mask) != 0)
+		return 0;
+
+	return (mask & min[i]) == 0 && (mask & max[i]) == mask;
+}
+
+static int
 ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
     size_t count)
 {
@@ -554,10 +586,14 @@ ip_parse_range(const char *fn, CBS *cbs, enum afi afi, struct cert_ip *ips,
 		return 0;
 	}
 
-	/* XXX - check that range is not a prefix. */
-
 	if (memcmp(ip->min, ip->max, length) >= 0) {
 		warnx("%s: RFC 3779, section 2.2.3.9: inverted range", fn);
+		return 0;
+	}
+
+	if (ip_range_is_prefix(afi, ip->min, ip->max)) {
+		warnx("%s: RFC 3779, section 2.2.3.7: prefix encoded as range",
+		    fn);
 		return 0;
 	}
 
