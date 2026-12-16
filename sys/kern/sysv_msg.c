@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_msg.c,v 1.54 2026/11/21 20:07:32 mvs Exp $	*/
+/*	$OpenBSD: sysv_msg.c,v 1.55 2026/12/16 20:29:53 mvs Exp $	*/
 /*	$NetBSD: sysv_msg.c,v 1.19 1996/02/09 19:00:18 christos Exp $	*/
 /*
  * Copyright (c) 2009 Bret S. Lambert <blambert@openbsd.org>
@@ -468,8 +468,11 @@ que_lookup(int id)
 		if (que->que_ix == IPCID_TO_IX(id))
 			break;
 
-	/* don't return queues marked for removal */
-	if (que && que->que_flags & MSGQ_DYING)
+	/*
+	 * Skip queue with changed sequence number or queue marked for removal.
+	 */
+	if (que && (que->msqid_ds.msg_perm.seq != IPCID_TO_SEQ(id) ||
+	    que->que_flags & MSGQ_DYING))
 		return (NULL);
 
 	return (que);
