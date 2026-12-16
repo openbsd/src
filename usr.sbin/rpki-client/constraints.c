@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.11 2026/12/16 14:39:46 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.12 2026/12/16 14:48:51 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -557,7 +557,7 @@ constraints_check_as(const char *fn, struct cert_as *cert,
  * Returns zero on failure, non-zero on success.
  */
 static int
-constraints_check_overlap(const struct cert_ip *ip, const char *fn,
+constraints_check_ip_overlap(const struct cert_ip *ip, const char *fn,
     const struct cert_ip *ips, size_t num_ips)
 {
 	size_t	 i, sz;
@@ -618,7 +618,7 @@ constraints_check_ips(const char *fn, struct cert_ip *cert,
 		return 1;
 
 	if (deny_ips != NULL) {
-		if (!constraints_check_overlap(cert, fn,
+		if (!constraints_check_ip_overlap(cert, fn,
 		    deny_ips, num_deny_ips))
 			return 0;
 	}
