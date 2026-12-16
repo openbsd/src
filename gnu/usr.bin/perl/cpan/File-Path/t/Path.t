@@ -3,7 +3,7 @@
 
 use strict;
 
-use Test::More tests => 167;
+use Test::More tests => 170;
 use Config;
 use Fcntl ':mode';
 use lib './t';
@@ -392,7 +392,7 @@ SKIP: {
     # test bug http://bugs.debian.org/cgi-bin/bugreport.cgi?bug=487319
     skip "Don't need Force_Writeable semantics on $^O", 6
         if grep {$^O eq $_} qw(amigaos dos epoc MSWin32 MacOS os2);
-    skip "Symlinks not available", 6 unless $Config{d_symlink};
+    skip "symlinks not available", 6 unless $Config{d_symlink};
     $dir  = 'bug487319';
     $dir2 = 'bug487319-symlink';
     @created = make_path($dir, {mask => 0700});
@@ -939,6 +939,28 @@ SKIP: {
     is(scalar(@created), 3, "Provide valid 'group' argument: 3 subdirectories created");
 
     cleanup_3_level_subdirs($least_deep);
+}
+
+SKIP: {
+    my $skip_count = 3;
+    skip "getpwuid() and getgrgid() not implemented on Windows", $skip_count
+        if $^O eq 'MSWin32';
+
+    # mkpath() with hashref:  case of valid group
+    my ($least_deep, $next_deepest, $deepest) =
+        create_3_level_subdirs( qw| Dvys8XIayhWF euFzmVgTd6ga WLJCOECVVI6U | );
+    my (@created, $error);
+    # Don't use the first field with no non-digit in it. On Solaris ('') and
+    # Android (undef), that is the password field.
+    my $numeric_gid = (getgrgid( $( ))[2];
+    SKIP: {
+        skip "Could not find a numeric GID", 3
+            unless defined $numeric_gid and $numeric_gid =~ m/^\d+$/;
+        @created = mkpath($deepest, { mode => 0711, group => $numeric_gid, error => \$error });
+        is(scalar(@created), 3, "Provide valid numeric 'group' argument: 3 subdirectories created");
+
+        cleanup_3_level_subdirs($least_deep);
+    }
 }
 
 SKIP: {
