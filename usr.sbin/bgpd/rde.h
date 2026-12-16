@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde.h,v 1.361 2026/12/15 09:36:49 claudio Exp $ */
+/*	$OpenBSD: rde.h,v 1.362 2026/12/16 12:10:53 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Claudio Jeker <claudio@openbsd.org> and
@@ -543,7 +543,7 @@ communities_unref(struct rde_community *comm)
 	if (comm == NULL)
 		return;
 	rdemem.comm_refs--;
-	if (--comm->refcnt == 1)	/* last ref is hold internally */
+	if (--comm->refcnt == 1)	/* last ref is held internally */
 		communities_unlink(comm);
 }
 
