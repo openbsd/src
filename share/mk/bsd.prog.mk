@@ -1,4 +1,4 @@
-#	$OpenBSD: bsd.prog.mk,v 1.86 2026/10/10 22:51:25 deraadt Exp $
+#	$OpenBSD: bsd.prog.mk,v 1.87 2026/12/16 16:26:44 deraadt Exp $
 #	$NetBSD: bsd.prog.mk,v 1.55 1996/04/08 21:19:26 jtc Exp $
 #	@(#)bsd.prog.mk	5.26 (Berkeley) 6/25/91
 
@@ -9,6 +9,11 @@
 .include <bsd.own.mk>
 
 .SUFFIXES: .out .o .c .cc .cpp .C .cxx .y .l .s
+
+# If no special linker options, tell ld.so DF_BIND_NOW
+.if !defined(LDLAZY) && empty(LDFLAGS)
+LDFLAGS+=	-Wl,-znow
+.endif
 
 .if (defined(LDSTATIC) && !defined(STATICPIE)) || defined(NOPIE)
 CFLAGS+=       ${NOPIE_FLAGS}

@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile.bsd-wrapper,v 1.61 2026/08/26 20:37:33 daniel Exp $
+#	$OpenBSD: Makefile.bsd-wrapper,v 1.62 2026/12/16 16:26:44 deraadt Exp $
 
 .include <bsd.own.mk>
 
@@ -14,6 +14,7 @@ CLEANFILES=	src/version.c lib/getdate.c lib/getdate.h \
 		doc/cvsclient.info-1 doc/cvsclient.info-2 doc/cvsclient.info-3
 
 LDFLAGS=${LDSTATIC}
+LDFLAGS+=-Wl,-znow
 
 all:	config.status
 	${MAKE} ${XCFLAGS} LDFLAGS="${LDFLAGS}" all info

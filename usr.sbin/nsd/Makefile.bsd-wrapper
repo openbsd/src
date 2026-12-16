@@ -1,9 +1,10 @@
-#	$OpenBSD: Makefile.bsd-wrapper,v 1.22 2025/09/06 17:43:40 sthen Exp $
+#	$OpenBSD: Makefile.bsd-wrapper,v 1.23 2026/12/16 16:26:44 deraadt Exp $
 
 .include <bsd.own.mk>
 
 BINDIR=		/usr/sbin
 CHROOTDIR=	/var/nsd
+LDFLAGS+=	-Wl,-znow
 
 XCFLAGS=	CC="${CC}" CFLAGS="${CFLAGS} ${COPTS}" LDFLAGS="${LDFLAGS}" \
 		YACC="/usr/bin/yacc"

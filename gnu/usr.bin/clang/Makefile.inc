@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile.inc,v 1.28 2023/11/17 15:46:58 visa Exp $
+# $OpenBSD: Makefile.inc,v 1.29 2026/12/16 16:26:41 deraadt Exp $
 
 CLANG_SRCS?=	${.CURDIR}/../../../llvm/clang
 LLDB_SRCS?=	${.CURDIR}/../../../llvm/lldb
@@ -20,6 +20,7 @@ CXX=		eg++
 
 DEBUG=
 NOPIE=
+LDLAZY=
 
 CLANG_INCLUDES=	-I${CLANG_SRCS}/include
 LLDB_INCLUDES=	-I${LLDB_SRCS}/include \
