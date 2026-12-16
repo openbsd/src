@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.187 2026/12/14 22:11:06 armani Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.188 2026/12/16 06:57:33 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -75,6 +75,13 @@ static struct server_config	*server_by_host_header(struct server_request *,
 static int			 server_http_header_rules(
     struct server_request *,
     struct server_config *);
+static int			 http_is_tchar(unsigned char);
+static int			 http_is_token(const char *);
+static int			 http_is_field_value(const char *, int);
+static char			*http_trim_ows(char *);
+static int			 http_is_content_length(const char *);
+static int			 server_http_validate(struct server_request *,
+    const char **);
 
 static struct http_method	 http_methods[] = HTTP_METHODS;
 static struct http_error	 http_errors[] = HTTP_ERRORS;
@@ -287,6 +294,112 @@ server_match_header_rule(struct server_config *srv_conf,
 	return (NULL);
 }
 
+/* RFC 9110 5.6.2: tchar */
+static int
+http_is_tchar(unsigned char c)
+{
+	return (c != '\0' &&
+	    (isalnum(c) || strchr("!#$%&'*+-.^_`|~", c) != NULL));
+}
+
+/* RFC 9110 5.6.2: token, as in a field name (5.1), no UTF-8 */
+static int
+http_is_token(const char *s)
+{
+	const unsigned char	*p = (const unsigned char *)s;
+
+	if (*p == '\0')
+		return (0);
+	for (; *p != '\0'; p++)
+		if (!http_is_tchar(*p))
+			return (0);
+	return (1);
+}
+
+/*
+ * RFC 9110 5.5: a field value has no CTL, HTAB is allowed if htab is set.
+ * Bytes from 0x80 (obs-text) are opaque data.
+ */
+static int
+http_is_field_value(const char *value, int htab)
+{
+	const unsigned char	*p = (const unsigned char *)value;
+
+	for (; *p != '\0'; p++)
+		/* C0 (RFC 5234 B.1) and DEL */
+		if ((*p < 0x20 && !(*p == '\t' && htab)) || *p == 0x7f)
+			return (0);
+	return (1);
+}
+
+/* Strip leading and trailing optional whitespace (RFC 9110 5.6.3) */
+static char *
+http_trim_ows(char *value)
+{
+	size_t	 len;
+
+	value += strspn(value, " \t");
+	len = strlen(value);
+	while (len > 0 && (value[len - 1] == ' ' || value[len - 1] == '\t'))
+		value[--len] = '\0';
+	return (value);
+}
+
+/* RFC 9110 8.6: 1*DIGIT */
+static int
+http_is_content_length(const char *value)
+{
+	/* strtonum(3) would also take whitespace and a sign */
+	return (*value != '\0' && value[strspn(value, "0123456789")] == '\0');
+}
+
+/*
+ * Checks of the whole request header, after the empty line. The single lines
+ * were checked while parsing. Returns 0 or the status code to reject the
+ * request with.
+ */
+static int
+server_http_validate(struct server_request *req, const char **msg)
+{
+	struct http_descriptor	*desc = req->req_desc;
+	struct kv		 key, *host;
+	int			 http11;
+
+	*msg = "malformed";
+
+	if (desc->http_method == HTTP_METHOD_NONE) {
+		*msg = "no method";
+		return (406);
+	}
+
+	http11 = desc->http_version != NULL &&
+	    strcmp(desc->http_version, "HTTP/1.1") == 0;
+
+	/*
+	 * RFC 9112 sections 6.1 and 6.3 forbid sending Content-Length with
+	 * Transfer-Encoding and identify this framing ambiguity as request
+	 * smuggling input. httpd is an origin server, so reject it.
+	 */
+	if (desc->http_chunked && desc->http_cl)
+		return (400);
+
+	/* RFC 9112 6.1: Transfer-Encoding in HTTP/1.0 is faulty framing */
+	if (desc->http_chunked && !http11)
+		return (400);
+
+	/* Multiple Host headers are not allowed (RFC 9112 3.2) */
+	key.kv_key = "Host";
+	host = kv_find(&desc->http_headers, &key);
+	if (host != NULL && !TAILQ_EMPTY(&host->kv_children))
+		return (400);
+
+	/* A client MUST send a Host header field in all HTTP/1.1 */
+	if (host == NULL && http11)
+		return (400);
+
+	return (0);
+}
+
 void
 server_read_http(struct bufferevent *bev, void *arg)
 {
@@ -298,7 +411,7 @@ server_read_http(struct bufferevent *bev, void *arg)
 	const char		*errstr;
 	char			*http_version, *query;
 	size_t			 size, linelen;
-	int			 version;
+	int			 version, code;
 	struct kv		*hdr = NULL;
 
 	getmonotime(&clt->clt_tv_last);
@@ -333,6 +446,12 @@ server_read_http(struct bufferevent *bev, void *arg)
 			break;
 		}
 
+		/* A NUL byte would cut the line short (RFC 9110 5.5) */
+		if (strlen(line) != linelen) {
+			server_abort_http(req, 400, "malformed");
+			goto abort;
+		}
+
 		/*
 		 * An empty line indicates the end of the request.
 		 * libevent already stripped the \r\n for us.
@@ -355,13 +474,21 @@ server_read_http(struct bufferevent *bev, void *arg)
 		 * The first line is the GET/POST/PUT/... request,
 		 * subsequent lines are HTTP headers.
 		 */
-		if (++clt->clt_line == 1)
+		if (++clt->clt_line == 1) {
+			/* No CTL, also no lone CR or LF (RFC 9112 2.2, 3) */
+			if (!http_is_field_value(key, 0)) {
+				server_abort_http(req, 400, "malformed");
+				goto abort;
+			}
 			value = strchr(key, ' ');
-		else if (*key == ' ' || *key == '\t') {
+		} else if (*key == ' ' || *key == '\t') {
 			/*
 			 * RFC 9112 section 5.2 permits unconditional rejection
 			 */
 			server_abort_http(req, 400, "malformed");
+			goto abort;
+		} else if (clt->clt_line > SERVER_MAXHEADERS + 1) {
+			server_abort_http(req, 431, "too many header fields");
 			goto abort;
 		} else {
 			value = strchr(key, ':');
@@ -374,7 +501,16 @@ server_read_http(struct bufferevent *bev, void *arg)
 
 		if (*value == ':') {
 			*value++ = '\0';
-			value += strspn(value, " \t\r\n");
+			/*
+			 * The name is a token without whitespace before the
+			 * colon (RFC 9112 5.1), the value has no CTL but HTAB.
+			 */
+			if (!http_is_token(key) ||
+			    !http_is_field_value(value, 1)) {
+				server_abort_http(req, 400, "malformed");
+				goto abort;
+			}
+			value = http_trim_ows(value);
 		} else {
 			*value++ = '\0';
 		}
@@ -444,23 +580,38 @@ server_read_http(struct bufferevent *bev, void *arg)
 		    strcasecmp("Content-Length", key) == 0) {
 			/*
 			 * Need to read data from the client after the
-			 * HTTP header.
-			 * XXX What about non-standard clients not using
-			 * the carriage return? And some browsers seem to
-			 * include the line length in the content-length.
+			 * HTTP header. Reject a repeated Content-Length,
+			 * as RFC 9112 6.3 permits, its body length is
+			 * ambiguous.
 			 */
+			if (desc->http_cl || !http_is_content_length(value)) {
+				server_abort_http(req, 400, "malformed");
+				goto abort;
+			}
 			clt->clt_toread = strtonum(value, 0, LLONG_MAX,
 			    &errstr);
 			if (errstr) {
-				server_abort_http(req, 500, errstr);
+				server_abort_http(req, 400, errstr);
 				goto abort;
 			}
 			desc->http_cl = 1;
-		}
-
-		if (strcasecmp("Transfer-Encoding", key) == 0 &&
-		    strcasecmp("chunked", value) == 0)
+		} else if (strcasecmp("Transfer-Encoding", key) == 0) {
+			/*
+			 * Only a single chunked coding is supported. A
+			 * server should answer 501 to any other coding
+			 * (RFC 9112 6.1).
+			 */
+			if (desc->http_chunked) {
+				server_abort_http(req, 400, "malformed");
+				goto abort;
+			}
+			if (strcasecmp("chunked", value) != 0) {
+				server_abort_http(req, 501,
+				    "transfer coding not implemented");
+				goto abort;
+			}
 			desc->http_chunked = 1;
+		}
 
 		if (clt->clt_line != 1) {
 			if ((hdr = kv_add(&desc->http_headers, key,
@@ -473,19 +624,8 @@ server_read_http(struct bufferevent *bev, void *arg)
 		free(line);
 	}
 	if (clt->clt_headersdone) {
-		if (desc->http_method == HTTP_METHOD_NONE) {
-			server_abort_http(req, 406, "no method");
-			return;
-		}
-
-		/*
-		 * RFC 9112 sections 6.1 and 6.3 forbid sending
-		 * Content-Length with Transfer-Encoding and identify
-		 * this framing ambiguity as request smuggling input.
-		 * httpd is an origin server, so reject it.
-		 */
-		if (desc->http_chunked && desc->http_cl) {
-			server_abort_http(req, 400, "malformed");
+		if ((code = server_http_validate(req, &errstr)) != 0) {
+			server_abort_http(req, code, errstr);
 			return;
 		}
 
@@ -1472,17 +1612,11 @@ server_response(struct httpd *httpd, struct server_request *req)
 	if (desc->http_path == NULL)
 		goto fail;
 
-	/* Multiple Host headers are not allowed (RFC 9112 3.2) */
+	/* A single Host, if HTTP/1.1, see server_http_validate() */
 	key.kv_key = "Host";
-	if ((host = kv_find(&desc->http_headers, &key)) != NULL &&
-	    !TAILQ_EMPTY(&host->kv_children))
-		goto fail;
+	host = kv_find(&desc->http_headers, &key);
 
 	http11 = (strcmp(desc->http_version, "HTTP/1.1") == 0);
-
-	/* A client MUST send a Host header field in all HTTP/1.1 */
-	if (host == NULL && http11)
-		goto fail;
 
 	/*
 	 * Clients may send the full URL (GET http://host/path),

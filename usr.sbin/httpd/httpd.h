@@ -1,4 +1,4 @@
-/*	$OpenBSD: httpd.h,v 1.205 2026/12/14 22:11:06 armani Exp $	*/
+/*	$OpenBSD: httpd.h,v 1.206 2026/12/16 06:57:33 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -77,6 +77,7 @@
 #define SERVER_CACHESIZE	-1	/* use default size */
 #define SERVER_NUMPROC		3
 #define SERVER_MAXHEADERLENGTH	8192
+#define SERVER_MAXHEADERS	100
 #define SERVER_MAXREQUESTS	100	/* max requests per connection */
 #define SERVER_MAXREQUESTBODY	1048576	/* 1M */
 #define SERVER_BACKLOG		10
