@@ -1,4 +1,4 @@
-/*	$OpenBSD: htpasswd.c,v 1.20 2026/08/30 12:29:37 jsg Exp $ */
+/*	$OpenBSD: htpasswd.c,v 1.21 2026/12/16 15:06:54 jan Exp $ */
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
  *
@@ -91,7 +91,9 @@ main(int argc, char** argv)
 
 		if ((linelen = getline(&line, &linesize, stdin)) == -1)
 			err(1, "cannot read login:password from stdin");
-		line[linelen-1] = '\0';
+
+		if (line[linelen-1] == '\n')
+			line[linelen-1] = '\0';
 
 		if ((tok = strstr(line, ":")) == NULL)
 			errx(1, "cannot find ':' in input");
@@ -171,8 +173,7 @@ main(int argc, char** argv)
 			if ((out = fdopen(fd, "w+")) == NULL)
 				err(1, "cannot open tempfile");
 
-			while ((linelen = getline(&line, &linesize, in))
-			    != -1) {
+			while (getline(&line, &linesize, in) != -1) {
 				if (strncmp(line, login, loginlen) != 0) {
 					if (fprintf(out, "%s", line) == -1)
 						errx(1, "cannot write to temp "
@@ -192,8 +193,7 @@ main(int argc, char** argv)
 				err(1, "cannot seek in temp file");
 			if (ftruncate(fileno(in), 0) == -1)
 				err(1, "cannot truncate password file");
-			while ((linelen = getline(&line, &linesize, out))
-			    != -1)
+			while (getline(&line, &linesize, out) != -1)
 				if (fprintf(in, "%s", line) == -1)
 					errx(1, "cannot write to password "
 					    "file");
