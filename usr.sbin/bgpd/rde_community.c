@@ -1,4 +1,4 @@
-/*	$OpenBSD: rde_community.c,v 1.27 2026/08/30 23:43:22 jsg Exp $ */
+/*	$OpenBSD: rde_community.c,v 1.28 2026/12/16 19:45:15 claudio Exp $ */
 
 /*
  * Copyright (c) 2019 Claudio Jeker <claudio@openbsd.org>
@@ -215,6 +215,57 @@ mask_match(struct community *a, struct community *b, struct community *m)
 	return 0;
 }
 
+/* grow array to hold at least howmany extra entries */
+static void
+grow_community(struct rde_community *comm, int howmany)
+{
+	struct community *new;
+	int newsize;
+
+	if (howmany < 0 || howmany > INT_MAX - comm->nentries)
+		fatalx("%s: invalid argument", __func__);
+	if (comm->size - comm->nentries >= howmany)
+		return;
+
+	newsize = bin_of_communities(comm->nentries + howmany);
+
+	if ((new = reallocarray(comm->communities, newsize,
+	    sizeof(*new))) == NULL)
+		fatal(__func__);
+	memset(&new[comm->size], 0, sizeof(*new) * (newsize - comm->size));
+	comm->communities = new;
+	comm->size = newsize;
+}
+
+/* bulk add a community, needs to call finalize_community at the end */
+static void
+append_community(struct rde_community *comm, const struct community *c)
+{
+	if (comm->size - comm->nentries < 1)
+		fatalx("append_community overflow");
+	comm->communities[comm->nentries++] = *c;
+	comm->flags |= PARTIAL_DIRTY;
+}
+
+/* sort and dedup community array after bulk insertion */
+static void
+finalize_community(struct rde_community *comm)
+{
+	int i, j;
+
+	/* sort then ... */
+	qsort(comm->communities, comm->nentries,
+	    sizeof(comm->communities[0]), fast_match);
+	/* ... drop duplicates */
+	for (i = 1, j = 1; i < comm->nentries; i++) {
+		if (fast_match(&comm->communities[j - 1],
+		    &comm->communities[i]) == 0)
+			continue;
+		comm->communities[j++] = comm->communities[i];
+	}
+	comm->nentries = j;
+}
+
 /*
  * Insert a community keeping the list sorted. Don't add if already present.
  */
@@ -224,18 +275,7 @@ insert_community(struct rde_community *comm, const struct community *c)
 	int l;
 	int r;
 
-	if (comm->nentries + 1 > comm->size) {
-		struct community *new;
-		int newsize = bin_of_communities(comm->nentries + 1);
-
-		if ((new = reallocarray(comm->communities, newsize,
-		    sizeof(*new))) == NULL)
-			fatal(__func__);
-		memset(&new[comm->size], 0,
-		    sizeof(*new) * (newsize - comm->size));
-		comm->communities = new;
-		comm->size = newsize;
-	}
+	grow_community(comm, 1);
 
 	/* XXX can be made faster by binary search */
 	for (l = 0; l < comm->nentries; l++) {
@@ -442,15 +482,18 @@ community_add(struct rde_community *comm, int flags, struct ibuf *buf)
 	if (flags & ATTR_PARTIAL)
 		comm->flags |= PARTIAL_COMMUNITIES;
 
+	grow_community(comm, ibuf_size(buf) / 4);
+
 	while (ibuf_size(buf) > 0) {
 		if (ibuf_get_n16(buf, &data1) == -1 ||
 		    ibuf_get_n16(buf, &data2) == -1)
 			return -1;
 		set.data1 = data1;
 		set.data2 = data2;
-		insert_community(comm, &set);
+		append_community(comm, &set);
 	}
 
+	finalize_community(comm);
 	return 0;
 }
 
@@ -465,14 +508,17 @@ community_large_add(struct rde_community *comm, int flags, struct ibuf *buf)
 	if (flags & ATTR_PARTIAL)
 		comm->flags |= PARTIAL_LARGE_COMMUNITIES;
 
+	grow_community(comm, ibuf_size(buf) / 12);
+
 	while (ibuf_size(buf) > 0) {
 		if (ibuf_get_n32(buf, &set.data1) == -1 ||
 		    ibuf_get_n32(buf, &set.data2) == -1 ||
 		    ibuf_get_n32(buf, &set.data3) == -1)
 			return -1;
-		insert_community(comm, &set);
+		append_community(comm, &set);
 	}
 
+	finalize_community(comm);
 	return 0;
 }
 
@@ -489,6 +535,8 @@ community_ext_add(struct rde_community *comm, int flags, int ebgp,
 
 	if (flags & ATTR_PARTIAL)
 		comm->flags |= PARTIAL_EXT_COMMUNITIES;
+
+	grow_community(comm, ibuf_size(buf) / 8);
 
 	while (ibuf_size(buf) > 0) {
 		if (ibuf_get_n64(buf, &c) == -1)
@@ -514,9 +562,10 @@ community_ext_add(struct rde_community *comm, int flags, int ebgp,
 		}
 		set.data3 = c >> 48;
 
-		insert_community(comm, &set);
+		append_community(comm, &set);
 	}
 
+	finalize_community(comm);
 	return 0;
 }
 
