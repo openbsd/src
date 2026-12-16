@@ -1,4 +1,4 @@
-/*	$OpenBSD: dt_prov_static.c,v 1.26 2025/07/21 20:36:41 bluhm Exp $ */
+/*	$OpenBSD: dt_prov_static.c,v 1.27 2026/12/16 18:21:59 chris Exp $ */
 
 /*
  * Copyright (c) 2019 Martin Pieuchot <mpi@openbsd.org>
@@ -216,7 +216,7 @@ dt_prov_static_hook(struct dt_provider *dtpv, ...)
 {
 	struct dt_probe *dtp;
 	struct dt_pcb *dp;
-	uintptr_t args[5];
+	uintptr_t args[5] = { 0 };
 	va_list ap;
 	int i;
 
