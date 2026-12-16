@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.350 2026/12/15 12:19:06 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.351 2026/12/16 14:39:46 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -775,20 +775,14 @@ enum rtype	 cms_rtype_from_der(const char *, const unsigned char *,
 
 /* Work with RFC 3779 IP addresses, prefixes, ranges. */
 
-int		 ip_addr_afi_parse(const char *, const ASN1_OCTET_STRING *,
-		    enum afi *);
-int		 ip_addr_parse(const ASN1_BIT_STRING *,
-		    enum afi, const char *, struct ip_addr *);
+int		 ip_addr_check_covered(enum afi, const unsigned char *,
+		    const unsigned char *, const struct cert_ip *, size_t);
+int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
+		    struct cert_ip **, size_t *);
 void		 ip_addr_print(const struct ip_addr *, enum afi, char *,
 		    size_t);
 void		 ip_addr_prefix_print(const struct cert_ip *, char *, size_t);
-int		 ip_addr_check_overlap(const struct cert_ip *,
-		    const char *, const struct cert_ip *, size_t);
-int		 ip_addr_check_covered(enum afi, const unsigned char *,
-		    const unsigned char *, const struct cert_ip *, size_t);
 void		 ip_warn(const char *, const char *, const struct cert_ip *);
-int		 ip_addrblocks_parse(const char *, const uint8_t *, size_t,
-		    struct cert_ip **, size_t *);
 
 /* Work with RFC 3779 AS numbers, ranges. */
 

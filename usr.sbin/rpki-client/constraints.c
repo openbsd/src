@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.10 2026/12/11 15:38:20 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.11 2026/12/16 14:39:46 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -551,6 +551,63 @@ constraints_check_as(const char *fn, struct cert_as *cert,
 	return 1;
 }
 
+/*
+ * Chech that "ip" doesn't overlap with any address or range in the "ips" array.
+ * This is defined by RFC 3779 section 2.2.3.6.
+ * Returns zero on failure, non-zero on success.
+ */
+static int
+constraints_check_overlap(const struct cert_ip *ip, const char *fn,
+    const struct cert_ip *ips, size_t num_ips)
+{
+	size_t	 i, sz;
+	int	 inherit_v4 = 0, inherit_v6 = 0;
+	int	 has_v4 = 0, has_v6 = 0;
+
+	/*
+	 * FIXME: cache this by having a flag on the cert_ip, else we're
+	 * going to need to do a lot of scanning for big allocations.
+	 */
+
+	sz = afi_bytes(ip->afi);
+
+	for (i = 0; i < num_ips; i++)
+		if (ips[i].type == CERT_IP_INHERIT) {
+			if (ips[i].afi == AFI_IPV4)
+				inherit_v4 = 1;
+			else
+				inherit_v6 = 1;
+		} else {
+			if (ips[i].afi == AFI_IPV4)
+				has_v4 = 1;
+			else
+				has_v6 = 1;
+		}
+
+	/* Disallow multiple inheritance per type. */
+
+	if ((inherit_v4 && ip->afi == AFI_IPV4) ||
+	    (inherit_v6 && ip->afi == AFI_IPV6) ||
+	    (has_v4 && ip->afi == AFI_IPV4 &&
+	     ip->type == CERT_IP_INHERIT) ||
+	    (has_v6 && ip->afi == AFI_IPV6 &&
+	     ip->type == CERT_IP_INHERIT))
+		return 0;
+
+	/* Check our ranges. */
+
+	for (i = 0; i < num_ips; i++) {
+		if (ips[i].afi != ip->afi)
+			continue;
+		if (memcmp(ips[i].max, ip->min, sz) < 0 ||
+		    memcmp(ips[i].min, ip->max, sz) > 0)
+			continue;
+		return 0;
+	}
+
+	return 1;
+}
+
 static int
 constraints_check_ips(const char *fn, struct cert_ip *cert,
     const struct cert_ip *allow_ips, size_t num_allow_ips,
@@ -561,7 +618,8 @@ constraints_check_ips(const char *fn, struct cert_ip *cert,
 		return 1;
 
 	if (deny_ips != NULL) {
-		if (!ip_addr_check_overlap(cert, fn, deny_ips, num_deny_ips))
+		if (!constraints_check_overlap(cert, fn,
+		    deny_ips, num_deny_ips))
 			return 0;
 	}
 	if (allow_ips != NULL) {

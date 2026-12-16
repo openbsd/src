@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.56 2026/12/14 13:42:27 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.57 2026/12/16 14:39:46 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -18,6 +18,8 @@
 #include <sys/queue.h>
 #include <sys/socket.h>
 #include <sys/tree.h>
+
+#include <arpa/inet.h>
 
 #include <assert.h>
 #include <err.h>
@@ -1101,6 +1103,95 @@ parse_manifeststate(const char *fn, struct ccr *ccr, const ManifestState *state)
 	return rc;
 }
 
+/*
+ * Parse an IP address family and reject all but IPv4 and IPv6.
+ * Return zero on failure, non-zero on success.
+ */
+static int
+ccr_parse_afi(const char *fn, const ASN1_OCTET_STRING *astr, enum afi *afi)
+{
+	const unsigned char *buf;
+	int len;
+	uint16_t v;
+
+	buf = ASN1_STRING_get0_data(astr);
+	len = ASN1_STRING_length(astr);
+
+	if (len == 3) {
+		warnx("%s: SAFI not allowed", fn);
+		return 0;
+	}
+	if (len != sizeof(v)) {
+		warnx("%s: invalid AFI length, want 2, have %d", fn, len);
+		return 0;
+	}
+
+	memcpy(&v, buf, sizeof(v));
+	v = ntohs(v);
+
+	/* Only accept IPv4 and IPv6 AFIs. */
+
+	if (v != AFI_IPV4 && v != AFI_IPV6) {
+		warnx("%s: only AFI for IPV4 (1) and IPV6 (2) allowed: "
+		    "have %hd", fn, v);
+		return 0;
+	}
+
+	*afi = v;
+	return 1;
+}
+
+/*
+ * Parse an IP address, RFC 3779, 2.2.3.8.
+ * Return zero on failure, non-zero on success.
+ */
+static int
+ccr_parse_addr(const ASN1_BIT_STRING *abs,
+    enum afi afi, const char *fn, struct ip_addr *addr)
+{
+	const unsigned char *data;
+	size_t length;
+	int unused = 0;
+
+	data = ASN1_STRING_get0_data(abs);
+
+	if (!ASN1_BIT_STRING_get_length(abs, &length, &unused)) {
+		warnx("%s: invalid bit string in IP address", fn);
+		return 0;
+	}
+
+	if (length == 0 && unused != 0) {
+		warnx("%s: RFC 3779 section 2.2.3.8: "
+		    "unused bit count must be zero if length is zero", fn);
+		return 0;
+	}
+
+	/*
+	 * Check that the unused bits are set to zero.
+	 * If we don't do this, stray bits will corrupt our composition
+	 * of the [minimum] address ranges.
+	 */
+
+	if (length != 0 && (data[length - 1] & ((1 << unused) - 1))) {
+		warnx("%s: RFC 3779 section 2.2.3.8: "
+		    "unused bits must be set to zero", fn);
+		return 0;
+	}
+
+	/* Limit possible sizes of addresses. */
+
+	if (length > afi_bytes(afi)) {
+		warnx("%s: RFC 3779 section 2.2.3.8: "
+		    "IP address too long", fn);
+		return 0;
+	}
+
+	memset(addr, 0, sizeof(struct ip_addr));
+	addr->prefixlen = length * 8 - unused;
+	memcpy(addr->addr, data, length);
+	return 1;
+}
+
 static int
 parse_roa_addresses(const char *fn, struct ccr *ccr, uint32_t asid, enum afi afi,
     const STACK_OF(ROAIPAddress) *addrs)
@@ -1125,7 +1216,7 @@ parse_roa_addresses(const char *fn, struct ccr *ccr, uint32_t asid, enum afi afi
 		vrp->asid = asid;
 		vrp->afi = afi;
 
-		if (!ip_addr_parse(r->address, afi, fn, &vrp->addr)) {
+		if (!ccr_parse_addr(r->address, afi, fn, &vrp->addr)) {
 			warnx("%s: invalid address in ROAPayload", fn);
 			goto out;
 		}
@@ -1187,7 +1278,7 @@ parse_roa_ipaddrb(const char *fn, struct ccr *ccr, uint32_t asid,
 	for (i = 0; i < ipb_num; i++) {
 		ripaf = sk_ROAIPAddressFamily_value(ipaddrblocks, i);
 
-		if (!ip_addr_afi_parse(fn, ripaf->addressFamily, &afi)) {
+		if (!ccr_parse_afi(fn, ripaf->addressFamily, &afi)) {
 			warnx("%s: invalid afi for AS %u", fn, asid);
 			goto out;
 		}

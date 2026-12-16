@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip.c,v 1.54 2026/12/16 02:26:30 tb Exp $ */
+/*	$OpenBSD: ip.c,v 1.55 2026/12/16 14:39:46 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -20,6 +20,8 @@
 
 #include <assert.h>
 #include <err.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -27,47 +29,6 @@
 #include "bytestring.h"
 #include "extern.h"
 #include "rpki-der.h"
-
-/*
- * Parse an IP address family.
- * This is defined in different places in the ROA/X509 standards, but
- * it's the same thing.
- * We prohibit all but IPv4 and IPv6, without SAFI.
- * Return zero on failure, non-zero on success.
- */
-int
-ip_addr_afi_parse(const char *fn, const ASN1_OCTET_STRING *astr, enum afi *afi)
-{
-	const unsigned char *buf;
-	int len;
-	uint16_t v;
-
-	buf = ASN1_STRING_get0_data(astr);
-	len = ASN1_STRING_length(astr);
-
-	if (len == 3) {
-		warnx("%s: SAFI not allowed", fn);
-		return 0;
-	}
-	if (len != sizeof(v)) {
-		warnx("%s: invalid AFI length, want 2, have %d", fn, len);
-		return 0;
-	}
-
-	memcpy(&v, buf, sizeof(v));
-	v = ntohs(v);
-
-	/* Only accept IPv4 and IPv6 AFIs. */
-
-	if (v != AFI_IPV4 && v != AFI_IPV6) {
-		warnx("%s: only AFI for IPV4 (1) and IPV6 (2) allowed: "
-		    "have %hd", fn, v);
-		return 0;
-	}
-
-	*afi = v;
-	return 1;
-}
 
 /*
  * See if a given IP prefix is covered by the IP prefixes or ranges
@@ -97,200 +58,6 @@ ip_addr_check_covered(enum afi afi,
 	}
 
 	return -1;
-}
-
-/*
- * Given a newly-parsed IP address or range "ip", make sure that "ip"
- * does not overlap with any addresses or ranges in the "ips" array.
- * This is defined by RFC 3779 section 2.2.3.6.
- * Returns zero on failure, non-zero on success.
- */
-int
-ip_addr_check_overlap(const struct cert_ip *ip, const char *fn,
-    const struct cert_ip *ips, size_t num_ips)
-{
-	size_t	 i, sz;
-	int	 inherit_v4 = 0, inherit_v6 = 0;
-	int	 has_v4 = 0, has_v6 = 0;
-
-	/*
-	 * FIXME: cache this by having a flag on the cert_ip, else we're
-	 * going to need to do a lot of scanning for big allocations.
-	 */
-
-	sz = afi_bytes(ip->afi);
-
-	for (i = 0; i < num_ips; i++)
-		if (ips[i].type == CERT_IP_INHERIT) {
-			if (ips[i].afi == AFI_IPV4)
-				inherit_v4 = 1;
-			else
-				inherit_v6 = 1;
-		} else {
-			if (ips[i].afi == AFI_IPV4)
-				has_v4 = 1;
-			else
-				has_v6 = 1;
-		}
-
-	/* Disallow multiple inheritance per type. */
-
-	if ((inherit_v4 && ip->afi == AFI_IPV4) ||
-	    (inherit_v6 && ip->afi == AFI_IPV6) ||
-	    (has_v4 && ip->afi == AFI_IPV4 &&
-	     ip->type == CERT_IP_INHERIT) ||
-	    (has_v6 && ip->afi == AFI_IPV6 &&
-	     ip->type == CERT_IP_INHERIT))
-		return 0;
-
-	/* Check our ranges. */
-
-	for (i = 0; i < num_ips; i++) {
-		if (ips[i].afi != ip->afi)
-			continue;
-		if (memcmp(ips[i].max, ip->min, sz) < 0 ||
-		    memcmp(ips[i].min, ip->max, sz) > 0)
-			continue;
-		return 0;
-	}
-
-	return 1;
-}
-
-/*
- * Parse an IP address, RFC 3779, 2.2.3.8.
- * Return zero on failure, non-zero on success.
- */
-int
-ip_addr_parse(const ASN1_BIT_STRING *abs,
-    enum afi afi, const char *fn, struct ip_addr *addr)
-{
-	const unsigned char *data;
-	size_t length;
-	int unused = 0;
-
-	data = ASN1_STRING_get0_data(abs);
-
-	if (!ASN1_BIT_STRING_get_length(abs, &length, &unused)) {
-		warnx("%s: invalid bit string in IP address", fn);
-		return 0;
-	}
-
-	if (length == 0 && unused != 0) {
-		warnx("%s: RFC 3779 section 2.2.3.8: "
-		    "unused bit count must be zero if length is zero", fn);
-		return 0;
-	}
-
-	/*
-	 * Check that the unused bits are set to zero.
-	 * If we don't do this, stray bits will corrupt our composition
-	 * of the [minimum] address ranges.
-	 */
-
-	if (length != 0 && (data[length - 1] & ((1 << unused) - 1))) {
-		warnx("%s: RFC 3779 section 2.2.3.8: "
-		    "unused bits must be set to zero", fn);
-		return 0;
-	}
-
-	/* Limit possible sizes of addresses. */
-
-	if (length > afi_bytes(afi)) {
-		warnx("%s: RFC 3779 section 2.2.3.8: "
-		    "IP address too long", fn);
-		return 0;
-	}
-
-	memset(addr, 0, sizeof(struct ip_addr));
-	addr->prefixlen = length * 8 - unused;
-	memcpy(addr->addr, data, length);
-	return 1;
-}
-
-/*
- * Convert a ip_addr into a NUL-terminated CIDR notation string
- * conforming to RFC 4632 or 4291.
- * The size of the buffer must be at least 64 (inclusive).
- */
-void
-ip_addr_print(const struct ip_addr *addr,
-    enum afi afi, char *buf, size_t bufsz)
-{
-	char ipbuf[INET6_ADDRSTRLEN];
-	int ret, af;
-
-	switch (afi) {
-	case AFI_IPV4:
-		af = AF_INET;
-		break;
-	case AFI_IPV6:
-		af = AF_INET6;
-		break;
-	default:
-		errx(1, "unsupported address family identifier");
-	}
-
-	if (inet_ntop(af, addr->addr, ipbuf, sizeof(ipbuf)) == NULL)
-		err(1, "inet_ntop");
-	ret = snprintf(buf, bufsz, "%s/%hhu", ipbuf, addr->prefixlen);
-	if (ret < 0 || (size_t)ret >= bufsz)
-		err(1, "malformed IP address");
-}
-
-void
-ip_addr_prefix_print(const struct cert_ip *ip, char *buf, size_t bufsz)
-{
-	struct ip_addr addr;
-
-	memcpy(&addr.addr, ip->min, sizeof(addr.addr));
-	addr.prefixlen = ip->prefixlen;
-	ip_addr_print(&addr, ip->afi, buf, bufsz);
-}
-
-/*
- * Convert a ip_addr into a NUL-terminated range notation string.
- * The size of the buffer must be at least 95 (inclusive).
- */
-static void
-ip_addr_range_print(const struct cert_ip *ip, char *buf, size_t bufsz)
-{
-	char min[INET6_ADDRSTRLEN], max[INET6_ADDRSTRLEN];
-	int ret, af;
-
-	af = ip->afi == AFI_IPV4 ? AF_INET : AF_INET6;
-
-	if (inet_ntop(af, ip->min, min, sizeof(min)) == NULL)
-		err(1, "inet_ntop");
-	if (inet_ntop(af, ip->max, max, sizeof(max)) == NULL)
-		err(1, "inet_ntop");
-
-	ret = snprintf(buf, bufsz, "%s--%s", min, max);
-	if (ret < 0 || (size_t)ret >= bufsz)
-		err(1, "malformed IP address");
-}
-
-void
-ip_warn(const char *fn, const char *msg, const struct cert_ip *ip)
-{
-	char buf[128];
-
-	switch (ip->type) {
-	case CERT_IP_ADDR:
-		ip_addr_prefix_print(ip, buf, sizeof(buf));
-		warnx("%s: %s: %s", fn, msg, buf);
-		break;
-	case CERT_IP_RANGE:
-		ip_addr_range_print(ip, buf, sizeof(buf));
-		warnx("%s: %s: %s", fn, msg, buf);
-		break;
-	case CERT_IP_INHERIT:
-		warnx("%s: %s: IP (inherit)", fn, msg);
-		break;
-	default:
-		warnx("%s: corrupt cert", fn);
-		break;
-	}
 }
 
 static int
@@ -850,4 +617,89 @@ ip_addrblocks_parse(const char *fn, const uint8_t *der, size_t len,
 	free(ips);
 
 	return rc;
+}
+
+/*
+ * Convert an ip_addr into a NUL-terminated CIDR notation string
+ * conforming to RFC 4632 or 4291.
+ * The size of the buffer must be at least 64 (inclusive).
+ */
+void
+ip_addr_print(const struct ip_addr *addr,
+    enum afi afi, char *buf, size_t bufsz)
+{
+	char ipbuf[INET6_ADDRSTRLEN];
+	int ret, af;
+
+	switch (afi) {
+	case AFI_IPV4:
+		af = AF_INET;
+		break;
+	case AFI_IPV6:
+		af = AF_INET6;
+		break;
+	default:
+		errx(1, "unsupported address family identifier");
+	}
+
+	if (inet_ntop(af, addr->addr, ipbuf, sizeof(ipbuf)) == NULL)
+		err(1, "inet_ntop");
+	ret = snprintf(buf, bufsz, "%s/%hhu", ipbuf, addr->prefixlen);
+	if (ret < 0 || (size_t)ret >= bufsz)
+		err(1, "malformed IP address");
+}
+
+void
+ip_addr_prefix_print(const struct cert_ip *ip, char *buf, size_t bufsz)
+{
+	struct ip_addr addr;
+
+	memcpy(&addr.addr, ip->min, sizeof(addr.addr));
+	addr.prefixlen = ip->prefixlen;
+	ip_addr_print(&addr, ip->afi, buf, bufsz);
+}
+
+/*
+ * Convert an ip_addr into a NUL-terminated range notation string.
+ * The size of the buffer must be at least 95 (inclusive).
+ */
+static void
+ip_addr_range_print(const struct cert_ip *ip, char *buf, size_t bufsz)
+{
+	char min[INET6_ADDRSTRLEN], max[INET6_ADDRSTRLEN];
+	int ret, af;
+
+	af = ip->afi == AFI_IPV4 ? AF_INET : AF_INET6;
+
+	if (inet_ntop(af, ip->min, min, sizeof(min)) == NULL)
+		err(1, "inet_ntop");
+	if (inet_ntop(af, ip->max, max, sizeof(max)) == NULL)
+		err(1, "inet_ntop");
+
+	ret = snprintf(buf, bufsz, "%s--%s", min, max);
+	if (ret < 0 || (size_t)ret >= bufsz)
+		err(1, "malformed IP address");
+}
+
+void
+ip_warn(const char *fn, const char *msg, const struct cert_ip *ip)
+{
+	char buf[128];
+
+	switch (ip->type) {
+	case CERT_IP_ADDR:
+		ip_addr_prefix_print(ip, buf, sizeof(buf));
+		warnx("%s: %s: %s", fn, msg, buf);
+		break;
+	case CERT_IP_RANGE:
+		ip_addr_range_print(ip, buf, sizeof(buf));
+		warnx("%s: %s: %s", fn, msg, buf);
+		break;
+	case CERT_IP_INHERIT:
+		warnx("%s: %s: IP (inherit)", fn, msg);
+		break;
+	default:
+		warnx("%s: corrupt cert", fn);
+		break;
+	}
 }
