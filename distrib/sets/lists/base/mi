@@ -139,6 +139,7 @@
 ./etc/firmware/rge-license
 ./etc/firmware/rge-rtl8125
 ./etc/firmware/rge-rtl8125b
+./etc/firmware/rge-rtl8125bp
 ./etc/firmware/rge-rtl8125d-1
 ./etc/firmware/rge-rtl8125d-2
 ./etc/firmware/rge-rtl8126-1
