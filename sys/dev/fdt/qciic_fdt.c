@@ -1,4 +1,4 @@
-/*	$OpenBSD: qciic_fdt.c,v 1.7 2026/12/02 04:37:40 mglocker Exp $	*/
+/*	$OpenBSD: qciic_fdt.c,v 1.8 2026/12/16 22:24:49 kettenis Exp $	*/
 /*
  * Copyright (c) 2022 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -301,6 +301,9 @@ qciic_fdt_exec(void *cookie, i2c_op_t op, i2c_addr_t addr, const void *cmd,
 {
 	struct qciic_fdt_softc *sc = cookie;
 	uint32_t m_cmd, m_param, stat;
+	const uint8_t *data;
+	size_t len, tmplen;
+	uint8_t tmpbuf[4];
 	int error;
 
 	/* A previous failed transfer can leave data in the FIFO. */
@@ -309,17 +312,59 @@ qciic_fdt_exec(void *cookie, i2c_op_t op, i2c_addr_t addr, const void *cmd,
 	m_param = addr << GENI_M_CMD0_SLV_ADDR_SHIFT;
 	m_param |= GENI_M_CMD0_STOP_STRETCH;
 
+	/*
+	 * For write operations we need to write all data in a single
+	 * operation.
+	 */
+	len = cmdlen;
+	if (I2C_OP_WRITE_P(op)) {
+		len += buflen;
+		buflen = 0;
+	}
+
 	if (buflen == 0 && I2C_OP_STOP_P(op))
 		m_param &= ~GENI_M_CMD0_STOP_STRETCH;
 
-	if (cmdlen > 0) {
+	if (len > 0) {
 		stat = HREAD4(sc, GENI_M_IRQ_STATUS);
 		HWRITE4(sc, GENI_M_IRQ_CLEAR, stat);
-		HWRITE4(sc, GENI_I2C_TX_TRANS_LEN, cmdlen);
+		HWRITE4(sc, GENI_I2C_TX_TRANS_LEN, len);
 		m_cmd = GENI_M_CMD0_OPCODE_I2C_WRITE | m_param;
 		HWRITE4(sc, GENI_M_CMD0, m_cmd);
 
-		error = qciic_fdt_write(sc, cmd, cmdlen);
+		/* Write as many complete words as we can. */
+		data = cmd;
+		while (cmdlen > 4) {
+			error = qciic_fdt_write(sc, data, 4);
+			if (error)
+				return error;
+			data += 4;
+			cmdlen -= 4;
+			len -= 4;
+		}
+
+		/* Stick remaining bytes in a word-sized temporary buffer. */
+		tmplen = 0;
+		while (cmdlen > 0) {
+			tmpbuf[tmplen++] = *data++;
+			cmdlen--;
+			len--;
+		}
+
+		/* Switch buffers and top-up the temporary buffer. */
+		data = buf;
+		while (len > 0 && tmplen < 4) {
+			tmpbuf[tmplen++] = *data++;
+			len--;
+		}
+
+		/* Write the temporary buffer. */
+		error = qciic_fdt_write(sc, tmpbuf, tmplen);
+		if (error)
+			return error;
+
+		/* Write remaining data. */
+		error = qciic_fdt_write(sc, data, len);
 		if (error)
 			return error;
 
@@ -334,37 +379,19 @@ qciic_fdt_exec(void *cookie, i2c_op_t op, i2c_addr_t addr, const void *cmd,
 	if (I2C_OP_STOP_P(op))
 		m_param &= ~GENI_M_CMD0_STOP_STRETCH;
 
-	if (I2C_OP_READ_P(op)) {
-		stat = HREAD4(sc, GENI_M_IRQ_STATUS);
-		HWRITE4(sc, GENI_M_IRQ_CLEAR, stat);
-		HWRITE4(sc, GENI_I2C_RX_TRANS_LEN, buflen);
-		m_cmd = GENI_M_CMD0_OPCODE_I2C_READ | m_param;
-		HWRITE4(sc, GENI_M_CMD0, m_cmd);
+	KASSERT(I2C_OP_READ_P(op));
 
-		error = qciic_fdt_read(sc, buf, buflen);
-		if (error)
-			return error;
+	stat = HREAD4(sc, GENI_M_IRQ_STATUS);
+	HWRITE4(sc, GENI_M_IRQ_CLEAR, stat);
+	HWRITE4(sc, GENI_I2C_RX_TRANS_LEN, buflen);
+	m_cmd = GENI_M_CMD0_OPCODE_I2C_READ | m_param;
+	HWRITE4(sc, GENI_M_CMD0, m_cmd);
 
-		error = qciic_fdt_wait(sc, GENI_M_IRQ_CMD_DONE);
-		if (error)
-			return error;
-	} else {
-		stat = HREAD4(sc, GENI_M_IRQ_STATUS);
-		HWRITE4(sc, GENI_M_IRQ_CLEAR, stat);
-		HWRITE4(sc, GENI_I2C_TX_TRANS_LEN, buflen);
-		m_cmd = GENI_M_CMD0_OPCODE_I2C_WRITE | m_param;
-		HWRITE4(sc, GENI_M_CMD0, m_cmd);
+	error = qciic_fdt_read(sc, buf, buflen);
+	if (error)
+		return error;
 
-		error = qciic_fdt_write(sc, buf, buflen);
-		if (error)
-			return error;
-
-		error = qciic_fdt_wait(sc, GENI_M_IRQ_CMD_DONE);
-		if (error)
-			return error;
-	}
-
-	return 0;
+	return qciic_fdt_wait(sc, GENI_M_IRQ_CMD_DONE);
 }
 
 void *
