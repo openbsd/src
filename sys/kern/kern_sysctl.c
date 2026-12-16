@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.511 2026/12/15 11:37:43 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.512 2026/12/16 18:19:53 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -164,8 +164,6 @@ void fill_file(struct kinfo_file *, struct file *, struct filedesc *, int,
     struct vnode *, struct process *, struct proc *, struct socket *, int);
 void fill_kproc(struct process *, struct kinfo_proc *, struct proc *, int);
 
-int kern_sysctl_locked(int *, u_int, void *, size_t *, void *, size_t,
-	struct proc *);
 int kern_sysctl_dirs(int, int *, u_int, void *, size_t *, void *,
 	size_t, struct proc *);
 int kern_sysctl_dirs_locked(int, int *, u_int, void *, size_t *, void *,
@@ -339,12 +337,14 @@ size_t diskstatslen;
 int securelevel;
 
 /* morally const values reported by sysctl_bounded_arr */
-static int arg_max = ARG_MAX;
 static int openbsd = OpenBSD;
+#ifndef SMALL_KERNEL
+static int arg_max = ARG_MAX;
 static int posix_version = _POSIX_VERSION;
 static int ngroups_max = NGROUPS_MAX;
 static int int_zero = 0;
 static int int_one = 1;
+#endif /* !SMALL_KERNEL */
 static int maxpartitions = MAXPARTITIONS;
 static int raw_part = RAW_PART;
 
@@ -356,7 +356,14 @@ extern int global_ptrace;
 
 const struct sysctl_bounded_args kern_vars[] = {
 	{KERN_OSREV, &openbsd, SYSCTL_INT_READONLY},
-	{KERN_MAXVNODES, &maxvnodes, 0, INT_MAX},
+	{KERN_MAXPARTITIONS, &maxpartitions, SYSCTL_INT_READONLY},
+	{KERN_RAWPARTITION, &raw_part, SYSCTL_INT_READONLY},
+	{KERN_MAXTHREAD, &maxthread, 0, INT_MAX},
+	{KERN_NTHREADS, &nthreads, SYSCTL_INT_READONLY},
+	{KERN_FSCALE, &fscale, SYSCTL_INT_READONLY},
+	{KERN_CCPU, &ccpu, SYSCTL_INT_READONLY},
+	{KERN_NPROCS, &nprocesses, SYSCTL_INT_READONLY},
+#ifndef SMALL_KERNEL
 	{KERN_MAXPROC, &maxprocess, 0, INT_MAX},
 	{KERN_MAXFILES, &maxfiles, 0, INT_MAX},
 	{KERN_NFILES, &numfiles, SYSCTL_INT_READONLY},
@@ -366,10 +373,6 @@ const struct sysctl_bounded_args kern_vars[] = {
 	{KERN_NGROUPS, &ngroups_max, SYSCTL_INT_READONLY},
 	{KERN_JOB_CONTROL, &int_one, SYSCTL_INT_READONLY},
 	{KERN_SAVED_IDS, &int_one, SYSCTL_INT_READONLY},
-	{KERN_MAXPARTITIONS, &maxpartitions, SYSCTL_INT_READONLY},
-	{KERN_RAWPARTITION, &raw_part, SYSCTL_INT_READONLY},
-	{KERN_MAXTHREAD, &maxthread, 0, INT_MAX},
-	{KERN_NTHREADS, &nthreads, SYSCTL_INT_READONLY},
 	{KERN_SOMAXCONN, &somaxconn, 0, SHRT_MAX},
 	{KERN_SOMINCONN, &sominconn, 0, SHRT_MAX},
 	{KERN_NOSUIDCOREDUMP, &nosuidcoredump, 0, 3},
@@ -395,17 +398,19 @@ const struct sysctl_bounded_args kern_vars[] = {
 	 &int_zero,
 #endif
 	 SYSCTL_INT_READONLY},
-	{KERN_FSCALE, &fscale, SYSCTL_INT_READONLY},
-	{KERN_CCPU, &ccpu, SYSCTL_INT_READONLY},
-	{KERN_NPROCS, &nprocesses, SYSCTL_INT_READONLY},
-	{KERN_SPLASSERT, &splassert_ctl, 0, 3},
-	{KERN_MAXLOCKSPERUID, &maxlocksperuid, 0, INT_MAX},
 	{KERN_WXABORT, &uvm_wxabort, 0, 1},
 	{KERN_NETLIVELOCKS, &int_zero, SYSCTL_INT_READONLY},
 #ifdef PTRACE
 	{KERN_GLOBAL_PTRACE, &global_ptrace, 0, 1},
 #endif
 	{KERN_AUTOCONF_SERIAL, &autoconf_serial, SYSCTL_INT_READONLY},
+#endif /* !SMALL_KERNEL */
+};
+
+const struct sysctl_bounded_args kern_vars_locked[] = {
+	{KERN_MAXVNODES, &maxvnodes, 0, INT_MAX},
+	{KERN_SPLASSERT, &splassert_ctl, 0, 3},
+	{KERN_MAXLOCKSPERUID, &maxlocksperuid, 0, INT_MAX},
 };
 
 int
@@ -528,7 +533,6 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
     size_t newlen, struct proc *p)
 {
 	int error;
-	size_t savelen;
 
 	/* dispatch the non-terminal nodes first */
 	if (namelen != 1)
@@ -817,56 +821,27 @@ kern_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	case KERN_PFSTATUS:
 		return (pf_sysctl(oldp, oldlenp, newp, newlen));
 #endif
-	case KERN_MAXPROC:
-	case KERN_MAXFILES:
-	case KERN_NFILES:
-	case KERN_TTYCOUNT:
-	case KERN_ARGMAX:
-	case KERN_POSIX1:
-	case KERN_NGROUPS:
-	case KERN_JOB_CONTROL:
-	case KERN_SAVED_IDS:
-	case KERN_FSYNC:
-	case KERN_SYSVMSG:
-	case KERN_SYSVSEM:
-	case KERN_SYSVSHM:
-	case KERN_SOMAXCONN:
-	case KERN_SOMINCONN:
-	case KERN_NOSUIDCOREDUMP:
-	case KERN_WXABORT:
-	case KERN_NETLIVELOCKS:
-	case KERN_GLOBAL_PTRACE:
-	case KERN_AUTOCONF_SERIAL:
 #endif /* SMALL_KERNEL */
-	case KERN_OSREV:
-	case KERN_MAXPARTITIONS:
-	case KERN_RAWPARTITION:
-	case KERN_MAXTHREAD:
-	case KERN_NTHREADS:
-	case KERN_FSCALE:
-	case KERN_CCPU:
-	case KERN_NPROCS:
-		return (sysctl_bounded_arr(kern_vars, nitems(kern_vars), name,
-		    namelen, oldp, oldlenp, newp, newlen));
-	}
+	case KERN_MAXVNODES:
+	case KERN_SPLASSERT:
+	case KERN_MAXLOCKSPERUID:
+		KERNEL_LOCK();
+		error = sysctl_bounded_arr(kern_vars_locked,
+		    nitems(kern_vars_locked), name, namelen,
+		    oldp, oldlenp, newp, newlen);
+		KERNEL_UNLOCK();
 
-	savelen = *oldlenp;
-	if ((error = sysctl_vslock(oldp, savelen)))
 		return (error);
-	error = kern_sysctl_locked(name, namelen, oldp, oldlenp,
-	    newp, newlen, p);
-	sysctl_vsunlock(oldp, savelen);
+	case KERN_UTC_OFFSET: {
+		size_t savelen = *oldlenp;
 
-	return (error);
-}
+		if ((error = sysctl_vslock(oldp, savelen)))
+			return (error);
+		error = sysctl_utc_offset(oldp, oldlenp, newp, newlen);
+		sysctl_vsunlock(oldp, savelen);
 
-int
-kern_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
-    void *newp, size_t newlen, struct proc *p)
-{
-	switch (name[0]) {
-	case KERN_UTC_OFFSET:
-		return (sysctl_utc_offset(oldp, oldlenp, newp, newlen));
+		return (error);
+	}
 	default:
 		return (sysctl_bounded_arr(kern_vars, nitems(kern_vars), name,
 		    namelen, oldp, oldlenp, newp, newlen));
