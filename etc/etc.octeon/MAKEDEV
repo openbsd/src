@@ -258,7 +258,7 @@ vscsi*)
 	;;
 
 video*)
-	M video$U  c 45 $U 660 wscons root
+	M video$U  c 45 $U 600
 	MKlist[${#MKlist[*]}]=";[ -e video ] || ln -s video$U video"
 	;;
 
@@ -335,7 +335,7 @@ audio*)
 
 ujoy)
 	RMlist[${#RMlist[*]}]=";mkdir -p ujoy;rm -f" n=0
-	while [ $n -lt 4 ];do M ujoy/$n c 78 $n 440 wscons root;n=$(($n+1));done
+	while [ $n -lt 4 ];do M ujoy/$n c 78 $n 444;n=$(($n+1));done
 	MKlist[${#MKlist[*]}]=";chmod 555 ujoy"
 	;;
 
@@ -368,16 +368,16 @@ ttyU[0-9a-zA-Z])
 	;;
 
 wsmouse[0-9]*)
-	M wsmouse$U c 27 $U 660 wscons root
+	M wsmouse$U c 27 $U 600
 	;;
 
 wsmux|wsmouse|wskbd)
-	M wsmouse c 28 0 660 wscons root
-	M wskbd c 28 1 660 wscons root
+	M wsmouse c 28 0 600
+	M wskbd c 28 1 600
 	;;
 
 wskbd[0-9]*)
-	M wskbd$U c 26 $U 660 wscons root
+	M wskbd$U c 26 $U 600
 	;;
 
 wscons)

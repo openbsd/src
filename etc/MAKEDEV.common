@@ -1,4 +1,4 @@
-vers(a, {-$OpenBSD: MAKEDEV.common,v 1.127 2026/11/24 05:48:13 robert Exp $-})dnl
+vers(a, {-$OpenBSD: MAKEDEV.common,v 1.128 2026/12/16 22:18:59 robert Exp $-})dnl
 dnl
 dnl Copyright (c) 2001-2006 Todd T. Fries <todd@OpenBSD.org>
 dnl
@@ -297,16 +297,16 @@ _mkdev({-wsdisp-}, tty[C-J]*, {-U=${i##tty[C-J]}
 __devitem(wskbd, wskbd*, wscons keyboards)dnl
 dnl XXX wskbd[0-9]* instead of wskbd* in case this appears before
 dnl XXX ``wsmux|wsmouse|wskbd'' in the final MAKEDEV.
-_mkdev(wskbd, wskbd[0-9]*, {-M wskbd$U c major_wskbd_c $U 660 wscons root-})dnl
+_mkdev(wskbd, wskbd[0-9]*, {-M wskbd$U c major_wskbd_c $U 600-})dnl
 __devitem(wsmux, wsmux, wscons keyboard/mouse mux devices)dnl
-_mkdev(wsmux, wsmux|wsmouse|wskbd, {-M wsmouse c major_wsmux_c 0 660 wscons root
-	M wskbd c major_wsmux_c 1 660 wscons root-})dnl
+_mkdev(wsmux, wsmux|wsmouse|wskbd, {-M wsmouse c major_wsmux_c 0 600
+	M wskbd c major_wsmux_c 1 600-})dnl
 __devitem(pcons, console, PROM console)dnl
 __devtitle(point, Pointing devices)dnl
 __devitem(wsmouse, wsmouse*, wscons mice)dnl
 dnl XXX wsmouse[0-9]* instead of wsmouse* in case this appears before
 dnl XXX ``wsmux|wsmouse|wskbd'' in the final MAKEDEV.
-_mkdev(wsmouse, wsmouse[0-9]*, {-M wsmouse$U c major_wsmouse_c $U 660 wscons root-})dnl
+_mkdev(wsmouse, wsmouse[0-9]*, {-M wsmouse$U c major_wsmouse_c $U 600-})dnl
 __devtitle(pty, Pseudo terminals)dnl
 __devitem(ptm, ptm, pty master device)dnl
 _mkdev(ptm, ptm, {-M ptm c major_ptm_c 0 666-})dnl
@@ -337,9 +337,9 @@ _mkdev(dri, dri, {-RMlist[${#RMlist[*]}]=";mkdir -p dri;rm -f"
 	n=0
 	while [ $n -lt 4 ]
 	do
-		M dri/card$n c major_dri_c $n 660 wscons root
+		M dri/card$n c major_dri_c $n 600
 		r=Add($n, 128)
-		M dri/renderD$r c major_dri_c $r 660 wscons root
+		M dri/renderD$r c major_dri_c $r 600
 		n=Add($n, 1)
 	done
 	MKlist[${#MKlist[*]}]=";chmod 555 dri"-})dnl
@@ -364,7 +364,7 @@ _mkdev(fido, fido, {-RMlist[${#RMlist[*]}]=";mkdir -p fido;rm -f" n=0
 	MKlist[${#MKlist[*]}]=";chmod 555 fido"-})dnl
 __devitem(ujoy, ujoy, ujoy/* nodes, ujoy)dnl
 _mkdev(ujoy, ujoy, {-RMlist[${#RMlist[*]}]=";mkdir -p ujoy;rm -f" n=0
-	while [ $n -lt 4 ];do M ujoy/$n c major_ujoy_c $n 440 wscons root;n=Add($n, 1);done
+	while [ $n -lt 4 ];do M ujoy/$n c major_ujoy_c $n 444;n=Add($n, 1);done
 	MKlist[${#MKlist[*]}]=";chmod 555 ujoy"-})dnl
 __devitem(ulpt, ulpt*, Printer devices)dnl
 _mcdev({-ulpt-}, ulpt*, {-ulpt-}, {-major_ulpt_c-}, 600)dnl
@@ -429,7 +429,7 @@ __devitem(au, audio*, Audio devices,audio)dnl
 _mkdev(au, audio*, {-M audio$U	c major_au_c $U 660 _sndiop
 	M audioctl$U	c major_au_c Add($U, 192) 660 _sndiop-})dnl
 __devitem(vi, video*, Video V4L2 devices,video)dnl
-_mkdev(vi, video*, {-M video$U  c major_vi_c $U 660 wscons root
+_mkdev(vi, video*, {-M video$U  c major_vi_c $U 600
 	MKlist[${#MKlist[*]}]=";[ -e video ] || ln -s video$U video"-})dnl
 __devitem(asc, asc*, ASC Audio device)dnl
 _mkdev(asc, asc*, {-M asc$U major_asc_c 0-})dnl

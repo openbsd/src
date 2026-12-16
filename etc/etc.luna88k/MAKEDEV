@@ -311,16 +311,16 @@ audio*)
 	;;
 
 wsmouse[0-9]*)
-	M wsmouse$U c 15 $U 660 wscons root
+	M wsmouse$U c 15 $U 600
 	;;
 
 wsmux|wsmouse|wskbd)
-	M wsmouse c 16 0 660 wscons root
-	M wskbd c 16 1 660 wscons root
+	M wsmouse c 16 0 600
+	M wskbd c 16 1 600
 	;;
 
 wskbd[0-9]*)
-	M wskbd$U c 14 $U 660 wscons root
+	M wskbd$U c 14 $U 600
 	;;
 
 wscons)

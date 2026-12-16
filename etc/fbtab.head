@@ -1,0 +1,4 @@
+#	$OpenBSD: fbtab.head,v 1.4 2026/12/16 22:18:59 robert Exp $
+# login(1) reads this file to determine which devices should be chown'd to
+# the new user. Format is:
+# login-tty	perm	device:[device]:...

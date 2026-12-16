@@ -1,4 +1,4 @@
-#	$OpenBSD: changelist,v 1.147 2026/12/06 00:18:10 jsg Exp $
+#	$OpenBSD: changelist,v 1.148 2026/12/16 22:18:59 robert Exp $
 #
 # List of files which the security script backs up and checks
 # for modifications.
@@ -41,6 +41,7 @@
 /etc/eigrpd.conf
 /etc/ethers
 /etc/exports
+/etc/fbtab
 /etc/fstab
 /etc/ftpchroot
 /etc/ftpusers
