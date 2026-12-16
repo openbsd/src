@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_map.c,v 1.360 2026/12/15 10:33:19 kettenis Exp $	*/
+/*	$OpenBSD: uvm_map.c,v 1.361 2026/12/16 14:40:31 deraadt Exp $	*/
 /*	$NetBSD: uvm_map.c,v 1.86 2000/11/27 08:40:03 chs Exp $	*/
 
 /*
@@ -4285,7 +4285,6 @@ uvm_map_extract(struct vm_map *srcmap, vaddr_t start, vsize_t len,
 		error = ENOMEM;
 		goto fail2;
 	}
-	*dstaddrp = dstaddr;
 
 	/*
 	 * We now have srcmap and kernel_map locked.
@@ -4325,6 +4324,7 @@ uvm_map_extract(struct vm_map *srcmap, vaddr_t start, vsize_t len,
 	}
 	pmap_update(kernel_map->pmap);
 
+	*dstaddrp = dstaddr;
 	error = 0;
 
 	/* Unmap copied entries on failure. */
