@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_msg.c,v 1.55 2026/12/16 20:29:53 mvs Exp $	*/
+/*	$OpenBSD: sysv_msg.c,v 1.56 2026/12/16 20:32:53 mvs Exp $	*/
 /*	$NetBSD: sysv_msg.c,v 1.19 1996/02/09 19:00:18 christos Exp $	*/
 /*
  * Copyright (c) 2009 Bret S. Lambert <blambert@openbsd.org>
@@ -235,7 +235,17 @@ found:
 	return (error);
 }
 
-#define	MSGQ_SPACE(q)	((q)->msqid_ds.msg_qbytes - (q)->msqid_ds.msg_cbytes)
+static inline msglen_t
+msgq_space(struct que *que)
+{
+	/*
+	 * The owner can lower msg_qbytes below the number of bytes
+	 * that are already queued.
+	 */
+	if (que->msqid_ds.msg_qbytes <= que->msqid_ds.msg_cbytes)
+		return (0);
+	return (que->msqid_ds.msg_qbytes - que->msqid_ds.msg_cbytes);
+}
 
 int
 sys_msgsnd(struct proc *p, void *v, register_t *retval)
@@ -263,7 +273,7 @@ sys_msgsnd(struct proc *p, void *v, register_t *retval)
 
 	QREF(que);
 
-	while (MSGQ_SPACE(que) < msgsz || num_msgs >= msginfo.msgtql) {
+	while (msgq_space(que) < msgsz || num_msgs >= msginfo.msgtql) {
 
 		if (SCARG(uap, msgflg) & IPC_NOWAIT) {
 			error = EAGAIN;
