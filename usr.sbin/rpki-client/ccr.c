@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.57 2026/12/16 14:39:46 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.58 2026/12/17 08:09:22 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -1314,6 +1314,21 @@ parse_roa_ipaddrb(const char *fn, struct ccr *ccr, uint32_t asid,
 	return rc;
 }
 
+/* Parse a uint32_t AS identifier from an ASN1_INTEGER. */
+static int
+ccr_parse_as(const ASN1_INTEGER *v, uint32_t *out)
+{
+	uint64_t res = 0;
+
+	if (!ASN1_INTEGER_get_uint64(&res, v))
+		return 0;
+	if (res > UINT32_MAX)
+		return 0;
+	*out = res;
+	return 1;
+}
+
+
 static int
 parse_roa_payloads(const char *fn, struct ccr *ccr,
     const STACK_OF(ROAPayloadSet) *rps)
@@ -1330,7 +1345,7 @@ parse_roa_payloads(const char *fn, struct ccr *ccr,
 
 		rp = sk_ROAPayloadSet_value(rps, i);
 
-		if (!as_id_parse(rp->asID, &asid)) {
+		if (!ccr_parse_as(rp->asID, &asid)) {
 			warnx("%s: malformed asID in ROAPayloadSet", fn);
 			goto out;
 		}
@@ -1388,7 +1403,7 @@ parse_aspa_providers(const char *fn, struct ccr *ccr, uint32_t asid,
 	for (i = 0; i < p_num; i++) {
 		aint = sk_ASN1_INTEGER_value(providers, i);
 
-		if (!as_id_parse(aint, &provider)) {
+		if (!ccr_parse_as(aint, &provider)) {
 			warnx("%s: AS %u malformed ASPA provider", fn, asid);
 			goto out;
 		}
@@ -1443,7 +1458,7 @@ parse_aspa_payloads(const char *fn, struct ccr *ccr,
 	for (i = 0; i < aps_num; i++) {
 		a = sk_ASPAPayloadSet_value(aps, i);
 
-		if (!as_id_parse(a->asID, &asid)) {
+		if (!ccr_parse_as(a->asID, &asid)) {
 			warnx("%s: malformed asID in ASPAPayloadSet", fn);
 			goto out;
 		}
@@ -1633,7 +1648,7 @@ parse_rksets(const char *fn, struct ccr *ccr, STACK_OF(RouterKeySet) *rksets)
 	for (i = 0; i < rksets_num; i++) {
 		rkset = sk_RouterKeySet_value(rksets, i);
 
-		if (!as_id_parse(rkset->asID, &asid)) {
+		if (!ccr_parse_as(rkset->asID, &asid)) {
 			warnx("%s: malformed asID in RouterKeySet", fn);
 			goto out;
 		}

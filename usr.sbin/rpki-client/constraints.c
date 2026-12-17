@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.14 2026/12/17 07:21:17 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.15 2026/12/17 08:09:22 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -521,6 +521,58 @@ constraints_parse(void)
 		constraints_parse_talid(talid);
 }
 
+/*
+ * Check that "as" doesn't overlap with any asid or range in the "ases" array.
+ * Returns zero on failure, non-zero on success.
+ */
+static int
+constraints_check_as_overlap(const struct cert_as *as, const char *fn,
+    const struct cert_as *ases, size_t num_ases)
+{
+	size_t	 i;
+
+	for (i = 0; i < num_ases; i++) {
+		switch (ases[i].type) {
+		case CERT_AS_ID:
+			switch (as->type) {
+			case CERT_AS_ID:
+				if (as->id != ases[i].id)
+					continue;
+				break;
+			case CERT_AS_RANGE:
+				if (as->range.min > ases[i].id ||
+				    as->range.max < ases[i].id)
+					continue;
+				break;
+			default:
+				abort();
+			}
+			break;
+		case CERT_AS_RANGE:
+			switch (as->type) {
+			case CERT_AS_ID:
+				if (ases[i].range.min > as->id ||
+				    ases[i].range.max < as->id)
+					continue;
+				break;
+			case CERT_AS_RANGE:
+				if (as->range.max < ases[i].range.min ||
+				    as->range.min > ases[i].range.max)
+					continue;
+				break;
+			default:
+				abort();
+			}
+			break;
+		default:
+			abort();
+		}
+		return 0;
+	}
+
+	return 1;
+}
+
 static int
 constraints_check_as(const char *fn, struct cert_as *cert,
     const struct cert_as *allow_ases, size_t num_allow_ases,
@@ -541,7 +593,8 @@ constraints_check_as(const char *fn, struct cert_as *cert,
 	}
 
 	if (deny_ases != NULL) {
-		if (!as_check_overlap(cert, fn, deny_ases, num_deny_ases, 1))
+		if (!constraints_check_as_overlap(cert, fn,
+		    deny_ases, num_deny_ases))
 			return 0;
 	}
 	if (allow_ases != NULL) {

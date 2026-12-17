@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.351 2026/12/16 14:39:46 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.352 2026/12/17 08:09:22 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -786,14 +786,11 @@ void		 ip_warn(const char *, const char *, const struct cert_ip *);
 
 /* Work with RFC 3779 AS numbers, ranges. */
 
-int		 as_id_parse(const ASN1_INTEGER *, uint32_t *);
-int		 as_check_overlap(const struct cert_as *, const char *,
-		    const struct cert_as *, size_t, int);
 int		 as_check_covered(uint32_t, uint32_t,
 		    const struct cert_as *, size_t);
-void		 as_warn(const char *, const char *, const struct cert_as *);
 int		 as_identifiers_parse(const char *, const uint8_t *, size_t,
 		    struct cert_as **, size_t *);
+void		 as_warn(const char *, const char *, const struct cert_as *);
 
 /* Constraints-specific */
 void		 constraints_load(void);
