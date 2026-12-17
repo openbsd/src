@@ -1,4 +1,4 @@
-/*	$OpenBSD: ikev2.c,v 1.405 2026/11/09 12:31:36 hshoexer Exp $	*/
+/*	$OpenBSD: ikev2.c,v 1.406 2026/12/17 16:26:01 hshoexer Exp $	*/
 
 /*
  * Copyright (c) 2019 Tobias Heider <tobias.heider@stusta.de>
@@ -897,6 +897,17 @@ done:
 		ikev2_msg_prevail(env, &sa->sa_responses, msg);
 	}
 
+	/*
+	 * An IKE_SA_INIT request made ikev2_resp_recv() create the SA.
+	 * Do not keep it around if the request was rejected.
+	 */
+	if (sa == NULL &&
+	    !initiator && hdr->ike_exchange == IKEV2_EXCHANGE_IKE_SA_INIT &&
+	    (sa = msg->msg_sa) != NULL && !msg->msg_valid) {
+		ikev2_ike_sa_setreason(sa, "invalid IKE_SA_INIT");
+		sa_state(env, sa, IKEV2_STATE_CLOSED);
+	}
+
 	if (sa != NULL && sa->sa_state == IKEV2_STATE_CLOSED) {
 		log_debug("%s: closing SA", __func__);
 		ikev2_ike_sa_setreason(sa, "closed");
@@ -1352,7 +1363,6 @@ ikev2_init_recv(struct iked *env, struct iked_message *msg,
 			    SPI_SA(sa, __func__));
 			ikev2_ike_sa_setreason(sa, "no proposal chosen");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			return;
 		}
 		if (ikev2_handle_certreq(env, msg) != 0)
@@ -1362,7 +1372,6 @@ ikev2_init_recv(struct iked *env, struct iked_message *msg,
 			ikev2_ike_sa_setreason(sa,
 			    "failed to initiate IKE_AUTH exchange");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			return;
 		}
 		break;
@@ -1376,7 +1385,6 @@ ikev2_init_recv(struct iked *env, struct iked_message *msg,
 			ikev2_ike_sa_setreason(sa,
 			    "authentication failed notification from peer");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			return;
 		}
 		if (msg->msg_flags & IKED_MSG_FLAGS_NO_PROPOSAL_CHOSEN) {
@@ -1384,7 +1392,6 @@ ikev2_init_recv(struct iked *env, struct iked_message *msg,
 			    SPI_SA(sa, __func__));
 			ikev2_ike_sa_setreason(sa, "no proposal chosen (IKE SA)");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			return;
 		}
 
@@ -1396,7 +1403,6 @@ ikev2_init_recv(struct iked *env, struct iked_message *msg,
 			    SPI_SA(sa, __func__));
 			ikev2_ike_sa_setreason(sa, "no proposal chosen (CHILD SA)");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			return;
 		}
 		(void)ikev2_init_create_child_sa(env, msg);
@@ -3371,7 +3377,6 @@ ikev2_handle_notifies(struct iked *env, struct iked_message *msg)
 			ikev2_ike_sa_setreason(sa,
 			    "unable to select DH group");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			return (-1);
 		}
 		log_debug("%s: responder selected DH group %u", __func__,
@@ -3384,7 +3389,6 @@ ikev2_handle_notifies(struct iked *env, struct iked_message *msg)
 				ikev2_ike_sa_setreason(sa,
 				    "received invalid KE as responder");
 				sa_state(env, sa, IKEV2_STATE_CLOSED);
-				msg->msg_sa = NULL;
 				return (-1);
 			}
 			if (config_findtransform_ext(&msg->msg_policy->pol_proposals,
@@ -3394,13 +3398,11 @@ ikev2_handle_notifies(struct iked *env, struct iked_message *msg)
 				ikev2_ike_sa_setreason(sa,
 				    "unsupported group in INVALID_KE message");
 				sa_state(env, sa, IKEV2_STATE_CLOSED);
-				msg->msg_sa = NULL;
 				return (-1);
 			}
 			ikev2_ike_sa_setreason(sa,
 			    "reinitiating with new DH group");
 			sa_state(env, sa, IKEV2_STATE_CLOSED);
-			msg->msg_sa = NULL;
 			msg->msg_policy->pol_peerdh = groupid;
 			timer_set(env, &env->sc_inittmr, ikev2_init_ike_sa, NULL);
 			timer_add(env, &env->sc_inittmr, IKED_INITIATOR_INITIAL);
@@ -3421,7 +3423,6 @@ ikev2_handle_notifies(struct iked *env, struct iked_message *msg)
 				ikev2_ike_sa_setreason(sa,
 				    "unsupported group in INVALID_KE message");
 				sa_state(env, sa, IKEV2_STATE_CLOSED);
-				msg->msg_sa = NULL;
 				return (-1);
 			}
 			if (protoid == IKEV2_SAPROTO_ESP) {
