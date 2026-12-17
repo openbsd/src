@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.13 2026/12/16 20:07:12 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.14 2026/12/17 07:21:17 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -552,7 +552,7 @@ constraints_check_as(const char *fn, struct cert_as *cert,
 }
 
 /*
- * Chech that "ip" doesn't overlap with any address or range in the "ips" array.
+ * Check that "ip" doesn't overlap with any address or range in the "ips" array.
  * This is defined by RFC 3779 section 2.2.3.6.
  * Returns zero on failure, non-zero on success.
  */
