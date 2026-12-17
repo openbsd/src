@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.16 2021/12/22 15:54:01 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.17 2026/12/17 20:27:31 rsadowski Exp $
 
 # The following ports must be installed for the regression tests:
 # p5-Socket6		Perl defines relating to AF_INET6 sockets
@@ -82,7 +82,8 @@ server.crt: ca.crt server.req
 client.crt: ca.crt client.req
 	openssl x509 -CAcreateserial -CAkey ca.key -CA ca.crt -req -in client.req -out $@
 
-${REGRESS_TARGETS:M*tls*} ${REGRESS_TARGETS:M*https*}: server.crt client.crt
+${REGRESS_TARGETS:M*tls*} ${REGRESS_TARGETS:M*https*} ${REGRESS_TARGETS:M*hsts*}: \
+    server.crt client.crt
 
 # make perl syntax check for all args files
 
