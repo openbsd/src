@@ -1,4 +1,4 @@
-/*	$OpenBSD: e_expl.c,v 1.4 2016/09/12 19:47:02 guenther Exp $	*/
+/*	$OpenBSD: e_expl.c,v 1.5 2026/12/17 16:10:13 kurt Exp $	*/
 
 /*
  * Copyright (c) 2008 Stephen L. Moshier <steve@moshier.net>
@@ -106,6 +106,10 @@ if( x > MAXLOGL)
 
 if( x < MINLOGL )
 	return(0.0L);
+
+/* exp(+-0) is exactly 1; the reduction below would raise inexact. */
+if( x == 0.0L )
+	return(1.0L);
 
 /* Express e**x = e**g 2**n
  *   = e**g e**( n loge(2) )
