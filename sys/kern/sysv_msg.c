@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_msg.c,v 1.56 2026/12/16 20:32:53 mvs Exp $	*/
+/*	$OpenBSD: sysv_msg.c,v 1.57 2026/12/17 17:38:15 mvs Exp $	*/
 /*	$NetBSD: sysv_msg.c,v 1.19 1996/02/09 19:00:18 christos Exp $	*/
 /*
  * Copyright (c) 2009 Bret S. Lambert <blambert@openbsd.org>
@@ -130,9 +130,9 @@ sys_msgctl(struct proc *p, void *v, register_t *retval)
 		return (0);
 
 	case IPC_SET:
-		if ((error = ipcperm(cred, &que->msqid_ds.msg_perm, IPC_M)))
-			goto out;
 		if ((error = copyin(umsq, &tmp, sizeof(struct msqid_ds))))
+			goto out;
+		if ((error = ipcperm(cred, &que->msqid_ds.msg_perm, IPC_M)))
 			goto out;
 
 		/* only superuser can bump max bytes in queue */
