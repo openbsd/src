@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_bnxt.c,v 1.71 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_bnxt.c,v 1.72 2026/12/17 22:01:55 jan Exp $	*/
 /*-
  * Broadcom NetXtreme-C/E network driver.
  *
@@ -1544,7 +1544,8 @@ bnxt_start(struct ifqueue *ifq)
 	bus_dmamap_t map;
 	struct mbuf *m;
 	u_int idx, free, used, laststart;
-	uint16_t txflags, lflags;
+	uint16_t txflags, lflags, hdrsize;
+	uint32_t outlen;
 	int i, slen;
 
 	txring = (struct tx_bd_short *)BNXT_DMA_KVA(tx->tx_ring_mem);
@@ -1567,6 +1568,40 @@ bnxt_start(struct ifqueue *ifq)
 		m = ifq_dequeue(ifq);
 		if (m == NULL)
 			break;
+
+		lflags = 0;
+		hdrsize = 0;
+		outlen = 0;
+		if (m->m_pkthdr.csum_flags & M_TCP_TSO) {
+			uint32_t paylen;
+
+			ether_extract_headers(m, &ext);
+			if (ext.tcp && m->m_pkthdr.ph_mss > 0) {
+				ether_tso_cksum(&ext, 0);
+
+				lflags |= TX_BD_LONG_LFLAGS_LSO;
+				hdrsize = sizeof(*ext.eh);
+				if (ext.ip4 || ext.ip6)
+					hdrsize += ext.iphlen;
+				else
+					tcpstat_inc(tcps_outbadtso);
+
+				hdrsize += ext.tcphlen;
+				outlen = m->m_pkthdr.ph_mss;
+
+				paylen = m->m_pkthdr.len - hdrsize;
+				tcpstat_add(tcps_outpkttso,
+				    (paylen + outlen + 1) / outlen);
+			} else {
+				tcpstat_inc(tcps_outbadtso);
+			}
+		} else {
+			if (m->m_pkthdr.csum_flags & (M_UDP_CSUM_OUT |
+			    M_TCP_CSUM_OUT))
+				lflags |= TX_BD_LONG_LFLAGS_TCP_UDP_CHKSUM;
+			if (m->m_pkthdr.csum_flags & M_IPV4_CSUM_OUT)
+				lflags |= TX_BD_LONG_LFLAGS_IP_CHKSUM;
+		}
 
 		bs = &tx->tx_slots[tx->tx_prod];
 		if (bnxt_load_mbuf(sc, bs, m) != 0) {
@@ -1618,43 +1653,8 @@ bnxt_start(struct ifqueue *ifq)
 		txhi = (struct tx_bd_long_hi *)&txring[idx];
 		memset(txhi, 0, sizeof(*txhi));
 
-		lflags = 0;
-		if (m->m_pkthdr.csum_flags & M_TCP_TSO) {
-			uint16_t hdrsize;
-			uint32_t outlen;
-			uint32_t paylen;
-
-			ether_extract_headers(m, &ext);
-			if (ext.tcp && m->m_pkthdr.ph_mss > 0) {
-				ether_tso_cksum(&ext, 0);
-
-				lflags |= TX_BD_LONG_LFLAGS_LSO;
-				hdrsize = sizeof(*ext.eh);
-				if (ext.ip4 || ext.ip6)
-					hdrsize += ext.iphlen;
-				else
-					tcpstat_inc(tcps_outbadtso);
-
-				hdrsize += ext.tcphlen;
-				txhi->kid_or_ts_low_hdr_size =
-				    htole16(hdrsize / 2);
-
-				outlen = m->m_pkthdr.ph_mss;
-				txhi->kid_or_ts_high_mss = htole32(outlen);
-
-				paylen = m->m_pkthdr.len - hdrsize;
-				tcpstat_add(tcps_outpkttso,
-				    (paylen + outlen + 1) / outlen);
-			} else {
-				tcpstat_inc(tcps_outbadtso);
-			}
-		} else {
-			if (m->m_pkthdr.csum_flags & (M_UDP_CSUM_OUT |
-			    M_TCP_CSUM_OUT))
-				lflags |= TX_BD_LONG_LFLAGS_TCP_UDP_CHKSUM;
-			if (m->m_pkthdr.csum_flags & M_IPV4_CSUM_OUT)
-				lflags |= TX_BD_LONG_LFLAGS_IP_CHKSUM;
-		}
+		txhi->kid_or_ts_low_hdr_size = htole16(hdrsize / 2);
+		txhi->kid_or_ts_high_mss = htole32(outlen);
 		txhi->lflags = htole16(lflags);
 
 #if NVLAN > 0
