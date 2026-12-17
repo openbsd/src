@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_usrreq.c,v 1.256 2026/11/27 10:21:30 bluhm Exp $	*/
+/*	$OpenBSD: tcp_usrreq.c,v 1.257 2026/12/17 17:40:49 mvs Exp $	*/
 /*	$NetBSD: tcp_usrreq.c,v 1.20 1996/02/13 23:44:16 christos Exp $	*/
 
 /*
@@ -1434,6 +1434,10 @@ tcp_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		size_t i;
 		uint32_t *buf;
 		int error;
+
+		/* sysctl_struct() accepts newlen <= buflen */
+		if (newp && newlen != buflen)
+			return (EINVAL);
 
 		buf = malloc(buflen, M_SYSCTL, M_WAITOK | M_ZERO);
 

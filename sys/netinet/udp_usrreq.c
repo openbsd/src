@@ -1,4 +1,4 @@
-/*	$OpenBSD: udp_usrreq.c,v 1.353 2026/11/20 21:23:53 bluhm Exp $	*/
+/*	$OpenBSD: udp_usrreq.c,v 1.354 2026/12/17 17:40:49 mvs Exp $	*/
 /*	$NetBSD: udp_usrreq.c,v 1.28 1996/03/16 23:54:03 christos Exp $	*/
 
 /*
@@ -1298,6 +1298,10 @@ udp_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		size_t i;
 		uint32_t *buf;
 		int error;
+
+		/* sysctl_struct() accepts newlen <= buflen */
+		if (newp && newlen != buflen)
+			return (EINVAL);
 
 		buf = malloc(buflen, M_SYSCTL, M_WAITOK | M_ZERO);
 
