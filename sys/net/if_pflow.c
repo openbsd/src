@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_pflow.c,v 1.113 2026/11/08 08:42:55 miod Exp $	*/
+/*	$OpenBSD: if_pflow.c,v 1.114 2026/12/17 17:39:21 mvs Exp $	*/
 
 /*
  * Copyright (c) 2011 Florian Obser <florian@narrans.de>
@@ -1486,9 +1486,6 @@ pflow_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		uint64_t counters[pflow_ncounters];
 		struct pflowstats pflowstats;
 
-		if (newp != NULL)
-			return (EPERM);
-
 		counters_read(pflow_counters, counters, pflow_ncounters, NULL);
 
 		pflowstats.pflow_flows = counters[pflow_flows];
@@ -1496,7 +1493,7 @@ pflow_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		pflowstats.pflow_onomem = counters[pflow_onomem];
 		pflowstats.pflow_oerrors = counters[pflow_oerrors];
 
-		return (sysctl_struct(oldp, oldlenp, newp, newlen,
+		return (sysctl_rdstruct(oldp, oldlenp, newp,
 		    &pflowstats, sizeof(pflowstats)));
 	}
 	default:
