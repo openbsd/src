@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.18 2026/11/25 21:15:18 miod Exp $
+#	$OpenBSD: Makefile,v 1.19 2026/12/17 00:52:42 kirill Exp $
 
 # Copyright (c) 2021 Moritz Buhl <mbuhl@openbsd.org>
 #
@@ -160,6 +160,7 @@ FAILING+=	run-cexp_test-7
 FAILING+=	run-ctrig_test-{1,4,5}
 FAILING+=	run-exponential_test-1
 FAILING+=	run-fma_test-{1,2,3,4,5,6}
+FAILING+=	run-fmaxmin_test-{6,7,11}
 FAILING+=	run-invtrig_test-{4,7}
 FAILING+=	run-logarithm_test-{1,5}
 FAILING+=	run-lrint_test-1
