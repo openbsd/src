@@ -31,6 +31,7 @@
 #include <linux/pagemap.h>
 #include <linux/pci.h>
 #include <linux/dma-buf.h>
+#include <linux/dma-fence-unwrap.h>
 
 #include <drm/amdgpu_drm.h>
 #include <drm/drm_drv.h>
@@ -846,6 +847,54 @@ out:
 	return r;
 }
 
+#include <linux/dma-fence-array.h>
+
+/* XXX doesn't unwrap/dedup/sort */
+struct dma_fence *
+dma_fence_unwrap_merge(struct dma_fence *f1, struct dma_fence *f2,
+    struct dma_fence *f3)
+{
+	struct dma_fence **fences, *r;
+	struct dma_fence_array *dfa;
+	int num = 0;
+
+	fences = kmalloc_array(3, sizeof(void *), GFP_NOWAIT);
+	if (fences == NULL)
+		return NULL;
+	if (!dma_fence_is_signaled(f1))
+		fences[num++] = f1;
+	if (!dma_fence_is_signaled(f2))
+		fences[num++] = f2;
+	if (!dma_fence_is_signaled(f3))
+		fences[num++] = f3;
+
+	dfa = dma_fence_array_create(num, fences, dma_fence_context_alloc(1),
+	    1, false);
+	if (dfa == NULL)
+		return NULL;
+
+	switch (num) {
+	case 0:
+		r = dma_fence_allocate_private_stub(ktime_get());
+		kfree(fences);
+		break;
+	case 1:
+		r = fences[0];
+		kfree(fences);
+		break;
+	default:
+		dfa = dma_fence_array_create(num, fences,
+		    dma_fence_context_alloc(1), 1, false);
+		if (dfa == NULL) {
+			kfree(fences);
+			return NULL;
+		}
+		r = &dfa->base;
+	}
+	
+	return r;
+}
+
 /**
  * amdgpu_gem_va_update_vm -update the bo_va in its VM
  *
@@ -866,14 +915,14 @@ amdgpu_gem_va_update_vm(struct amdgpu_device *adev,
 			struct amdgpu_bo_va *bo_va,
 			uint32_t operation)
 {
-	struct dma_fence *fence;
+	struct dma_fence *fence, *tlb_fence;
 	int r = 0;
 
 	/* Always start from the VM's existing last update fence. */
 	fence = dma_fence_get(vm->last_update);
 
 	if (!amdgpu_vm_ready(vm))
-		return fence;
+		goto out;
 
 	/*
 	 * First clean up any freed mappings in the VM.
@@ -896,8 +945,10 @@ amdgpu_gem_va_update_vm(struct amdgpu_device *adev,
 
 	/* Always update PDEs after we touched the mappings. */
 	r = amdgpu_vm_update_pdes(adev, vm, false);
-	if (r)
-		goto error;
+
+error:
+	if (r && r != -ERESTARTSYS)
+		DRM_ERROR("Couldn't update BO_VA (%d)\n", r);
 
 	/*
 	 * Decide which fence best represents the last update:
@@ -935,11 +986,20 @@ amdgpu_gem_va_update_vm(struct amdgpu_device *adev,
 		break;
 	}
 
-error:
-	if (r && r != -ERESTARTSYS)
-		DRM_ERROR("Couldn't update BO_VA (%d)\n", r);
+out:
+	/* Also wait for the PDE updates and the TLB invalidation. */
+	tlb_fence = dma_fence_unwrap_merge(fence, vm->last_update,
+					   vm->last_tlb_inv);
+	if (!tlb_fence) {
+		/* As fallback in OOM situations */
+		dma_fence_wait(fence, false);
+		dma_fence_wait(vm->last_update, false);
+		dma_fence_wait(vm->last_tlb_inv, false);
+		tlb_fence = dma_fence_get_stub();
+	}
+	dma_fence_put(fence);
 
-	return fence;
+	return tlb_fence;
 }
 
 int amdgpu_gem_va_ioctl(struct drm_device *dev, void *data,
