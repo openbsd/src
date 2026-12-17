@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.188 2026/12/16 06:57:33 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.189 2026/12/17 11:14:45 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -733,8 +733,10 @@ server_read_httpcontent(struct bufferevent *bev, void *arg)
 		if ((off_t)size > clt->clt_toread)
 			size = clt->clt_toread;
 
-		if (fcgi_add_stdin(clt->clt_req, buf, size) == -1)
-			goto fail;
+		if (fcgi_add_stdin(clt->clt_req, buf, size) == -1) {
+			server_close(clt, strerror(errno));
+			return;
+		}
 		evbuffer_drain(src, size);
 		clt->clt_toread -= size;
 		DPRINTF("%s: done, size %lu, to read %lld", __func__,
@@ -748,15 +750,9 @@ server_read_httpcontent(struct bufferevent *bev, void *arg)
 		return;
 	}
 	if (clt->clt_done)
-		goto done;
+		return;
 	if (bev->readcb != server_read_httpcontent)
 		bev->readcb(bev, arg);
-
-	return;
- done:
-	return;
- fail:
-	server_close(clt, strerror(errno));
 }
 
 void
