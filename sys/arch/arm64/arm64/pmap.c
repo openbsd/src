@@ -1,4 +1,4 @@
-/* $OpenBSD: pmap.c,v 1.113 2025/07/12 08:35:32 kettenis Exp $ */
+/* $OpenBSD: pmap.c,v 1.114 2026/12/18 02:01:47 chris Exp $ */
 /*
  * Copyright (c) 2008-2009,2014-2016 Dale Rahn <drahn@dalerahn.com>
  *
@@ -616,7 +616,9 @@ pmap_enter(pmap_t pm, vaddr_t va, paddr_t pa, vm_prot_t prot, int flags)
 	if (pted && PTED_VALID(pted)) {
 		if ((pted->pted_pte & PTE_RPGN) == (pa & PTE_RPGN) &&
 		    (pted->pted_va & PROT_MASK) == (prot & PROT_MASK) &&
-		    (pted->pted_va & PMAP_CACHE_BITS) == cache) {
+		    (pted->pted_va & PMAP_CACHE_BITS) == cache &&
+		    (pted->pted_pte & (flags & PROT_MASK)) ==
+		    (flags & PROT_MASK)) {
 			pmap_unlock(pm);
 			return 0;
 		}
