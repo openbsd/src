@@ -256,7 +256,11 @@ static int drm_fbdev_dma_driver_fbdev_probe_tail_shadowed(struct drm_fb_helper *
 	 * which is not guaranteed for all DMA ranges. We thus create
 	 * a shadow buffer in system memory.
 	 */
+#ifdef __linux__
 	screen_buffer = vzalloc(screen_size);
+#else
+	screen_buffer = km_alloc(screen_size, &kv_any, &kp_zero, &kd_waitok);
+#endif
 	if (!screen_buffer)
 		return -ENOMEM;
 

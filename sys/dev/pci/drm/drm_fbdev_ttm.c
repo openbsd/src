@@ -205,7 +205,11 @@ int drm_fbdev_ttm_driver_fbdev_probe(struct drm_fb_helper *fb_helper,
 	fb_helper->fb = buffer->fb;
 
 	screen_size = buffer->gem->size;
+#ifdef __linux__
 	screen_buffer = vzalloc(screen_size);
+#else
+	screen_buffer = km_alloc(screen_size, &kv_any, &kp_zero, &kd_waitok);
+#endif
 	if (!screen_buffer) {
 		ret = -ENOMEM;
 		goto err_drm_client_buffer_delete;
