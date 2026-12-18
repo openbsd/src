@@ -1,4 +1,4 @@
-/*	$OpenBSD: ccr.c,v 1.58 2026/12/17 08:09:22 tb Exp $ */
+/*	$OpenBSD: ccr.c,v 1.59 2026/12/18 10:28:51 tb Exp $ */
 /*
  * Copyright (c) 2025 Job Snijders <job@openbsd.org>
  *
@@ -1327,7 +1327,6 @@ ccr_parse_as(const ASN1_INTEGER *v, uint32_t *out)
 	*out = res;
 	return 1;
 }
-
 
 static int
 parse_roa_payloads(const char *fn, struct ccr *ccr,
