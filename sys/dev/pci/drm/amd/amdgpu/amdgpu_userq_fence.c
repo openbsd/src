@@ -32,9 +32,38 @@
 #include "amdgpu.h"
 #include "amdgpu_userq_fence.h"
 
+static const struct dma_fence_ops amdgpu_userq_fence_ops;
+static struct pool amdgpu_userq_fence_slab;
+
 #define AMDGPU_USERQ_MAX_HANDLES	(1U << 16)
 
-static const struct dma_fence_ops amdgpu_userq_fence_ops;
+int amdgpu_userq_fence_slab_init(void)
+{
+#ifdef __linux__
+	amdgpu_userq_fence_slab = kmem_cache_create("amdgpu_userq_fence",
+						    sizeof(struct amdgpu_userq_fence),
+						    0,
+						    SLAB_HWCACHE_ALIGN,
+						    NULL);
+	if (!amdgpu_userq_fence_slab)
+		return -ENOMEM;
+#else
+	pool_init(&amdgpu_userq_fence_slab, sizeof(struct amdgpu_userq_fence),
+	    CACHELINESIZE, IPL_TTY, 0, "amdgpu_userq_fence", NULL);
+#endif
+
+	return 0;
+}
+
+void amdgpu_userq_fence_slab_fini(void)
+{
+	rcu_barrier();
+#ifdef __linux__
+	kmem_cache_destroy(amdgpu_userq_fence_slab);
+#else
+	pool_destroy(&amdgpu_userq_fence_slab);
+#endif
+}
 
 static inline struct amdgpu_userq_fence *to_amdgpu_userq_fence(struct dma_fence *f)
 {
@@ -216,7 +245,11 @@ void amdgpu_userq_fence_driver_put(struct amdgpu_userq_fence_driver *fence_drv)
 
 static int amdgpu_userq_fence_alloc(struct amdgpu_userq_fence **userq_fence)
 {
-	*userq_fence = kmalloc(sizeof(**userq_fence), GFP_KERNEL);
+#ifdef __linux__
+	*userq_fence = kmem_cache_alloc(amdgpu_userq_fence_slab, GFP_ATOMIC);
+#else
+	*userq_fence = pool_get(&amdgpu_userq_fence_slab, PR_NOWAIT);
+#endif
 	return *userq_fence ? 0 : -ENOMEM;
 }
 
@@ -323,7 +356,11 @@ static void amdgpu_userq_fence_free(struct rcu_head *rcu)
 	amdgpu_userq_fence_driver_put(fence_drv);
 
 	kvfree(userq_fence->fence_drv_array);
-	kfree(userq_fence);
+#ifdef __linux__
+	kmem_cache_free(amdgpu_userq_fence_slab, userq_fence);
+#else
+	pool_put(&amdgpu_userq_fence_slab, userq_fence);
+#endif
 }
 
 static void amdgpu_userq_fence_release(struct dma_fence *f)
@@ -557,7 +594,11 @@ int amdgpu_userq_signal_ioctl(struct drm_device *dev, void *data,
 	r = amdgpu_userq_fence_create(queue, userq_fence, wptr, &fence);
 	if (r) {
 		mutex_unlock(&userq_mgr->userq_mutex);
-		kfree(userq_fence);
+#ifdef __linux__
+		kmem_cache_free(amdgpu_userq_fence_slab, userq_fence);
+#else
+		pool_put(&amdgpu_userq_fence_slab, userq_fence);
+#endif
 		goto put_gobj_write;
 	}
 
