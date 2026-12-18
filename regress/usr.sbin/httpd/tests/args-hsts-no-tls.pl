@@ -5,14 +5,12 @@ use warnings;
 
 our %args = (
     client => {
-	loggrep => {
-	    qr/Strict-Transport-Security/ => 0,
-	},
+        loggrep => {
+            qr/Strict-Transport-Security/ => 0,
+        },
     },
     httpd => {
-	http => [
-	    "hsts",
-	],
+        http => [ "hsts", ],
     },
     len => 512,
     md5 => path_md5("512")

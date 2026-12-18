@@ -5,13 +5,11 @@ use warnings;
 
 our %args = (
     client => {
-	noclient => 1,
+        noclient => 1,
     },
     httpd => {
-	http => [
-	    "location \"/512\" { hsts }",
-	],
-	dryrun => qr/hsts inside location/,
+        http   => [ "location \"/512\" { hsts }", ],
+        dryrun => qr/hsts inside location/,
     },
     nocheck => 1,
 );

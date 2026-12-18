@@ -5,13 +5,11 @@ use warnings;
 
 our %args = (
     client => {
-	noclient => 1,
+        noclient => 1,
     },
     httpd => {
-	http => [
-	    "hsts max-age -1",
-	],
-	dryrun => qr/invalid number of seconds: -1/,
+        http   => [ "hsts max-age -1", ],
+        dryrun => qr/invalid number of seconds: -1/,
     },
     nocheck => 1,
 );
