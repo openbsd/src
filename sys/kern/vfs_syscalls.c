@@ -1,4 +1,4 @@
-/*	$OpenBSD: vfs_syscalls.c,v 1.389 2026/10/05 00:53:57 deraadt Exp $	*/
+/*	$OpenBSD: vfs_syscalls.c,v 1.390 2026/12/18 15:52:31 gnezdo Exp $	*/
 /*	$NetBSD: vfs_syscalls.c,v 1.71 1996/04/23 10:29:02 mycroft Exp $	*/
 
 /*
@@ -325,6 +325,12 @@ checkdirs(struct vnode *olddp)
 	if (VFS_ROOT(olddp->v_mountedhere, &newdp))
 		panic("mount: lost mount");
 	LIST_FOREACH(pr, &allprocess, ps_list) {
+		/*
+		 * exit1() frees the filedesc of an exiting process and may
+		 * sleep before it leaves allprocess.
+		 */
+		if (pr->ps_flags & PS_EXITING)
+			continue;
 		fdp = pr->ps_fd;
 		if (fdp->fd_cdir == olddp) {
 			free_count++;
