@@ -1,4 +1,4 @@
-/* $OpenBSD: auth-krb5.c,v 1.28 2026/11/25 20:07:42 djm Exp $ */
+/* $OpenBSD: auth-krb5.c,v 1.29 2026/12/18 12:40:35 djm Exp $ */
 /*
  *    Kerberos v5 authentication and ticket-passing routines.
  *
@@ -70,9 +70,14 @@ krb5_init(void *context)
 int
 auth_krb5_password(Authctxt *authctxt, const char *password)
 {
+	krb5_creds creds;
+	krb5_principal server;
+	krb5_verify_init_creds_opt vopt;
 	krb5_error_code problem;
-	krb5_ccache ccache = NULL;
+	int have_creds = 0;
 	const char *errmsg;
+
+	memset(&creds, 0, sizeof(creds));
 
 	temporarily_use_uid(authctxt->pw);
 
@@ -85,35 +90,56 @@ auth_krb5_password(Authctxt *authctxt, const char *password)
 	if (problem)
 		goto out;
 
-	problem = krb5_cc_new_unique(authctxt->krb5_ctx,
-	    krb5_mcc_ops.prefix, NULL, &ccache);
+	problem = krb5_get_init_creds_password(authctxt->krb5_ctx, &creds,
+	    authctxt->krb5_user, password, NULL, NULL, 0, NULL, NULL);
 	if (problem)
 		goto out;
+	have_creds = 1;
 
-	problem = krb5_cc_initialize(authctxt->krb5_ctx, ccache,
-		authctxt->krb5_user);
+	problem = krb5_sname_to_principal(authctxt->krb5_ctx, NULL, NULL,
+	    KRB5_NT_SRV_HST, &server);
 	if (problem)
 		goto out;
 
 	restore_uid();
-
-	problem = krb5_verify_user(authctxt->krb5_ctx, authctxt->krb5_user,
-	    ccache, password, 1, NULL);
-
+	/*
+	 * Require the KDC to prove itself against the host keytab; by
+	 * default libkrb5 silently skips this when the keytab is missing
+	 * or has no key for the server principal.
+	 */
+	krb5_verify_init_creds_opt_init(&vopt);
+	krb5_verify_init_creds_opt_set_ap_req_nofail(&vopt, 1);
+	problem = krb5_verify_init_creds(authctxt->krb5_ctx, &creds, server,
+	    NULL, NULL, &vopt);
+	krb5_free_principal(authctxt->krb5_ctx, server);
 	temporarily_use_uid(authctxt->pw);
-
 	if (problem)
 		goto out;
+
+	/*
+	 * The KDC may have issued the ticket to a principal other than the
+	 * one requested (e.g. "canonicalize = true" in krb5.conf), so
+	 * authorise and record creds.client, the principal that was
+	 * actually authenticated, and not the name we asked for.
+	 */
+	if (!krb5_kuserok(authctxt->krb5_ctx, creds.client,
+	    authctxt->pw->pw_name)) {
+		problem = -1;
+		goto out;
+	}
 
 	problem = krb5_cc_new_unique(authctxt->krb5_ctx,
 	    krb5_fcc_ops.prefix, NULL, &authctxt->krb5_fwd_ccache);
 	if (problem)
 		goto out;
 
-	problem = krb5_cc_copy_cache(authctxt->krb5_ctx, ccache,
-	    authctxt->krb5_fwd_ccache);
-	krb5_cc_destroy(authctxt->krb5_ctx, ccache);
-	ccache = NULL;
+	problem = krb5_cc_initialize(authctxt->krb5_ctx,
+	    authctxt->krb5_fwd_ccache, creds.client);
+	if (problem)
+		goto out;
+
+	problem = krb5_cc_store_cred(authctxt->krb5_ctx,
+	    authctxt->krb5_fwd_ccache, &creds);
 	if (problem)
 		goto out;
 
@@ -122,12 +148,11 @@ auth_krb5_password(Authctxt *authctxt, const char *password)
 
  out:
 	restore_uid();
+	if (have_creds)
+		krb5_free_cred_contents(authctxt->krb5_ctx, &creds);
 
 	if (problem) {
-		if (ccache)
-			krb5_cc_destroy(authctxt->krb5_ctx, ccache);
-
-		if (authctxt->krb5_ctx != NULL) {
+		if (authctxt->krb5_ctx != NULL && problem != -1) {
 			errmsg = krb5_get_error_message(authctxt->krb5_ctx,
 			    problem);
 			debug("Kerberos password authentication failed: %s",
