@@ -1,4 +1,4 @@
-/*	$OpenBSD: nfs_vfsops.c,v 1.136 2026/08/31 22:37:09 jsg Exp $	*/
+/*	$OpenBSD: nfs_vfsops.c,v 1.137 2026/12/18 16:22:50 mvs Exp $	*/
 /*	$NetBSD: nfs_vfsops.c,v 1.46.4.1 1996/05/25 22:40:35 fvdl Exp $	*/
 
 /*
@@ -864,28 +864,12 @@ nfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		return ENOTDIR;	/* overloaded */
 
 	switch(name[0]) {
-	case NFS_NFSSTATS:
-		if(!oldp) {
-			*oldlenp = sizeof nfsstats;
-			return 0;
-		}
+	case NFS_NFSSTATS: {
+		struct nfsstats buf;
 
-		if(*oldlenp < sizeof nfsstats) {
-			*oldlenp = sizeof nfsstats;
-			return ENOMEM;
-		}
-
-		rv = copyout(&nfsstats, oldp, sizeof nfsstats);
-		if(rv) return rv;
-
-		if(newp && newlen != sizeof nfsstats)
-			return EINVAL;
-
-		if(newp) {
-			return copyin(newp, &nfsstats, sizeof nfsstats);
-		}
-		return 0;
-
+		memcpy(&buf, &nfsstats, sizeof(buf));
+		return sysctl_rdstruct(oldp, oldlenp, newp, &buf, sizeof(buf));
+	}
 	case NFS_NIOTHREADS:
 		nfs_getset_niothreads(0);
 
