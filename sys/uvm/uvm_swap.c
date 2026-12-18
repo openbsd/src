@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_swap.c,v 1.189 2026/12/14 19:20:32 mvs Exp $	*/
+/*	$OpenBSD: uvm_swap.c,v 1.190 2026/12/18 01:45:50 chris Exp $	*/
 /*	$NetBSD: uvm_swap.c,v 1.40 2000/11/17 11:39:39 mrg Exp $	*/
 
 /*
@@ -806,7 +806,8 @@ swap_on(struct proc *p, struct swapdev *sdp)
 
 #if NVND > 0
 	/* no swapping to vnds. */
-	if (bdevsw[major(dev)].d_strategy == vndstrategy)
+	if (vp->v_type == VBLK &&
+	    bdevsw[major(dev)].d_strategy == vndstrategy)
 		return (EOPNOTSUPP);
 #endif
 
