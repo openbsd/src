@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_fork.c,v 1.281 2026/10/20 00:40:58 mvs Exp $	*/
+/*	$OpenBSD: kern_fork.c,v 1.282 2026/12/18 04:25:13 chris Exp $	*/
 /*	$NetBSD: kern_fork.c,v 1.29 1996/02/09 18:59:34 christos Exp $	*/
 
 /*
@@ -271,10 +271,6 @@ process_new(struct proc *p, struct process *parent, int flags)
 	 * Duplicate sub-structures as needed.
 	 * Increase reference counts on shared objects.
 	 */
-	if (flags & FORK_SHAREFILES)
-		pr->ps_fd = fdshare(parent);
-	else
-		pr->ps_fd = fdcopy(parent);
 	pr->ps_sigacts = sigactsinit(parent);
 	if (flags & FORK_SHAREVM)
 		pr->ps_vmspace = uvmspace_share(parent);
@@ -292,6 +288,12 @@ process_new(struct proc *p, struct process *parent, int flags)
 
 	/* mark as embryo to protect against others */
 	pr->ps_flags |= PS_EMBRYO;
+
+	/* Keep the directory snapshot current until allprocess insertion. */
+	if (flags & FORK_SHAREFILES)
+		pr->ps_fd = fdshare(parent);
+	else
+		pr->ps_fd = fdcopy(parent);
 
 	/* Force visibility of all of the above changes */
 	membar_producer();

@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_descrip.c,v 1.213 2026/03/08 16:41:21 deraadt Exp $	*/
+/*	$OpenBSD: kern_descrip.c,v 1.214 2026/12/18 04:25:13 chris Exp $	*/
 /*	$NetBSD: kern_descrip.c,v 1.42 1996/03/30 22:24:38 christos Exp $	*/
 
 /*
@@ -1109,15 +1109,6 @@ fdcopy(struct process *pr)
 	newfdp = fdinit();
 
 	fdplock(fdp);
-	if (fdp->fd_cdir) {
-		vref(fdp->fd_cdir);
-		newfdp->fd_cdir = fdp->fd_cdir;
-	}
-	if (fdp->fd_rdir) {
-		vref(fdp->fd_rdir);
-		newfdp->fd_rdir = fdp->fd_rdir;
-	}
-
 	/*
 	 * If the number of open files fits in the internal arrays
 	 * of the open file structure, use them, otherwise allocate
@@ -1175,6 +1166,15 @@ fdcopy(struct process *pr)
 			newfdp->fd_ofileflags[i] = fileflags;
 			fd_used(newfdp, i);
 		}
+	}
+	/* Directory references must follow the last sleeping allocation. */
+	if (fdp->fd_cdir) {
+		vref(fdp->fd_cdir);
+		newfdp->fd_cdir = fdp->fd_cdir;
+	}
+	if (fdp->fd_rdir) {
+		vref(fdp->fd_rdir);
+		newfdp->fd_rdir = fdp->fd_rdir;
 	}
 	fdpunlock(fdp);
 
