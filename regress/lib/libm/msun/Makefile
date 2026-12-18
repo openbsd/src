@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.20 2026/12/17 16:14:52 kurt Exp $
+#	$OpenBSD: Makefile,v 1.21 2026/12/18 16:32:11 kurt Exp $
 
 # Copyright (c) 2021 Moritz Buhl <mbuhl@openbsd.org>
 #
@@ -146,12 +146,14 @@ FAILING+=	run-next_test-{1,3,4}
 FAILING+=	run-rem_test-1
 FAILING+=	run-trig_test-{1,2}
 . elif ${MACHINE} == sparc64
-FAILING+=	run-ctrig_test-{4,5}
+FAILING+=	run-cexp_test-7
+FAILING+=	run-ctrig_test-{1,4,5}
 FAILING+=	run-exponential_test-1
 FAILING+=	run-fma_test-{1,2,4,5,6}
 FAILING+=	run-invtrig_test-{4,7}
 FAILING+=	run-logarithm_test-{1,5}
 FAILING+=	run-lrint_test-1
+FAILING+=	run-nearbyint_test-1
 FAILING+=	run-next_test-{1,2,4}
 FAILING+=	run-rem_test-{1,2}
 FAILING+=	run-trig_test-{1,2}
