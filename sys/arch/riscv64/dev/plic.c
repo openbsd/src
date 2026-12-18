@@ -1,4 +1,4 @@
-/*	$OpenBSD: plic.c,v 1.13 2024/09/04 07:54:51 mglocker Exp $	*/
+/*	$OpenBSD: plic.c,v 1.14 2026/12/18 04:17:24 chris Exp $	*/
 
 /*
  * Copyright (c) 2020, Mars Li <mengshi.li.mars@gmail.com>
@@ -330,7 +330,7 @@ plic_irq_handler(void *frame)
 	pending = bus_space_read_4(sc->sc_iot, sc->sc_ioh,
 			PLIC_CLAIM(sc, cpu));
 
-	if (pending >= sc->sc_ndev) {
+	if (pending > sc->sc_ndev) {
 		printf("plic0: pending %x\n", pending);
 		return 0;
 	}
@@ -409,9 +409,8 @@ plic_intr_establish(int irqno, int level, struct cpu_info *ci,
 	struct plic_intrhand *ih;
 	u_long sie;
 
-	if (irqno < 0 || irqno >= PLIC_MAX_IRQS)
-		panic("plic_intr_establish: bogus irqnumber %d: %s",
-		    irqno, name);
+	if (irqno <= 0 || irqno > sc->sc_ndev)
+		return NULL;
 
 	if (ci == NULL)
 		ci = &cpu_info_primary;
