@@ -1,4 +1,4 @@
-/* $OpenBSD: scp.c,v 1.286 2026/12/15 05:34:30 djm Exp $ */
+/* $OpenBSD: scp.c,v 1.287 2026/12/18 06:54:35 djm Exp $ */
 /*
  * scp - secure remote copy.  This is basically patched BSD rcp which
  * uses ssh to do the data transfer (instead of using rcmd).
@@ -114,6 +114,9 @@
 
 #define SSH_SCP_LEGACY_DISABLE_ENV	"SSH_SCP_LEGACY_DISABLE"
 #define COPY_BUFLEN			16384
+
+/* Maximum depth to descend in directory trees */
+#define MAX_DIR_DEPTH			64
 
 int do_cmd(char *, char *, char *, int, int, char *, int *, int *, pid_t *);
 int do_cmd2(char *, char *, int, char *, int, int);
@@ -400,9 +403,9 @@ enum scp_mode_e {
 };
 
 int response(void);
-void rsource(char *, struct stat *);
-void sink(int, char *[], const char *);
-void source(int, char *[]);
+void rsource(char *, struct stat *, int);
+void sink(int, char *[], const char *, int);
+void source(int, char *[], int);
 void tolocal(int, char *[], enum scp_mode_e, char *sftp_direct);
 void toremote(int, char *[], enum scp_mode_e, char *sftp_direct);
 void usage(void);
@@ -617,12 +620,12 @@ main(int argc, char **argv)
 	if (fflag) {
 		/* Follow "protocol", send data. */
 		(void) response();
-		source(argc, argv);
+		source(argc, argv, 0);
 		exit(errs != 0);
 	}
 	if (tflag) {
 		/* Receive data. */
-		sink(argc, argv, NULL);
+		sink(argc, argv, NULL, 0);
 		exit(errs != 0);
 	}
 	if (argc < 2)
@@ -1171,7 +1174,7 @@ toremote(int argc, char **argv, enum scp_mode_e mode, char *sftp_direct)
 					exit(1);
 				free(bp);
 			}
-			source(1, argv + i);
+			source(1, argv + i, 0);
 		}
 	}
 out:
@@ -1257,7 +1260,7 @@ tolocal(int argc, char **argv, enum scp_mode_e mode, char *sftp_direct)
 			continue;
 		}
 		free(bp);
-		sink(1, argv + argc - 1, src);
+		sink(1, argv + argc - 1, src, 0);
 		(void) close(remin);
 		remin = remout = -1;
 	}
@@ -1412,7 +1415,7 @@ source_sftp(int argc, char *src, char *targ, struct sftp_conn *conn)
 }
 
 void
-source(int argc, char **argv)
+source(int argc, char **argv, int depth)
 {
 	struct stat stb;
 	static BUF buffer;
@@ -1449,7 +1452,7 @@ syserr:			run_err("%s: %s", name, strerror(errno));
 			break;
 		case S_IFDIR:
 			if (iamrecursive) {
-				rsource(name, &stb);
+				rsource(name, &stb, depth);
 				goto next;
 			}
 			/* FALLTHROUGH */
@@ -1524,12 +1527,17 @@ next:			if (fd != -1) {
 }
 
 void
-rsource(char *name, struct stat *statp)
+rsource(char *name, struct stat *statp, int depth)
 {
 	DIR *dirp;
 	struct dirent *dp;
 	char *last, *vect[1], path[PATH_MAX];
 
+	if (depth >= MAX_DIR_DEPTH) {
+		run_err("%s: maximum directory depth exceeded: %d levels",
+		    name, depth);
+		return;
+	}
 	if (!(dirp = opendir(name))) {
 		run_err("%s: %s", name, strerror(errno));
 		return;
@@ -1565,7 +1573,7 @@ rsource(char *name, struct stat *statp)
 		}
 		(void) snprintf(path, sizeof path, "%s/%s", name, dp->d_name);
 		vect[0] = path;
-		source(1, vect);
+		source(1, vect, depth + 1);
 	}
 	(void) closedir(dirp);
 	(void) atomicio(vwrite, remout, "E\n", 2);
@@ -1692,7 +1700,7 @@ out:
 	 (sizeof(type) != 4 && sizeof(type) != 8))
 
 void
-sink(int argc, char **argv, const char *src)
+sink(int argc, char **argv, const char *src, int depth)
 {
 	static BUF buffer;
 	struct stat stb;
@@ -1888,6 +1896,12 @@ sink(int argc, char **argv, const char *src)
 			int mod_flag = pflag;
 			if (!iamrecursive)
 				SCREWUP("received directory without -r");
+			if (depth >= MAX_DIR_DEPTH) {
+				setimes = 0;
+				run_err("%s: maximum directory depth exceeded: "
+				    "%d levels", np, depth);
+				continue;
+			}
 			if (exists) {
 				if (!S_ISDIR(stb.st_mode)) {
 					errno = ENOTDIR;
@@ -1902,7 +1916,7 @@ sink(int argc, char **argv, const char *src)
 					goto bad;
 			}
 			vect[0] = xstrdup(np);
-			sink(1, vect, NULL);
+			sink(1, vect, NULL, depth + 1);
 			if (setimes) {
 				setimes = 0;
 				(void) utimes(vect[0], tv);
