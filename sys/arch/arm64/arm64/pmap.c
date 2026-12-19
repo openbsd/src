@@ -1,4 +1,4 @@
-/* $OpenBSD: pmap.c,v 1.114 2026/12/18 02:01:47 chris Exp $ */
+/* $OpenBSD: pmap.c,v 1.115 2026/12/19 21:33:46 chris Exp $ */
 /*
  * Copyright (c) 2008-2009,2014-2016 Dale Rahn <drahn@dalerahn.com>
  *
@@ -1117,6 +1117,36 @@ const struct kmem_va_mode kv_kvp = {
 	.kv_wait = 0
 };
 
+void
+pmap_kvp_init(void)
+{
+	static struct vm_map kvp_map_store;
+	vaddr_t minaddr, maxaddr;
+	u_long npteds, npages;
+
+	/*
+	 * Reserve enough virtual address space to grow the kernel
+	 * page tables.  We need a descriptor for each page as well as
+	 * an extra page for level 1/2/3 page tables for management.
+	 * To simplify the code, we always allocate full tables at
+	 * level 3, so take that into account.
+	 */
+	npteds = (VM_MAX_KERNEL_ADDRESS - pmap_maxkvaddr + 1) / PAGE_SIZE;
+	npteds = roundup(npteds, VP_IDX3_CNT);
+	npages = howmany(npteds, PAGE_SIZE / (sizeof(struct pte_desc)));
+	npages += 2 * howmany(npteds, VP_IDX3_CNT);
+	npages += 2 * howmany(npteds, VP_IDX3_CNT * VP_IDX2_CNT);
+	npages += 2 * howmany(npteds, VP_IDX3_CNT * VP_IDX2_CNT * VP_IDX1_CNT);
+
+	/*
+	 * Use an interrupt safe map such that we don't recurse into
+	 * uvm_map() to allocate map entries.
+	 */
+	minaddr = vm_map_min(kernel_map);
+	pmap_kvp_map = uvm_km_suballoc(kernel_map, &minaddr, &maxaddr,
+	    npages * PAGE_SIZE, VM_MAP_INTRSAFE, FALSE, &kvp_map_store);
+}
+
 void *
 pmap_kvp_alloc(void)
 {
@@ -1698,6 +1728,13 @@ pmap_init(void)
 	WRITE_SPECIALREG(tcr_el1, tcr);
 	cpu_tlb_flush();
 
+	/*
+	 * Create the page table submap while kernel_map is nearly
+	 * empty, so that placing it does not call pmap_growkernel(),
+	 * which allocates from this submap.
+	 */
+	pmap_kvp_init();
+
 	pool_init(&pmap_pmap_pool, sizeof(struct pmap), 0, IPL_NONE, 0,
 	    "pmap", NULL);
 	pool_setlowat(&pmap_pmap_pool, 2);
@@ -1963,7 +2000,6 @@ pmap_postinit(void)
 	extern char trampoline_vectors_end[];
 	paddr_t pa;
 	vaddr_t minaddr, maxaddr;
-	u_long npteds, npages;
 
 	memset(pmap_tramp.pm_vp.l1, 0, sizeof(struct pmapvp1));
 	pmap_extract(pmap_kernel(), (vaddr_t)trampoline_vectors, &pa);
@@ -1975,28 +2011,6 @@ pmap_postinit(void)
 		minaddr += PAGE_SIZE;
 		pa += PAGE_SIZE;
 	}
-
-	/*
-	 * Reserve enough virtual address space to grow the kernel
-	 * page tables.  We need a descriptor for each page as well as
-	 * an extra page for level 1/2/3 page tables for management.
-	 * To simplify the code, we always allocate full tables at
-	 * level 3, so take that into account.
-	 */
-	npteds = (VM_MAX_KERNEL_ADDRESS - pmap_maxkvaddr + 1) / PAGE_SIZE;
-	npteds = roundup(npteds, VP_IDX3_CNT);
-	npages = howmany(npteds, PAGE_SIZE / (sizeof(struct pte_desc)));
-	npages += 2 * howmany(npteds, VP_IDX3_CNT);
-	npages += 2 * howmany(npteds, VP_IDX3_CNT * VP_IDX2_CNT);
-	npages += 2 * howmany(npteds, VP_IDX3_CNT * VP_IDX2_CNT * VP_IDX1_CNT);
-
-	/*
-	 * Use an interrupt safe map such that we don't recurse into
-	 * uvm_map() to allocate map entries.
-	 */
-	minaddr = vm_map_min(kernel_map);
-	pmap_kvp_map = uvm_km_suballoc(kernel_map, &minaddr, &maxaddr,
-	    npages * PAGE_SIZE, VM_MAP_INTRSAFE, FALSE, NULL);
 }
 
 void
