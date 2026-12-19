@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcpmic.c,v 1.3 2025/01/03 14:13:55 kettenis Exp $	*/
+/*	$OpenBSD: qcpmic.c,v 1.4 2026/12/19 21:32:52 kettenis Exp $	*/
 /*
  * Copyright (c) 2022 Patrick Wildt <patrick@blueri.se>
  *
@@ -92,6 +92,10 @@ qcpmic_attach(struct device *parent, struct device *self, void *aux)
 
 	for (node = OF_child(saa->sa_node); node; node = OF_peer(node)) {
 		memset(name, 0, sizeof(name));
+
+		if (!OF_is_enabled(node))
+			continue;
+
 		if (OF_getprop(node, "compatible", name, sizeof(name)) == -1)
 			continue;
 		if (name[0] == '\0')
