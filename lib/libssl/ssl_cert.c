@@ -1,4 +1,4 @@
-/* $OpenBSD: ssl_cert.c,v 1.109 2026/11/09 06:59:03 tb Exp $ */
+/* $OpenBSD: ssl_cert.c,v 1.110 2026/12/19 09:39:26 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -561,6 +561,7 @@ SSL_load_client_CA_file(const char *file)
 {
 	BIO *in;
 	X509 *x = NULL;
+	const X509_NAME *subject;
 	X509_NAME *xn = NULL;
 	STACK_OF(X509_NAME) *ret = NULL, *sk;
 
@@ -586,24 +587,24 @@ SSL_load_client_CA_file(const char *file)
 				goto err;
 			}
 		}
-		if ((xn = X509_get_subject_name(x)) == NULL)
+		if ((subject = X509_get_subject_name(x)) == NULL)
 			goto err;
 		/* check for duplicates */
-		xn = X509_NAME_dup(xn);
-		if (xn == NULL)
-			goto err;
-		if (sk_X509_NAME_find(sk, xn) >= 0)
-			X509_NAME_free(xn);
-		else {
-			if (!sk_X509_NAME_push(sk, xn))
+		if (sk_X509_NAME_find(sk, subject) < 0) {
+			if (!sk_X509_NAME_push(sk, subject))
+				goto err;
+
+			if ((xn = X509_NAME_dup((X509_NAME *)subject)) == NULL)
 				goto err;
 			if (!sk_X509_NAME_push(ret, xn))
 				goto err;
+			xn = NULL;
 		}
 	}
 
 	if (0) {
  err:
+		X509_NAME_free(xn);
 		sk_X509_NAME_pop_free(ret, X509_NAME_free);
 		ret = NULL;
 	}
@@ -632,8 +633,9 @@ SSL_add_file_cert_subjects_to_stack(STACK_OF(X509_NAME) *stack,
 {
 	BIO *in;
 	X509 *x = NULL;
+	const X509_NAME *subject;
 	X509_NAME *xn = NULL;
-	int ret = 1;
+	int ret = 0;
 	int (*oldcmp)(const X509_NAME * const *a, const X509_NAME * const *b);
 
 	oldcmp = sk_X509_NAME_set_cmp_func(stack, xname_cmp);
@@ -651,26 +653,25 @@ SSL_add_file_cert_subjects_to_stack(STACK_OF(X509_NAME) *stack,
 	for (;;) {
 		if (PEM_read_bio_X509(in, &x, NULL, NULL) == NULL)
 			break;
-		if ((xn = X509_get_subject_name(x)) == NULL)
+		if ((subject = X509_get_subject_name(x)) == NULL)
 			goto err;
-		xn = X509_NAME_dup(xn);
-		if (xn == NULL)
-			goto err;
-		if (sk_X509_NAME_find(stack, xn) >= 0)
-			X509_NAME_free(xn);
-		else
+		if (sk_X509_NAME_find(stack, subject) < 0) {
+			if ((xn = X509_NAME_dup((X509_NAME *)subject)) == NULL)
+				goto err;
 			if (!sk_X509_NAME_push(stack, xn))
 				goto err;
+			xn = NULL;
+		}
 	}
 
 	ERR_clear_error();
 
-	if (0) {
+	ret = 1;
+
  err:
-		ret = 0;
-	}
 	BIO_free(in);
 	X509_free(x);
+	X509_NAME_free(xn);
 
 	(void)sk_X509_NAME_set_cmp_func(stack, oldcmp);
 
