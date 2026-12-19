@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: sysupgrade.sh,v 1.65 2026/11/13 23:57:38 afresh1 Exp $
+# $OpenBSD: sysupgrade.sh,v 1.66 2026/12/19 16:46:59 naddy Exp $
 #
 # Copyright (c) 1997-2015 Todd Miller, Theo de Raadt, Ken Westerback
 # Copyright (c) 2015 Robert Peichaer <rpe@openbsd.org>
@@ -201,6 +201,7 @@ SETS=$(sed -n -e 's/^SHA256 (\(.*\)) .*/\1/' \
 
 OLD_FILES=$(ls)
 OLD_FILES=$(rmel SHA256 $OLD_FILES)
+OLD_FILES=$(rmel BUILDINFO $OLD_FILES)
 DL=$SETS
 
 [[ -n ${OLD_FILES} ]] && echo Verifying old sets.
