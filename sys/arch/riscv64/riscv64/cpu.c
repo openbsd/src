@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.c,v 1.28 2026/05/09 17:38:50 jsing Exp $	*/
+/*	$OpenBSD: cpu.c,v 1.29 2026/12/19 14:25:32 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2016 Dale Rahn <drahn@dalerahn.com>
@@ -672,7 +672,7 @@ cpu_start_secondary(void)
 	cpu_startclock();
 
 	csr_clear(sstatus, SSTATUS_FS_MASK | SSTATUS_VS_MASK);
-	csr_set(sie, SIE_SSIE);
+	csr_write(sie, SIE_SSIE);
 
 	atomic_setbits_int(&ci->ci_flags, CPUF_RUNNING);
 	membar_producer();
