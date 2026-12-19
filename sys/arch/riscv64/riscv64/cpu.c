@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.c,v 1.29 2026/12/19 14:25:32 kettenis Exp $	*/
+/*	$OpenBSD: cpu.c,v 1.30 2026/12/19 21:50:11 chris Exp $	*/
 
 /*
  * Copyright (c) 2016 Dale Rahn <drahn@dalerahn.com>
@@ -342,6 +342,9 @@ cpu_attach(struct device *parent, struct device *dev, void *aux)
 	uint32_t opp;
 
 	KASSERT(faa->fa_nreg > 0);
+	if (faa->fa_reg[0].addr >= 64)
+		panic("%s: hart ID %llu exceeds the hart mask", dev->dv_xname,
+		    (unsigned long long)faa->fa_reg[0].addr);
 
 #ifdef MULTIPROCESSOR
 	if (faa->fa_reg[0].addr == boot_hart) {
