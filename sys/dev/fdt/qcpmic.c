@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcpmic.c,v 1.4 2026/12/19 21:32:52 kettenis Exp $	*/
+/*	$OpenBSD: qcpmic.c,v 1.5 2026/12/19 23:07:28 kettenis Exp $	*/
 /*
  * Copyright (c) 2022 Patrick Wildt <patrick@blueri.se>
  *
@@ -77,14 +77,16 @@ qcpmic_attach(struct device *parent, struct device *self, void *aux)
 	struct qcpmic_softc *sc = (struct qcpmic_softc *)self;
 	struct spmi_attach_args sa;
 	char name[32];
+	uint8_t type;
 	int node;
 
 	sc->sc_node = saa->sa_node;
 	sc->sc_tag = saa->sa_tag;
 	sc->sc_sid = saa->sa_sid;
 
-	if (qcpmic_read(sc, PMIC_TYPE) != PMIC_TYPE_VAL) {
-		printf(": unknown PMIC type\n");
+	type = qcpmic_read(sc, PMIC_TYPE);
+	if (type != PMIC_TYPE_VAL) {
+		printf(": unknown PMIC type 0x%02x\n", type);
 		return;
 	}
 
