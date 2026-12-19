@@ -1,4 +1,4 @@
-/* $OpenBSD: machdep.c,v 1.102 2026/12/15 10:33:19 kettenis Exp $ */
+/* $OpenBSD: machdep.c,v 1.103 2026/12/19 21:35:26 chris Exp $ */
 /*
  * Copyright (c) 2014 Patrick Wildt <patrick@blueri.se>
  * Copyright (c) 2021 Mark Kettenis <kettenis@openbsd.org>
@@ -243,6 +243,9 @@ cpu_startup(void)
 	paddr_t maxaddr;
 
 	proc0.p_addr = proc0paddr;
+	curpcb = &proc0.p_addr->u_pcb;
+	curpcb->pcb_flags = 0;
+	curpcb->pcb_tf = &proc0tf;
 
 	/*
 	 * Give pmap a chance to set up a few more things now the vm
@@ -291,10 +294,6 @@ cpu_startup(void)
 
 	printf("avail mem = %lu (%luMB)\n", ptoa(uvmexp.free),
 	    ptoa(uvmexp.free) / 1024 / 1024);
-
-	curpcb = &proc0.p_addr->u_pcb;
-	curpcb->pcb_flags = 0;
-	curpcb->pcb_tf = &proc0tf;
 
 	sched_blockcpu = CPUTYP_L;
 
