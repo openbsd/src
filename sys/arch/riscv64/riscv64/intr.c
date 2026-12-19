@@ -1,4 +1,4 @@
-/*	$OpenBSD: intr.c,v 1.17 2026/03/08 17:07:31 deraadt Exp $	*/
+/*	$OpenBSD: intr.c,v 1.18 2026/12/19 14:23:06 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2011 Dale Rahn <drahn@openbsd.org>
@@ -760,8 +760,10 @@ ipi_intr(void *frame)
 	csr_clear(sip, SIP_SSIP);
 	pending = atomic_swap_uint(&ci->ci_ipi_reason, IPI_NOP);
 
+#ifdef DDB
 	if (pending & IPI_DDB)
 		db_enter();
+#endif
 
 	return 1;
 }
