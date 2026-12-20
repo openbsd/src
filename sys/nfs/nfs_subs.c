@@ -1,4 +1,4 @@
-/*	$OpenBSD: nfs_subs.c,v 1.157 2026/11/14 22:28:44 kirill Exp $	*/
+/*	$OpenBSD: nfs_subs.c,v 1.158 2026/12/20 04:39:03 chris Exp $	*/
 /*	$NetBSD: nfs_subs.c,v 1.27.4.3 1996/07/08 20:34:24 jtc Exp $	*/
 
 /*
@@ -1333,6 +1333,18 @@ nfsrv_errmap(struct nfsrv_descript *nd, int err)
 
 	if (nd->nd_flag & ND_NFSV3) {
 	    if (nd->nd_procnum <= NFSPROC_COMMIT) {
+		/*
+		 * Represent an unsupported mode or size as invalid SETATTR.
+		 * These directory procedures can report a permission
+		 * denial only as NFS3ERR_ACCES.
+		 */
+		if (nd->nd_procnum == NFSPROC_SETATTR &&
+		    (err == EFTYPE || err == EFBIG))
+			err = NFSERR_INVAL;
+		if (err == EPERM && (nd->nd_procnum == NFSPROC_REMOVE ||
+		    nd->nd_procnum == NFSPROC_RMDIR ||
+		    nd->nd_procnum == NFSPROC_RENAME))
+			err = NFSERR_ACCES;
 		errp = defaulterrp = nfsrv_v3errmap[nd->nd_procnum];
 		while (*++errp) {
 			if (*errp == err)

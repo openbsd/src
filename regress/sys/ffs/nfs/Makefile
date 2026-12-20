@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile,v 1.7 2025/09/02 16:26:42 helg Exp $
+# $OpenBSD: Makefile,v 1.8 2026/12/20 04:39:03 chris Exp $
 
 TESTS=		chmod chown link mkdir mkfifo open rename rmdir \
 		symlink truncate unlink
@@ -55,7 +55,7 @@ ${.OBJDIR}/../fstest:
 REGRESS_TARGETS+=	run-$t
 run-$t:
 	cd /mnt/regress-nfs-client && env FSTEST=${.OBJDIR}/../fstest \
-	    CHFLAGS=no \
+	    CHFLAGS=no CHMOD_STICKY_FILE_ERRNO=EINVAL \
 	    /bin/sh ${.CURDIR}/../run ${.CURDIR}/../tests/$t/*.t
 .endfor
 
