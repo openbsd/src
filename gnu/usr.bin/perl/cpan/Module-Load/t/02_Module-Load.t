@@ -303,8 +303,12 @@ subtest 'complex' => sub{
 };
 
 subtest 'dumpxs' => sub{
-    unless ( $Config::Config{usedl} ) {
-      plan skip_all => 'Statically linked perl';
+    # Skip when Data::Dumper is linked statically, because _reset then
+    # deletes Data::Dumper::bootstrap, which perl only defines at startup,
+    # so the reloaded Data::Dumper falls back to pure Perl and has no Dumpxs.
+    if ( !$Config::Config{usedl}
+      or $Config::Config{static_ext} =~ m{\bData/Dumper\b} ) {
+      plan skip_all => 'Data::Dumper is statically linked';
     }
     _test('use Module::Load;
 	    load("Data::Dumper","Dumper","DumperX");
@@ -350,6 +354,35 @@ subtest 'dumpxs' => sub{
 	    autoload_remote("XYZ::Module","Data::Dumper","Dumper","DumperX");
 	    XYZ::Module::Dumper($WORLD);');
     is_peace_in_world();
+
+    done_testing();
+};
+
+subtest 'remote names are not code' => sub{
+    our $ran;
+    for my $name (qw[load_remote autoload_remote]) {
+        my $f = Module::Load->can($name);
+
+        $ran = 0;
+        eval { $f->(q{main; $main::ran = 1; package XYZ::Module}, "Carp") };
+        my $err = $@;
+        ok !$ran, "$name: package name not evaluated";
+        like $err, qr/invalid package name/, "$name: bad package name rejected";
+
+        $ran = 0;
+        eval { $f->("XYZ::Module", q{Carp'); $main::ran = 1; #}) };
+        ok !$ran, "$name: module name not evaluated";
+
+        $ran = 0;
+        eval { $f->("XYZ::Module", "Carp", q{croak/); $main::ran = 1; #}) };
+        ok !$ran, "$name: import list not evaluated";
+    }
+
+    $r = eval { Module::Load::load_remote(
+        "::XYZ_Module::Sub_1", "Data::Dumper", "Dumper");
+        XYZ_Module::Sub_1::Dumper('PEACE') } || $@;
+    is_peace_in_world('plain package name still works');
+    undef %{XYZ_Module::Sub_1::};
 
     done_testing();
 };

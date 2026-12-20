@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use File::Spec ();
 
-our $VERSION = '0.36';
+our $VERSION = '0.40';
 
 
 sub import {
@@ -52,14 +52,18 @@ sub autoload(*;@){
 sub load_remote($$;@){
     my ($dst, $src, @exp) = @_;
 
-    eval "package $dst;Module::Load::load('$src', qw/@exp/);";
+    $dst =~ /\A(?:::)?\w+(?:(?:::|')\w+)*\z/
+        or die "Module::Load: invalid package name '$dst'\n";
+    eval "package $dst;Module::Load::load(\$src, \@exp);";
     $@ && die "$@";
 }
 
 sub autoload_remote($$;@){
     my ($dst, $src, @exp) = @_;
 
-    eval "package $dst;Module::Load::autoload('$src', qw/@exp/);";
+    $dst =~ /\A(?:::)?\w+(?:(?:::|')\w+)*\z/
+        or die "Module::Load: invalid package name '$dst'\n";
+    eval "package $dst;Module::Load::autoload(\$src, \@exp);";
     $@ && die "$@";
 }
 
@@ -106,8 +110,8 @@ sub _to_file{
 
     ## trailing blanks ignored by default. [rt #69886]
     my @parts = split /::|'/, $_, -1;
-    ## make sure that we can't hop out of @INC
-    shift @parts if @parts && !$parts[0];
+    ## make sure that we can't hop out of @INC: no leading empty element
+    shift @parts while @parts && !length $parts[0];
 
     ### because of [perl #19213], see caveats ###
     my $file = $^O eq 'MSWin32'
@@ -235,7 +239,7 @@ Loads a specified module to the specified package.
 
 A module for loading must be quoted.
 
-Except specifing the package and quoting module name,
+Except specifying the package and quoting module name,
 'load_remote' is same as 'load'.
 
 =item autoload_remote
@@ -251,7 +255,7 @@ Loads a specified module and imports the default functions to the specified pack
 
 A module for loading must be quoted.
 
-Except specifing the package and quoting module name,
+Except specifying the package and quoting module name,
 'autoload_remote' is same as 'load_remote'.
 
 =back
