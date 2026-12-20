@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.201 2025/09/20 13:53:36 mpi Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.202 2026/12/20 04:36:22 chris Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -65,6 +65,7 @@
 #include <uvm/uvm_extern.h>
 
 int ffs_sbupdate(struct ufsmount *, int);
+static int ffs_sbwrite(struct ufsmount *, int, int);
 int ffs_reload_vnode(struct vnode *, void *);
 int ffs_sync_vnode(struct vnode *, void *);
 int ffs_validate(struct fs *);
@@ -816,9 +817,12 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 	if (ronly == 0) {
 		fs->fs_fmod = 1;
 		fs->fs_clean = 0;
-		error = ffs_sbupdate(ump, MNT_WAIT);
-		if (error == EROFS)
+		error = ffs_sbwrite(ump, MNT_WAIT, 1);
+		if (error) {
+			free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+			free(fs->fs_csp, M_UFSMNT, 0);
 			goto out;
+		}
 	}
 	return (0);
 out:
@@ -1358,6 +1362,12 @@ ffs_vptofh(struct vnode *vp, struct fid *fhp)
 int
 ffs_sbupdate(struct ufsmount *mp, int waitfor)
 {
+	return (ffs_sbwrite(mp, waitfor, 0));
+}
+
+static int
+ffs_sbwrite(struct ufsmount *mp, int waitfor, int markdirty)
+{
 	struct fs *dfs, *fs = mp->um_fs;
 	struct buf *bp;
 	int blks;
@@ -1377,6 +1387,8 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 		    size, 0, INFSLP);
 		memcpy(bp->b_data, space, size);
 		space += size;
+		if (markdirty)
+			bp->b_flags |= B_NOCACHE;
 		if (waitfor != MNT_WAIT)
 			bawrite(bp);
 		else if ((error = bwrite(bp)))
@@ -1402,6 +1414,9 @@ ffs_sbupdate(struct ufsmount *mp, int waitfor)
 	memcpy(bp->b_data, fs, fs->fs_sbsize);
 	/* Restore compatibility to old file systems.		   XXX */
 	dfs = (struct fs *)bp->b_data;				/* XXX */
+	/* Commit the marker even on an asynchronous mount. */
+	if (markdirty)
+		bp->b_flags |= B_NOCACHE;
 	if (fs->fs_postblformat == FS_42POSTBLFMT)		/* XXX */
 		dfs->fs_nrpos = -1;				/* XXX */
 	if (fs->fs_inodefmt < FS_44INODEFMT) {			/* XXX */
