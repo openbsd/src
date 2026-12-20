@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_msg.c,v 1.57 2026/12/17 17:38:15 mvs Exp $	*/
+/*	$OpenBSD: sysv_msg.c,v 1.58 2026/12/20 18:53:58 mvs Exp $	*/
 /*	$NetBSD: sysv_msg.c,v 1.19 1996/02/09 19:00:18 christos Exp $	*/
 /*
  * Copyright (c) 2009 Bret S. Lambert <blambert@openbsd.org>
@@ -296,13 +296,16 @@ sys_msgsnd(struct proc *p, void *v, register_t *retval)
 
 	/* if msg_create returns NULL, the queue is being removed */
 	if ((msg = msg_create(que)) == NULL) {
+		que_wakewriters();
 		error = EIDRM;
 		goto out;
 	}
 
 	/* msg_copyin frees msg on error */
-	if ((error = msg_copyin(msg, (const char *)SCARG(uap, msgp), msgsz)))
+	if ((error = msg_copyin(msg, (const char *)SCARG(uap, msgp), msgsz))) {
+		que_wakewriters();
 		goto out;
+	}
 
 	msg_enqueue(que, msg, p);
 
@@ -398,11 +401,7 @@ again:
 		wakeup(que);
 	}
 
-	/* ensure processes waiting on the global limit don't wedge */
-	if (maxmsgs) {
-		maxmsgs = 0;
-		que_wakewriters();
-	}
+	que_wakewriters();
 
 	*retval = msgsz;
 out:
@@ -510,12 +509,17 @@ que_key_lookup(key_t key)
 void
 que_wakewriters(void)
 {
-	struct que *que;
+	/* ensure processes waiting on the global limit don't wedge */
+	if (maxmsgs) {
+		struct que *que;
 
-	TAILQ_FOREACH(que, &msg_queues, que_next) {
-		if (que->que_flags & MSGQ_WRITERS) {
-			que->que_flags &= ~MSGQ_WRITERS;
-			wakeup(que);
+		maxmsgs = 0;
+
+		TAILQ_FOREACH(que, &msg_queues, que_next) {
+			if (que->que_flags & MSGQ_WRITERS) {
+				que->que_flags &= ~MSGQ_WRITERS;
+				wakeup(que);
+			}
 		}
 	}
 }
@@ -524,6 +528,8 @@ void
 que_free(struct que *que)
 {
 	struct msg *msg;
+	int dowake = (TAILQ_FIRST(&que->que_msgs) != NULL);
+
 #ifdef DIAGNOSTIC
 	if (que->que_references > 0)
 		panic("freeing message queue with active references");
@@ -533,6 +539,8 @@ que_free(struct que *que)
 		TAILQ_REMOVE(&que->que_msgs, msg, msg_next);
 		msg_free(msg);
 	}
+	if (dowake)
+		que_wakewriters();
 	free(que, M_TEMP, sizeof *que);
 	num_ques--;
 }
@@ -546,16 +554,16 @@ msg_create(struct que *que)
 {
 	struct msg *msg;
 
+	num_msgs++;
 	msg = pool_get(&sysvmsgpl, PR_WAITOK|PR_ZERO);
 
 	/* if the queue has died during allocation, return NULL */
 	if (que->que_flags & MSGQ_DYING) {
 		pool_put(&sysvmsgpl, msg);
+		num_msgs--;
 		wakeup(que);
 		return(NULL);
 	}
-
-	num_msgs++;
 
 	return (msg);
 }
