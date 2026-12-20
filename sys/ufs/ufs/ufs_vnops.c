@@ -1,4 +1,4 @@
-/*	$OpenBSD: ufs_vnops.c,v 1.166 2026/11/09 08:34:28 kirill Exp $	*/
+/*	$OpenBSD: ufs_vnops.c,v 1.167 2026/12/20 04:40:27 chris Exp $	*/
 /*	$NetBSD: ufs_vnops.c,v 1.18 1996/05/11 18:28:04 mycroft Exp $	*/
 
 /*
@@ -1877,16 +1877,17 @@ int
 filt_ufsread(struct knote *kn, long hint)
 {
 	struct vnode *vp = (struct vnode *)kn->kn_hook;
-	struct inode *ip = VTOI(vp);
+	struct inode *ip;
 
 	/*
 	 * filesystem is gone, so set the EOF flag and schedule 
 	 * the knote for deletion.
 	 */
-	if (hint == NOTE_REVOKE) {
+	if (hint == NOTE_REVOKE || vp->v_data == NULL) {
 		kn->kn_flags |= (EV_EOF | EV_ONESHOT);
 		return (1);
 	}
+	ip = VTOI(vp);
 
 #ifdef EXT2FS
 	if (IS_EXT2_VNODE(ip->i_vnode))
