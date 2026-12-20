@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_pager.c,v 1.102 2026/11/20 16:48:12 renaud Exp $	*/
+/*	$OpenBSD: uvm_pager.c,v 1.103 2026/12/20 13:49:20 kettenis Exp $	*/
 /*	$NetBSD: uvm_pager.c,v 1.36 2000/11/27 18:26:41 chs Exp $	*/
 
 /*
@@ -593,9 +593,9 @@ uvm_pager_dropcluster(struct uvm_object *uobj, struct vm_page **ppsp,
 		/* if page was released, release it.  otherwise un-busy it */
 		if (ppsp[lcv]->pg_flags & PG_RELEASED &&
 		    ppsp[lcv]->pg_flags & PQ_ANON) {
-				/* kills anon and frees pg */
-				uvm_anon_release(ppsp[lcv]->uanon);
-				continue;
+			/* kills anon and frees pg */
+			uvm_anon_release(ppsp[lcv]->uanon);
+			continue;
 		} else {
 			/*
 			 * if we were planning on async io then we would
