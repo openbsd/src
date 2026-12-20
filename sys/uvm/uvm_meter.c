@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_meter.c,v 1.62 2026/12/16 18:18:45 mvs Exp $	*/
+/*	$OpenBSD: uvm_meter.c,v 1.63 2026/12/20 14:58:22 mvs Exp $	*/
 /*	$NetBSD: uvm_meter.c,v 1.21 2001/07/14 06:36:03 matt Exp $	*/
 
 /*
@@ -89,7 +89,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 {
 	struct vmtotal vmtotals;
 	struct uvmexp uexp;
-	int rv, t;
 
 	switch (name[0]) {
 	case VM_LOADAVG: {
@@ -110,45 +109,6 @@ uvm_sysctl_locked(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		return (sysctl_rdstruct(oldp, oldlenp, newp, &uexp,
 		    sizeof(uexp)));
 
-	case VM_ANONMIN:
-		t = uvmexp.anonminpct;
-		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
-		if (rv) {
-			return rv;
-		}
-		if (t + uvmexp.vtextminpct + uvmexp.vnodeminpct > 95 || t < 0) {
-			return EINVAL;
-		}
-		uvmexp.anonminpct = t;
-		uvmexp.anonmin = t * 256 / 100;
-		return rv;
-
-	case VM_VTEXTMIN:
-		t = uvmexp.vtextminpct;
-		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
-		if (rv) {
-			return rv;
-		}
-		if (uvmexp.anonminpct + t + uvmexp.vnodeminpct > 95 || t < 0) {
-			return EINVAL;
-		}
-		uvmexp.vtextminpct = t;
-		uvmexp.vtextmin = t * 256 / 100;
-		return rv;
-
-	case VM_VNODEMIN:
-		t = uvmexp.vnodeminpct;
-		rv = sysctl_int(oldp, oldlenp, newp, newlen, &t);
-		if (rv) {
-			return rv;
-		}
-		if (uvmexp.anonminpct + uvmexp.vtextminpct + t > 95 || t < 0) {
-			return EINVAL;
-		}
-		uvmexp.vnodeminpct = t;
-		uvmexp.vnodemin = t * 256 / 100;
-		return rv;
-
 	default:
 		return (EOPNOTSUPP);
 	}
@@ -159,7 +119,7 @@ int
 uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
     void *newp, size_t newlen, struct proc *p)
 {
-	int error;
+	int error, oldval, newval;
 
 	switch (name[0]) {
 	case VM_SWAPENCRYPT:
@@ -187,6 +147,57 @@ uvm_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		return (sysctl_rdstruct(oldp, oldlenp, newp,
 		    &buf, sizeof(buf)));
 	}
+	case VM_ANONMIN:
+		oldval = newval = atomic_load_int(&uvmexp.anonminpct);
+		error = sysctl_int(oldp, oldlenp, newp, newlen, &newval);
+
+		if (error == 0 && oldval != newval) {
+			KERNEL_LOCK();
+			if (newval + uvmexp.vtextminpct +
+			    uvmexp.vnodeminpct > 95 || newval < 0)
+				error = EINVAL;
+			else {
+				atomic_store_int(&uvmexp.anonminpct, newval);
+				uvmexp.anonmin = newval * 256 / 100;
+			}
+			KERNEL_UNLOCK();
+		}
+		return (error);
+
+	case VM_VTEXTMIN:
+		oldval = newval = atomic_load_int(&uvmexp.vtextminpct);
+		error = sysctl_int(oldp, oldlenp, newp, newlen, &newval);
+
+		if (error == 0 && oldval != newval) {
+			KERNEL_LOCK();
+			if (uvmexp.anonminpct + newval +
+			    uvmexp.vnodeminpct > 95 || newval < 0)
+				error = EINVAL;
+			else {
+				atomic_store_int(&uvmexp.vtextminpct, newval);
+				uvmexp.vtextmin = newval * 256 / 100;
+			}
+			KERNEL_UNLOCK();
+		}
+		return (error);
+
+	case VM_VNODEMIN:
+		oldval = newval = uvmexp.vnodeminpct;
+		error = sysctl_int(oldp, oldlenp, newp, newlen, &newval);
+
+		if (error == 0 && oldval != newval) {
+			KERNEL_LOCK();
+			if (uvmexp.anonminpct + uvmexp.vtextminpct +
+			    newval > 95 || newval < 0)
+				error = EINVAL;
+			else {
+				atomic_store_int(&uvmexp.vnodeminpct, newval);
+				uvmexp.vnodemin = newval * 256 / 100;
+			}
+			KERNEL_UNLOCK();
+		}
+		return (error);
+
 	case VM_MAXSLP:
 		return (sysctl_rdint(oldp, oldlenp, newp, maxslp));
 
