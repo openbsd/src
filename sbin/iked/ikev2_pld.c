@@ -1,4 +1,4 @@
-/*	$OpenBSD: ikev2_pld.c,v 1.140 2026/09/21 20:54:38 hshoexer Exp $	*/
+/*	$OpenBSD: ikev2_pld.c,v 1.141 2026/12/21 11:41:40 hshoexer Exp $	*/
 
 /*
  * Copyright (c) 2019 Tobias Heider <tobias.heider@stusta.de>
@@ -1721,6 +1721,9 @@ ikev2_pld_ef(struct iked *env, struct ikev2_payload *pld,
 		if (sa_frag->frag_arr[frag_num-1] != NULL)
 			goto done;
 	}
+	if (sa_frag->frag_total_size > IKED_MSGBUF_MAX ||
+	    (size_t)elen > IKED_MSGBUF_MAX - sa_frag->frag_total_size)
+		goto dropall;
 
 	/* The first fragments IKE header determines pld_nextpayload */
 	if (frag_num == 1)
