@@ -1,4 +1,4 @@
-/* $OpenBSD: t1_lib.c,v 1.209 2026/06/06 08:45:41 tb Exp $ */
+/* $OpenBSD: t1_lib.c,v 1.210 2026/12/21 07:06:20 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -330,31 +330,31 @@ static const uint8_t ecformats_default[] = {
 };
 
 static const uint16_t ecgroups_tls12_client_default[] = {
+	24,			/* secp384r1 (24) */
 	29,			/* X25519 (29) */
 	23,			/* secp256r1 (23) */
-	24,			/* secp384r1 (24) */
 	25,			/* secp521r1 (25) */
 };
 
 static const uint16_t ecgroups_tls12_server_default[] = {
+	24,			/* secp384r1 (24) */
 	29,			/* X25519 (29) */
 	23,			/* secp256r1 (23) */
-	24,			/* secp384r1 (24) */
 };
 
 static const uint16_t ecgroups_client_default[] = {
 	4588,			/* X25519MLKEM768 (4588) */
+	24,			/* secp384r1 (24) */
 	29,			/* X25519 (29) */
 	23,			/* secp256r1 (23) */
-	24,			/* secp384r1 (24) */
 	25,			/* secp521r1 (25) */
 };
 
 static const uint16_t ecgroups_server_default[] = {
 	4588,			/* X25519MLKEM768 (4588) */
+	24,			/* secp384r1 (24) */
 	29,			/* X25519 (29) */
 	23,			/* secp256r1 (23) */
-	24,			/* secp384r1 (24) */
 };
 
 static const struct supported_group *
