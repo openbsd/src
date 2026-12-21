@@ -1,4 +1,4 @@
-/*	$OpenBSD: radius.c,v 1.17 2026/09/21 20:54:38 hshoexer Exp $	*/
+/*	$OpenBSD: radius.c,v 1.18 2026/12/21 12:53:50 hshoexer Exp $	*/
 
 /*
  * Copyright (c) 2024 Internet Initiative Japan Inc.
@@ -529,7 +529,8 @@ iked_radius_request_send(struct iked *env, void *ctx)
 	if (req->rr_sa != NULL) {
 		ikev2_ike_sa_setreason(req->rr_sa, "RADIUS request failed");
 		sa_free(env, req->rr_sa);
-	}
+	} else
+		iked_radius_request_free(env, req);
 }
 
 void
@@ -756,6 +757,7 @@ iked_radius_acct_request(struct iked *env, struct iked_sa *sa, uint8_t stype)
 	    == NULL) {
 		log_debug("%s: radius_new_request_packet failed %s", __func__,
 		    strerror(errno));
+		iked_radius_request_free(env, req);
 		return;
 	}
 
