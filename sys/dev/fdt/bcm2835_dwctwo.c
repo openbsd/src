@@ -1,4 +1,4 @@
-/*	$OpenBSD: bcm2835_dwctwo.c,v 1.4 2022/09/04 08:42:39 mglocker Exp $	*/
+/*	$OpenBSD: bcm2835_dwctwo.c,v 1.5 2026/12/21 18:39:01 martin Exp $	*/
 /*
  * Copyright (c) 2015 Masao Uebayashi <uebayasi@tombiinc.com>
  *
@@ -42,6 +42,7 @@
 struct bcm_dwctwo_softc {
 	struct dwc2_softc	sc_dwc2;
 	void			*sc_ih;
+	const char		*sc_vendor;
 };
 
 int	bcm_dwctwo_match(struct device *, void *, void *);
@@ -91,7 +92,8 @@ bcm_dwctwo_match(struct device *parent, void *match, void *aux)
 	struct fdt_attach_args *faa = (struct fdt_attach_args *)aux;
 
 	return (OF_is_compatible(faa->fa_node, "brcm,bcm2708-usb") ||
-	    OF_is_compatible(faa->fa_node, "brcm,bcm2835-usb"));
+	    OF_is_compatible(faa->fa_node, "brcm,bcm2835-usb") ||
+	    OF_is_compatible(faa->fa_node, "rockchip,rk3328-usb"));
 }
 
 void
@@ -106,15 +108,22 @@ bcm_dwctwo_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_dwc2.sc_iot = faa->fa_iot;
 	sc->sc_dwc2.sc_bus.pipe_size = sizeof(struct usbd_pipe);
 	sc->sc_dwc2.sc_bus.dmatag = faa->fa_dmat;
-	sc->sc_dwc2.sc_params = &bcm_dwctwo_params;
+
+	if (OF_is_compatible(faa->fa_node, "rockchip,rk3328-usb")) {
+		sc->sc_vendor = "Rockchip";
+		sc->sc_dwc2.sc_set_params = dwc2_set_rk_params;
+		idx = 0;
+	} else {
+		sc->sc_vendor = "Broadcom";
+		sc->sc_dwc2.sc_params = &bcm_dwctwo_params;
+		idx = OF_getindex(faa->fa_node, "usb", "interrupt-names");
+		if (idx == -1)
+			idx = 1;
+	}
 
 	if (bus_space_map(faa->fa_iot, faa->fa_reg[0].addr,
 	    faa->fa_reg[0].size, 0, &sc->sc_dwc2.sc_ioh))
 		panic("%s: bus_space_map failed!", __func__);
-
-	idx = OF_getindex(faa->fa_node, "usb", "interrupt-names");
-	if (idx == -1)
-		idx = 1;
 
 	sc->sc_ih = fdt_intr_establish_idx(faa->fa_node, idx,
 	    IPL_VM | IPL_MPSAFE, dwc2_intr, (void *)&sc->sc_dwc2,
@@ -131,7 +140,7 @@ bcm_dwctwo_deferred(void *self)
 	struct bcm_dwctwo_softc *sc = (struct bcm_dwctwo_softc *)self;
 	int rc;
 
-	strlcpy(sc->sc_dwc2.sc_vendor, "Broadcom",
+	strlcpy(sc->sc_dwc2.sc_vendor, sc->sc_vendor,
 	    sizeof(sc->sc_dwc2.sc_vendor));
 
 	rc = dwc2_init(&sc->sc_dwc2);

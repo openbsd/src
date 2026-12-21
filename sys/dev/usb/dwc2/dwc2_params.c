@@ -60,6 +60,9 @@ STATIC void dwc2_set_dwctwo_params(struct dwc2_hsotg *hsotg)
 	struct dwc2_core_params *p = &hsotg->params;
 	struct dwc2_softc *sc = hsotg->hsotg_sc;
 
+	if (sc->sc_params == NULL)
+		return;
+
 	p->otg_caps.hnp_support = sc->sc_params->otg_caps.hnp_support;
 	p->otg_caps.srp_support = sc->sc_params->otg_caps.srp_support;
 	p->host_dma = sc->sc_params->host_dma;
@@ -179,8 +182,9 @@ static void dwc2_set_socfpga_agilex_params(struct dwc2_hsotg *hsotg)
 	p->power_down = DWC2_POWER_DOWN_PARAM_NONE;
 	p->no_clock_gating = true;
 }
+#endif
 
-static void dwc2_set_rk_params(struct dwc2_hsotg *hsotg)
+STATIC void dwc2_set_rk_params(struct dwc2_hsotg *hsotg)
 {
 	struct dwc2_core_params *p = &hsotg->params;
 
@@ -194,6 +198,7 @@ static void dwc2_set_rk_params(struct dwc2_hsotg *hsotg)
 	p->power_down = DWC2_POWER_DOWN_PARAM_NONE;
 }
 
+#if 0
 static void dwc2_set_ltq_params(struct dwc2_hsotg *hsotg)
 {
 	struct dwc2_core_params *p = &hsotg->params;
@@ -1006,6 +1011,8 @@ int dwc2_init_params(struct dwc2_hsotg *hsotg)
 
 	dwc2_set_default_params(hsotg);
 	dwc2_set_dwctwo_params(hsotg);
+	if (hsotg->hsotg_sc->sc_set_params != NULL)
+		hsotg->hsotg_sc->sc_set_params(hsotg);
 #if 0
 	dwc2_get_device_properties(hsotg);
 

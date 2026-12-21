@@ -1,4 +1,4 @@
-/*	$OpenBSD: dwc2_core.h,v 1.12 2022/09/04 08:42:39 mglocker Exp $	*/
+/*	$OpenBSD: dwc2_core.h,v 1.13 2026/12/21 18:39:01 martin Exp $	*/
 /*	$NetBSD: dwc2_core.h,v 1.5 2014/04/03 06:34:58 skrll Exp $	*/
 
 /*
@@ -1396,6 +1396,7 @@ int dwc2_hsotg_wait_bit_clear(struct dwc2_hsotg *hs_otg, u32 reg, u32 bit,
 int dwc2_get_hwparams(struct dwc2_hsotg *hsotg);
 int dwc2_init_params(struct dwc2_hsotg *hsotg);
 void dwc2_set_default_params(struct dwc2_hsotg *);
+void dwc2_set_rk_params(struct dwc2_hsotg *);
 void dwc2_check_params(struct dwc2_hsotg *);
 
 /*

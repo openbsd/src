@@ -1,4 +1,4 @@
-/*	$OpenBSD: dwc2var.h,v 1.24 2022/09/10 08:13:16 mglocker Exp $	*/
+/*	$OpenBSD: dwc2var.h,v 1.25 2026/12/21 18:39:01 martin Exp $	*/
 /*	$NetBSD: dwc2var.h,v 1.3 2013/10/22 12:57:40 skrll Exp $	*/
 
 /*-
@@ -77,6 +77,7 @@ typedef struct dwc2_softc {
  	bus_space_handle_t	sc_ioh;
 	struct dwc2_core_params *sc_params;
 	int			(*sc_set_dma_addr)(struct device *, bus_addr_t, int);
+	void			(*sc_set_params)(struct dwc2_hsotg *);
 
 	/*
 	 * Private
