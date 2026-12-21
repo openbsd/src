@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca.c,v 1.108 2026/09/21 20:54:38 hshoexer Exp $	*/
+/*	$OpenBSD: ca.c,v 1.109 2026/12/21 12:34:50 hshoexer Exp $	*/
 
 /*
  * Copyright (c) 2010-2013 Reyk Floeter <reyk@openbsd.org>
@@ -1880,6 +1880,7 @@ ca_validate_cert(struct iked *env, struct iked_static_id *id,
 	BIO			*rawcert = NULL;
 	X509			*cert = NULL;
 	EVP_PKEY		*pkey;
+	uint32_t		 usage;
 	int			 ret = -1, result, error;
 	const char		*errstr = "failed";
 	X509_NAME		*subj;
@@ -1907,6 +1908,12 @@ ca_validate_cert(struct iked *env, struct iked_static_id *id,
 		ret = ca_validate_pubkey(env, id, NULL, 0, pkey, NULL);
 		if (ret == 0) {
 			errstr = "in public key file, ok";
+			goto done;
+		}
+		usage = X509_get_key_usage(cert);
+		if (usage != UINT32_MAX &&
+		    !(usage & (KU_DIGITAL_SIGNATURE | KU_NON_REPUDIATION))) {
+			errstr = "invalid key usage";
 			goto done;
 		}
 
