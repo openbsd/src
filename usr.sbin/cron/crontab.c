@@ -1,4 +1,4 @@
-/*	$OpenBSD: crontab.c,v 1.96 2023/05/05 13:50:40 millert Exp $	*/
+/*	$OpenBSD: crontab.c,v 1.97 2026/12/21 17:42:06 millert Exp $	*/
 
 /* Copyright 1988,1990,1993,1994 by Paul Vixie
  * Copyright (c) 2004 by Internet Systems Consortium, Inc. ("ISC")
@@ -425,7 +425,7 @@ replace_cmd(void)
 {
 	char n[PATH_MAX], envstr[MAX_ENVSTR];
 	FILE *tmp;
-	int ch, eof;
+	int ch, eof, nrecords = 0, status;
 	int error = 0;
 	entry *e;
 	time_t now = time(NULL);
@@ -485,7 +485,13 @@ replace_cmd(void)
 	Set_LineNum(1 - NHEADER_LINES)
 	CheckErrorCount = 0;  eof = FALSE;
 	while (!CheckErrorCount && !eof) {
-		switch (load_env(envstr, tmp)) {
+		status = load_env(envstr, tmp);
+		if (pw->pw_uid != 0 && status >= 0 &&
+		    ++nrecords > MAX_USER_RECORDS) {
+			check_error("too many crontab records");
+			break;
+		}
+		switch (status) {
 		case -1:
 			/* check for data before the EOF */
 			if (envstr[0] != '\0') {

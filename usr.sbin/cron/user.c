@@ -1,4 +1,4 @@
-/*	$OpenBSD: user.c,v 1.22 2020/04/16 17:51:56 millert Exp $	*/
+/*	$OpenBSD: user.c,v 1.23 2026/12/21 17:42:06 millert Exp $	*/
 
 /* Copyright 1988,1990,1993,1994 by Paul Vixie
  * Copyright (c) 2004 by Internet Systems Consortium, Inc. ("ISC")
@@ -64,7 +64,7 @@ load_user(FILE *file, struct passwd *pw, const char *name)
 	char envstr[MAX_ENVSTR];
 	user *u;
 	entry *e;
-	int status, save_errno;
+	int nrecords = 0, status, save_errno;
 	char **envp = NULL, **tenvp;
 
 	CrontabFilename = name;
@@ -97,6 +97,13 @@ load_user(FILE *file, struct passwd *pw, const char *name)
 	 */
 	ParseErrorCount = 0;
 	while ((status = load_env(envstr, file)) >= 0) {
+		if (pw != NULL && pw->pw_uid != 0 &&
+		    ++nrecords > MAX_USER_RECORDS) {
+			parse_error("too many crontab records");
+			free_user(u);
+			u = NULL;
+			goto done;
+		}
 		switch (status) {
 		case FALSE:
 			/* Not an env variable, parse as crontab entry. */

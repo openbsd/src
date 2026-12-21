@@ -1,4 +1,4 @@
-/*	$OpenBSD: macros.h,v 1.16 2023/05/06 23:06:27 millert Exp $	*/
+/*	$OpenBSD: macros.h,v 1.17 2026/12/21 17:42:06 millert Exp $	*/
 
 /*
  * Copyright (c) 2004 by Internet Systems Consortium, Inc. ("ISC")
@@ -26,6 +26,7 @@
 #define WRITE_PIPE	1	/*   or write to? */
 #define	MAX_COMMAND	1000	/* max length of internally generated cmd */
 #define	MAX_ENVSTR	1000	/* max length of envvar=value\0 strings */
+#define	MAX_USER_RECORDS 256	/* max entries and env vars in user crontabs */
 #define	MAX_TEMPSTR	100	/* obvious */
 #define	MAX_UNAME	(_PW_NAME_LEN+1)	/* max length of username, should be overkill */
 
