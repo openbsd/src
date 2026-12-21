@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.60 2026/12/10 22:02:07 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.61 2026/12/21 09:02:20 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -622,8 +622,12 @@ rtr_parse_notify(struct rtr_session *rs, struct ibuf *pdu)
 		return 0;
 	}
 
-	if (rtr_check_session_id(rs, rs->session_id, &notify.hdr, pdu) == -1)
-		return -1;
+	/* verify session_id if set */
+	if (rs->session_id != -1) {
+		if (rtr_check_session_id(rs, rs->session_id, &notify.hdr,
+		    pdu) == -1)
+			return -1;
+	}
 
 	rtr_fsm(rs, RTR_EVNT_SERIAL_NOTIFY);
 	return 0;
@@ -1253,8 +1257,12 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		    arc4random_uniform(10));
 		break;
 	case RTR_EVNT_TIMER_REFRESH:
-		if (rs->state == RTR_STATE_ESTABLISHED)
-			rtr_send_serial_query(rs);
+		if (rs->state == RTR_STATE_ESTABLISHED) {
+			if (rs->session_id == -1)
+				rtr_send_reset_query(rs);
+			else
+				rtr_send_serial_query(rs);
+		}
 		break;
 	case RTR_EVNT_TIMER_EXPIRE:
 		rtr_reset_cache(rs);
@@ -1302,6 +1310,9 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		    arc4random_uniform(10));
 		break;
 	case RTR_EVNT_NO_DATA:
+		/* clear any still cached data */
+		rtr_reset_cache(rs);
+		rtr_recalc();
 		/* start retry timer */
 		timer_set(&rs->timers, Timer_Rtr_Retry, rs->retry);
 		/* stop refresh timer just to be sure */
