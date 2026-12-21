@@ -1,4 +1,4 @@
-/*	$OpenBSD: efiboot.c,v 1.76 2026/12/11 18:00:35 kettenis Exp $	*/
+/*	$OpenBSD: efiboot.c,v 1.77 2026/12/21 17:04:41 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -1189,7 +1189,7 @@ struct smbios_dtb {
 	{ "LENOVO", "83ED",
 	  "qcom/x1e80100-lenovo-yoga-slim7x.dtb" },
 	{ "LENOVO", "83QR",
-	  "qcom/glymur-lenovo-yoga-slim7x.dts" },
+	  "qcom/glymur-lenovo-yoga-slim7x.dtb" },
 	{ "Microsoft Corporation", "Windows Dev Kit 2023",
 	  "qcom/sc8280xp-microsoft-blackrock.dtb" },
 	{ "Qualcomm", "CRD",
