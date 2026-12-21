@@ -1,4 +1,4 @@
-/*	$OpenBSD: qcspmi.c,v 1.7 2025/01/03 14:13:25 kettenis Exp $	*/
+/*	$OpenBSD: qcspmi.c,v 1.8 2026/12/21 17:21:10 kettenis Exp $	*/
 /*
  * Copyright (c) 2022 Patrick Wildt <patrick@blueri.se>
  *
@@ -33,10 +33,20 @@
 #define  SPMI_VERSION_V3_MIN		0x30000000
 #define  SPMI_VERSION_V5_MIN		0x50000000
 #define  SPMI_VERSION_V7_MIN		0x70000000
-#define SPMI_ARB_APID_MAP(sc, x)	((sc)->sc_arb_apid_map + (x) * 0x4)
-#define  SPMI_ARB_APID_MAP_PPID_MASK	0xfff
-#define  SPMI_ARB_APID_MAP_PPID_SHIFT	8
-#define  SPMI_ARB_APID_MAP_IRQ_OWNER	(1 << 14)
+#define  SPMI_VERSION_V8_MIN		0x80000000
+#define  SPMI_VERSION_V8P5_MIN		0x80050000
+#define SPMI_ARB_FEATURES(x)	(0x04 + (x) * 0x4)
+#define  SPMI_ARB_FEATURES_PERIPH_MASK		0x07ff
+#define  SPMI_ARB_FEATURES_PERIPH_MASK_V8	0x1fff
+
+/* Channel map registers. */
+#define SPMI_ARB_APID_MAP(x)	((x) * 0x4)
+#define  SPMI_ARB_APID_MAP_PPID_MASK		0xfff
+#define  SPMI_ARB_APID_MAP_PPID_SHIFT		8
+#define  SPMI_ARB_APID_MAP_IRQ_OWNER		(1 << 24)
+#define  SPMI_ARB_APID_MAP_PPID_MASK_V8		0x1fff
+#define  SPMI_ARB_APID_MAP_PPID_SHIFT_V8	0
+#define  SPMI_ARB_APID_MAP_IRQ_OWNER_V8		(1U << 31)
 
 /* Channel registers. */
 #define SPMI_CHAN_OFF(sc, x)	((sc)->sc_chan_stride * (x))
@@ -79,12 +89,12 @@
 	((sc)->sc_chan_stride * (x) + 0x4 * (y))
 
 /* Config registers */
-#define SPMI_OWNERSHIP_TABLE(sc, x)	((sc)->sc_ownership_table + (x) * 0x4)
+#define SPMI_OWNERSHIP_TABLE(x)		((x) * 0x4)
 #define  SPMI_OWNERSHIP_TABLE_OWNER(x)	((x) & 0x7)
 
 /* Misc */
-#define SPMI_MAX_PERIPH		1024
-#define SPMI_MAX_PPID		4096
+#define SPMI_MAX_PERIPH		8192
+#define SPMI_MAX_PPID		8192
 #define SPMI_PPID_TO_APID_VALID	(1U << 15)
 #define SPMI_PPID_TO_APID_MASK	(0x7fff)
 
@@ -110,11 +120,15 @@
 #define QCSPMI_REG_CORE		0
 #define QCSPMI_REG_CHNLS	1
 #define QCSPMI_REG_OBSRVR	2
-#define QCSPMI_REG_INTR		3
-#define QCSPMI_REG_CNFG		4
-#define QCSPMI_REG_MAX		5
+#define QCSPMI_REG_CHNL_MAP	3
+#define QCSPMI_REG_INTR		4
+#define QCSPMI_REG_CNFG		5
+#define QCSPMI_REG_CHNL_OWNER	6
+#define QCSPMI_REG_MAX		7
 
-char *qcspmi_regs[] = { "core", "chnls", "obsrvr", "intr", "cnfg" };
+char *qcspmi_regs[] = {
+	"core", "chnls", "obsrvr", "chnl_map", "intr", "cnfg", "chnl_owner"
+};
 
 struct qcspmi_apid {
 	uint16_t		ppid;
@@ -143,6 +157,7 @@ struct qcspmi_softc {
 
 	int			sc_ee;
 
+	uint32_t		sc_version;
 	struct qcspmi_apid	sc_apid[SPMI_MAX_PERIPH];
 	uint16_t		sc_ppid_to_apid[SPMI_MAX_PPID];
 	uint16_t		sc_max_periph;
@@ -188,6 +203,7 @@ qcspmi_match(struct device *parent, void *match, void *aux)
 	struct fdt_attach_args *faa = aux;
 
 	return OF_is_compatible(faa->fa_node, "qcom,spmi-pmic-arb") ||
+	    OF_is_compatible(faa->fa_node, "qcom,glymur-spmi-pmic-arb") ||
 	    OF_is_compatible(faa->fa_node, "qcom,x1e80100-spmi-pmic-arb");
 }
 
@@ -205,7 +221,7 @@ qcspmi_attach(struct device *parent, struct device *self, void *aux)
 	sc->sc_node = faa->fa_node;
 	sc->sc_iot = faa->fa_iot;
 
-	for (i = QCSPMI_REG_CORE; i < QCSPMI_REG_INTR; i++) {
+	for (i = QCSPMI_REG_CORE; i < QCSPMI_REG_CHNL_MAP; i++) {
 		j = OF_getindex(faa->fa_node, qcspmi_regs[i], "reg-names");
 		if (j < 0 || j >= faa->fa_nreg) {
 			printf(": no %s registers\n", qcspmi_regs[i]);
@@ -219,23 +235,92 @@ qcspmi_attach(struct device *parent, struct device *self, void *aux)
 		}
 	}
 
-	spmi = OF_getnodebyname(faa->fa_node, "spmi");
-	if (spmi) {
-		/* Multiple busses; only support the first. */
-		uint32_t reg[8];
+	/* Support only version 5, 7 and 8 for now */
+	sc->sc_version = HREAD4(sc, QCSPMI_REG_CORE, SPMI_VERSION);
+	if (sc->sc_version < SPMI_VERSION_V5_MIN ||
+	    sc->sc_version >= SPMI_VERSION_V8P5_MIN) {
+		printf(": unsupported version 0x%08x\n", sc->sc_version);
+		return;
+	}
 
-		if (OF_getpropintarray(spmi, "reg", reg,
-		    sizeof(reg)) != sizeof(reg)) {
-			printf(": no spmi registers\n");
+	if (sc->sc_version < SPMI_VERSION_V7_MIN) {
+		sc->sc_max_periph = 512;
+		sc->sc_chan_stride = 0x10000;
+		sc->sc_obsv_ee_stride = 0x10000;
+		sc->sc_obsv_apid_stride = 0x00080;
+		sc->sc_arb_apid_map = 0x00900;
+		sc->sc_ownership_table = 0x00700;
+	} else if (sc->sc_version < SPMI_VERSION_V8_MIN) {
+		sc->sc_max_periph = 1024;
+		sc->sc_chan_stride = 0x01000;
+		sc->sc_obsv_ee_stride = 0x08000;
+		sc->sc_obsv_apid_stride = 0x00020;
+		sc->sc_arb_apid_map = 0x02000;
+		sc->sc_ownership_table = 0x00000;
+	} else {
+		sc->sc_max_periph = 8192;
+		sc->sc_chan_stride = 0x00200;
+		sc->sc_obsv_ee_stride = 0x04000;
+		sc->sc_obsv_apid_stride = 0x00020;
+		sc->sc_arb_apid_map = 0x00000;
+		sc->sc_ownership_table = 0x00000;
+	}
+
+	KASSERT(sc->sc_max_periph <= SPMI_MAX_PERIPH);
+
+	/* Restrict peripherals to those on bus 0. */
+	val = HREAD4(sc, QCSPMI_REG_CORE, SPMI_ARB_FEATURES(0));
+	if (sc->sc_version >= SPMI_VERSION_V8_MIN)
+		val &= SPMI_ARB_FEATURES_PERIPH_MASK_V8;
+	else
+		val &= SPMI_ARB_FEATURES_PERIPH_MASK;
+	sc->sc_max_periph = MIN(sc->sc_max_periph, val);
+
+	if (sc->sc_version >= SPMI_VERSION_V8_MIN) {
+		i = QCSPMI_REG_CHNL_MAP;
+
+		j = OF_getindex(faa->fa_node, qcspmi_regs[i], "reg-names");
+		if (j < 0 || j >= faa->fa_nreg) {
+			printf(": no %s registers\n", qcspmi_regs[i]);
 			return;
 		}
 
+		if (bus_space_map(sc->sc_iot, faa->fa_reg[j].addr,
+		    faa->fa_reg[j].size, 0, &sc->sc_ioh[i])) {
+			printf(": can't map %s registers\n", qcspmi_regs[i]);
+			return;
+		}
+	} else {
+		if (bus_space_subregion(sc->sc_iot,
+		    sc->sc_ioh[QCSPMI_REG_CORE], sc->sc_arb_apid_map,
+		    sc->sc_max_periph * 4,
+		    &sc->sc_ioh[QCSPMI_REG_CHNL_MAP])) {
+			printf(": can't map arb apid map\n");
+			return;
+		}
+	}
+
+	spmi = OF_getnodebyname(faa->fa_node, "spmi");
+	if (spmi) {
+		/* Multiple busses; only support the first. */
+		uint32_t reg[12];
+		int len;
+
+		len = OF_getpropintarray(spmi, "reg", reg, sizeof(reg));
+		if (len <= 0) {
+			printf(": no spmi registers\n");
+			return;
+		}
+		len = MIN(len, sizeof(reg));
+
 		spmi_reg = faa->fa_reg;
-		spmi_reg[0].addr = ((uint64_t)reg[0] << 32) | reg[1];
-		spmi_reg[0].size = ((uint64_t)reg[2] << 32) | reg[3];
-		spmi_reg[1].addr = ((uint64_t)reg[4] << 32) | reg[5];
-		spmi_reg[1].size = ((uint64_t)reg[6] << 32) | reg[7];
-		spmi_nreg = 2;
+		spmi_nreg = len / (4 * sizeof(uint32_t));
+		for (i = 0; i < spmi_nreg; i++) {
+			spmi_reg[i].addr =
+			    ((uint64_t)reg[4 * i + 0] << 32) | reg[4 * i + 1];
+			spmi_reg[i].size =
+			    ((uint64_t)reg[4 * i + 2] << 32) | reg[4 * i + 3];
+		}
 	} else {
 		/* Single bus. */
 		spmi = faa->fa_node;
@@ -243,7 +328,7 @@ qcspmi_attach(struct device *parent, struct device *self, void *aux)
 		spmi_nreg = faa->fa_nreg;
 	}
 
-	for (i = QCSPMI_REG_INTR; i < QCSPMI_REG_MAX; i++) {
+	for (i = QCSPMI_REG_INTR; i < QCSPMI_REG_CHNL_OWNER; i++) {
 		j = OF_getindex(spmi, qcspmi_regs[i], "reg-names");
 		if (j < 0 || j >= spmi_nreg) {
 			printf(": no %s registers\n", qcspmi_regs[i]);
@@ -257,30 +342,29 @@ qcspmi_attach(struct device *parent, struct device *self, void *aux)
 		}
 	}
 
-	/* Support only version 5 and 7 for now */
-	val = HREAD4(sc, QCSPMI_REG_CORE, SPMI_VERSION);
-	if (val < SPMI_VERSION_V5_MIN) {
-		printf(": unsupported version 0x%08x\n", val);
-		return;
-	}
+	if (sc->sc_version >= SPMI_VERSION_V8_MIN) {
+		i = QCSPMI_REG_CHNL_OWNER;
 
-	if (val < SPMI_VERSION_V7_MIN) {
-		sc->sc_max_periph = 512;
-		sc->sc_chan_stride = 0x10000;
-		sc->sc_obsv_ee_stride = 0x10000;
-		sc->sc_obsv_apid_stride = 0x00080;
-		sc->sc_arb_apid_map = 0x00900;
-		sc->sc_ownership_table = 0x00700;
+		j = OF_getindex(spmi, qcspmi_regs[i], "reg-names");
+		if (j < 0 || j >= spmi_nreg) {
+			printf(": no %s registers\n", qcspmi_regs[i]);
+			return;
+		}
+
+		if (bus_space_map(sc->sc_iot, spmi_reg[j].addr,
+		    spmi_reg[j].size, 0, &sc->sc_ioh[i])) {
+			printf(": can't map %s registers\n", qcspmi_regs[i]);
+			return;
+		}
 	} else {
-		sc->sc_max_periph = 1024;
-		sc->sc_chan_stride = 0x01000;
-		sc->sc_obsv_ee_stride = 0x08000;
-		sc->sc_obsv_apid_stride = 0x00020;
-		sc->sc_arb_apid_map = 0x02000;
-		sc->sc_ownership_table = 0x00000;
+		if (bus_space_subregion(sc->sc_iot,
+		    sc->sc_ioh[QCSPMI_REG_CNFG], sc->sc_ownership_table,
+		    sc->sc_max_periph * 4,
+		    &sc->sc_ioh[QCSPMI_REG_CHNL_OWNER])) {
+			printf(": can't map ownership table\n");
+			return;
+		}
 	}
-
-	KASSERT(sc->sc_max_periph <= SPMI_MAX_PERIPH);
 
 	sc->sc_ee = OF_getpropint(sc->sc_node, "qcom,ee", 0);
 	if (sc->sc_ee > 5) {
@@ -300,13 +384,20 @@ qcspmi_attach(struct device *parent, struct device *self, void *aux)
 	printf("\n");
 
 	for (i = 0; i < sc->sc_max_periph; i++) {
-		val = HREAD4(sc, QCSPMI_REG_CORE, SPMI_ARB_APID_MAP(sc, i));
+		val = HREAD4(sc, QCSPMI_REG_CHNL_MAP, SPMI_ARB_APID_MAP(i));
 		if (!val)
 			continue;
-		ppid = (val >> SPMI_ARB_APID_MAP_PPID_SHIFT) &
-		    SPMI_ARB_APID_MAP_PPID_MASK;
-		irq_own = val & SPMI_ARB_APID_MAP_IRQ_OWNER;
-		val = HREAD4(sc, QCSPMI_REG_CNFG, SPMI_OWNERSHIP_TABLE(sc, i));
+		if (sc->sc_version >= SPMI_VERSION_V8_MIN) {
+			ppid = (val >> SPMI_ARB_APID_MAP_PPID_SHIFT_V8) &
+			    SPMI_ARB_APID_MAP_PPID_MASK_V8;
+			irq_own = val & SPMI_ARB_APID_MAP_IRQ_OWNER_V8;
+		} else {
+			ppid = (val >> SPMI_ARB_APID_MAP_PPID_SHIFT) &
+			    SPMI_ARB_APID_MAP_PPID_MASK;
+			irq_own = val & SPMI_ARB_APID_MAP_IRQ_OWNER;
+		}
+		val = HREAD4(sc, QCSPMI_REG_CHNL_OWNER,
+		    SPMI_OWNERSHIP_TABLE(i));
 		apid = &sc->sc_apid[i];
 		apid->write_ee = SPMI_OWNERSHIP_TABLE_OWNER(val);
 		apid->irq_ee = 0xff;
