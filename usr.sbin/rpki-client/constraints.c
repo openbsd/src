@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraints.c,v 1.15 2026/12/17 08:09:22 tb Exp $ */
+/*	$OpenBSD: constraints.c,v 1.16 2026/12/21 15:18:53 tb Exp $ */
 /*
  * Copyright (c) 2023 Job Snijders <job@openbsd.org>
  * Copyright (c) 2023 Theo Buehler <tb@openbsd.org>
@@ -532,41 +532,8 @@ constraints_check_as_overlap(const struct cert_as *as, const char *fn,
 	size_t	 i;
 
 	for (i = 0; i < num_ases; i++) {
-		switch (ases[i].type) {
-		case CERT_AS_ID:
-			switch (as->type) {
-			case CERT_AS_ID:
-				if (as->id != ases[i].id)
-					continue;
-				break;
-			case CERT_AS_RANGE:
-				if (as->range.min > ases[i].id ||
-				    as->range.max < ases[i].id)
-					continue;
-				break;
-			default:
-				abort();
-			}
-			break;
-		case CERT_AS_RANGE:
-			switch (as->type) {
-			case CERT_AS_ID:
-				if (ases[i].range.min > as->id ||
-				    ases[i].range.max < as->id)
-					continue;
-				break;
-			case CERT_AS_RANGE:
-				if (as->range.max < ases[i].range.min ||
-				    as->range.min > ases[i].range.max)
-					continue;
-				break;
-			default:
-				abort();
-			}
-			break;
-		default:
-			abort();
-		}
+		if (as->max < ases[i].min || as->min > ases[i].max)
+			continue;
 		return 0;
 	}
 
@@ -578,19 +545,9 @@ constraints_check_as(const char *fn, struct cert_as *cert,
     const struct cert_as *allow_ases, size_t num_allow_ases,
     const struct cert_as *deny_ases, size_t num_deny_ases)
 {
-	uint32_t min, max;
-
 	/* Inheriting EE resources are not to be constrained. */
 	if (cert->type == CERT_AS_INHERIT)
 		return 1;
-
-	if (cert->type == CERT_AS_ID) {
-		min = cert->id;
-		max = cert->id;
-	} else {
-		min = cert->range.min;
-		max = cert->range.max;
-	}
 
 	if (deny_ases != NULL) {
 		if (!constraints_check_as_overlap(cert, fn,
@@ -598,7 +555,8 @@ constraints_check_as(const char *fn, struct cert_as *cert,
 			return 0;
 	}
 	if (allow_ases != NULL) {
-		if (as_check_covered(min, max, allow_ases, num_allow_ases) <= 0)
+		if (as_check_covered(cert->min, cert->max,
+		    allow_ases, num_allow_ases) <= 0)
 			return 0;
 	}
 	return 1;

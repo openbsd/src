@@ -1,4 +1,4 @@
-/*	$OpenBSD: validate.c,v 1.101 2026/12/10 14:08:53 tb Exp $ */
+/*	$OpenBSD: validate.c,v 1.102 2026/12/21 15:18:53 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -87,7 +87,6 @@ static int
 valid_resources(const char *fn, struct auth *a, const struct cert *cert)
 {
 	size_t		 i;
-	uint32_t	 min, max;
 
 	for (i = 0; i < cert->num_ases; i++) {
 		if (cert->ases[i].type == CERT_AS_INHERIT) {
@@ -107,15 +106,7 @@ valid_resources(const char *fn, struct auth *a, const struct cert *cert)
 			return 0;
 		}
 
-		if (cert->ases[i].type == CERT_AS_ID) {
-			min = cert->ases[i].id;
-			max = cert->ases[i].id;
-		} else {
-			min = cert->ases[i].range.min;
-			max = cert->ases[i].range.max;
-		}
-
-		if (valid_as(a, min, max))
+		if (valid_as(a, cert->ases[i].min, cert->ases[i].max))
 			continue;
 
 		as_warn(fn, "RFC 6487: uncovered resource", &cert->ases[i]);
@@ -464,18 +455,10 @@ int
 valid_rsc(const char *fn, struct cert *cert, struct rsc *rsc)
 {
 	size_t		i;
-	uint32_t	min, max;
 
 	for (i = 0; i < rsc->num_ases; i++) {
-		if (rsc->ases[i].type == CERT_AS_ID) {
-			min = rsc->ases[i].id;
-			max = rsc->ases[i].id;
-		} else {
-			min = rsc->ases[i].range.min;
-			max = rsc->ases[i].range.max;
-		}
-
-		if (as_check_covered(min, max, cert->ases, cert->num_ases) > 0)
+		if (as_check_covered(rsc->ases[i].min, rsc->ases[i].max,
+		    cert->ases, cert->num_ases) > 0)
 			continue;
 
 		as_warn(fn, "RSC ResourceBlock uncovered", &rsc->ases[i]);

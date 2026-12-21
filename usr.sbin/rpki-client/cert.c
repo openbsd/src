@@ -1,4 +1,4 @@
-/*	$OpenBSD: cert.c,v 1.260 2026/12/10 20:06:24 tb Exp $ */
+/*	$OpenBSD: cert.c,v 1.261 2026/12/21 15:18:53 tb Exp $ */
 /*
  * Copyright (c) 2022,2025 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2021 Job Snijders <job@openbsd.org>
@@ -2120,11 +2120,11 @@ cert_insert_brks(struct brk_tree *tree, struct cert *cert)
 	for (i = 0; i < cert->num_ases; i++) {
 		switch (cert->ases[i].type) {
 		case CERT_AS_ID:
-			insert_brk(tree, cert, cert->ases[i].id);
+			insert_brk(tree, cert, cert->ases[i].min);
 			break;
 		case CERT_AS_RANGE:
-			for (asid = cert->ases[i].range.min;
-			    asid <= cert->ases[i].range.max; asid++)
+			for (asid = cert->ases[i].min;
+			    asid <= cert->ases[i].max; asid++)
 				insert_brk(tree, cert, asid);
 			break;
 		default:

@@ -1,4 +1,4 @@
-/*	$OpenBSD: extern.h,v 1.352 2026/12/17 08:09:22 tb Exp $ */
+/*	$OpenBSD: extern.h,v 1.353 2026/12/21 15:18:53 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -46,23 +46,13 @@ enum cert_as_type {
 };
 
 /*
- * An AS identifier range.
- */
-struct cert_as_range {
-	uint32_t	 min;
-	uint32_t	 max;
-};
-
-/*
  * An autonomous system (AS) object.
  * AS identifiers are unsigned 32 bit integers (RFC 6793).
  */
 struct cert_as {
 	enum cert_as_type type; /* type of AS specification */
-	union {
-		struct cert_as_range range; /* range */
-		uint32_t id; /* singular identifier */
-	};
+	uint32_t min;
+	uint32_t max;
 };
 
 /*

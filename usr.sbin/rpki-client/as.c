@@ -1,4 +1,4 @@
-/*	$OpenBSD: as.c,v 1.22 2026/12/17 08:09:22 tb Exp $ */
+/*	$OpenBSD: as.c,v 1.23 2026/12/21 15:18:53 tb Exp $ */
 /*
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -37,16 +37,12 @@ as_check_covered(uint32_t min, uint32_t max,
     const struct cert_as *ases, size_t num_ases)
 {
 	size_t	 i;
-	uint32_t amin, amax;
+
+	if (num_ases == 1 && ases[0].type == CERT_AS_INHERIT)
+		return 0;
 
 	for (i = 0; i < num_ases; i++) {
-		if (ases[i].type == CERT_AS_INHERIT)
-			return 0;
-		amin = ases[i].type == CERT_AS_RANGE ?
-		    ases[i].range.min : ases[i].id;
-		amax = ases[i].type == CERT_AS_RANGE ?
-		    ases[i].range.max : ases[i].id;
-		if (min >= amin && max <= amax)
+		if (min >= ases[i].min && max <= ases[i].max)
 			return 1;
 	}
 
@@ -91,21 +87,16 @@ static int
 as_id_allowed(struct cert_as *ases, size_t num, uint32_t asid)
 {
 	const struct cert_as *last;
-	uint32_t max;
 
 	if (num == 0)
 		return 1;
 
 	last = &ases[num - 1];
-	if (last->type == CERT_AS_ID)
-		max = last->id;
-	else
-		max = last->range.max;
 
-	if (max == UINT32_MAX)
+	if (last->max == UINT32_MAX)
 		return 0;
 
-	return asid > max + 1;
+	return asid > last->max + 1;
 }
 
 static int
@@ -125,7 +116,7 @@ as_parse_asid(const char *fn, CBS *cbs, struct cert_as *ases, size_t num)
 
 	as = &ases[num];
 	as->type = CERT_AS_ID;
-	as->id = asid;
+	as->min = as->max = asid;
 
 	return 1;
 }
@@ -169,8 +160,8 @@ as_parse_asrange(const char *fn, CBS *cbs, struct cert_as *ases, size_t num)
 
 	as = &ases[num];
 	as->type = CERT_AS_RANGE;
-	as->range.min = min;
-	as->range.max = max;
+	as->min = min;
+	as->max = max;
 
 	return 1;
 }
@@ -320,11 +311,10 @@ as_warn(const char *fn, const char *msg, const struct cert_as *as)
 {
 	switch (as->type) {
 	case CERT_AS_ID:
-		warnx("%s: %s: AS %u", fn, msg, as->id);
+		warnx("%s: %s: AS %u", fn, msg, as->min);
 		break;
 	case CERT_AS_RANGE:
-		warnx("%s: %s: AS range %u--%u", fn, msg, as->range.min,
-		    as->range.max);
+		warnx("%s: %s: AS range %u--%u", fn, msg, as->min, as->max);
 		break;
 	case CERT_AS_INHERIT:
 		warnx("%s: %s: AS (inherit)", fn, msg);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: print.c,v 1.90 2026/12/15 12:19:06 tb Exp $ */
+/*	$OpenBSD: print.c,v 1.91 2026/12/21 15:18:53 tb Exp $ */
 /*
  * Copyright (c) 2021 Claudio Jeker <claudio@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -189,11 +189,11 @@ as_resources_print(struct cert_as *ases, size_t num_ases)
 		switch (ases[i].type) {
 		case CERT_AS_ID:
 			if (outformats & FORMAT_JSON) {
-				json_do_uint("asid", ases[i].id);
+				json_do_uint("asid", ases[i].min);
 			} else {
 				if (i > 0)
 					printf("%26s", "");
-				printf("AS: %u", ases[i].id);
+				printf("AS: %u", ases[i].min);
 			}
 			break;
 		case CERT_AS_INHERIT:
@@ -208,14 +208,14 @@ as_resources_print(struct cert_as *ases, size_t num_ases)
 		case CERT_AS_RANGE:
 			if (outformats & FORMAT_JSON) {
 				json_do_object("asrange", 1);
-				json_do_uint("min", ases[i].range.min);
-				json_do_uint("max", ases[i].range.max);
+				json_do_uint("min", ases[i].min);
+				json_do_uint("max", ases[i].max);
 				json_do_end();
 			} else {
 				if (i > 0)
 					printf("%26s", "");
-				printf("AS: %u -- %u", ases[i].range.min,
-				    ases[i].range.max);
+				printf("AS: %u -- %u", ases[i].min,
+				    ases[i].max);
 			}
 			break;
 		}
