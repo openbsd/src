@@ -1,4 +1,4 @@
-/*	$OpenBSD: ikev2.c,v 1.406 2026/12/17 16:26:01 hshoexer Exp $	*/
+/*	$OpenBSD: ikev2.c,v 1.407 2026/12/21 12:20:55 hshoexer Exp $	*/
 
 /*
  * Copyright (c) 2019 Tobias Heider <tobias.heider@stusta.de>
@@ -3955,6 +3955,11 @@ ikev2_resp_ike_eap_mschap(struct iked *env, struct iked_sa *sa,
 			freezero(pass, passlen);
 
 			/* XXX should we send an EAP failure packet? */
+			return (-1);
+		}
+		free(sa->sa_eapid);
+		if ((sa->sa_eapid = strdup(usr->usr_name)) == NULL) {
+			freezero(pass, passlen);
 			return (-1);
 		}
 
