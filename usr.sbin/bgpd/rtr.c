@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr.c,v 1.38 2026/12/10 12:26:52 claudio Exp $ */
+/*	$OpenBSD: rtr.c,v 1.39 2026/12/21 12:44:43 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -399,6 +399,15 @@ rtr_dispatch_imsg_parent(struct imsgbuf *imsgbuf)
 				break;
 			}
 			rtr_open(rs, fd);
+			break;
+		case IMSG_SOCKET_ERROR:
+			if ((rs = rtr_get(rtrid)) == NULL) {
+				log_warnx("IMSG_SOCKET_SETUP: "
+				    "unknown rtr id %d", rtrid);
+				close(fd);
+				break;
+			}
+			rtr_open(rs, -1);
 			break;
 		case IMSG_RECONF_CONF:
 			nconf = new_config();

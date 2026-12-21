@@ -1,4 +1,4 @@
-/*	$OpenBSD: bgpd.h,v 1.553 2026/12/08 08:37:54 claudio Exp $ */
+/*	$OpenBSD: bgpd.h,v 1.554 2026/12/21 12:44:43 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -793,6 +793,7 @@ enum imsg_type {
 	IMSG_SOCKET_CONN_CTL,
 	IMSG_SOCKET_CONN_RTR,
 	IMSG_SOCKET_SETUP,
+	IMSG_SOCKET_ERROR,
 	IMSG_SOCKET_TEARDOWN,
 	IMSG_RECONF_CONF,
 	IMSG_RECONF_RIB,

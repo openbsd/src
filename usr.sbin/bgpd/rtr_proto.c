@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.61 2026/12/21 09:02:20 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.62 2026/12/21 12:44:43 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -1553,7 +1553,10 @@ rtr_open(struct rtr_session *rs, int fd)
 	}
 
 	rs->fd = fd;
-	rtr_fsm(rs, RTR_EVNT_CON_OPEN);
+	if (fd == -1)
+		rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
+	else
+		rtr_fsm(rs, RTR_EVNT_CON_OPEN);
 }
 
 void

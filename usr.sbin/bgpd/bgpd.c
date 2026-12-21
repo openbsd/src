@@ -1,4 +1,4 @@
-/*	$OpenBSD: bgpd.c,v 1.294 2026/09/10 15:06:22 deraadt Exp $ */
+/*	$OpenBSD: bgpd.c,v 1.295 2026/12/21 12:44:43 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -1440,6 +1440,7 @@ bgpd_rtr_conn_setup(struct rtr_config *r)
 	return;
 
  fail:
+	imsg_compose(ibuf_rtr, IMSG_SOCKET_ERROR, ce->id, 0, -1, NULL, 0);
 	if (ce->fd != -1)
 		close(ce->fd);
 	pfkey_remove(&ce->auth_state);
@@ -1491,6 +1492,7 @@ bgpd_rtr_conn_setup_done(int fd, struct bgpd_config *conf)
 	return;
 
 fail:
+	imsg_compose(ibuf_rtr, IMSG_SOCKET_ERROR, ce->id, 0, -1, NULL, 0);
 	close(fd);
 	pfkey_remove(&ce->auth_state);
 	free(ce);
