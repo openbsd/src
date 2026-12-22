@@ -1,4 +1,4 @@
-$OpenBSD: usbdevs,v 1.791 2026/10/07 09:29:51 kirill Exp $
+$OpenBSD: usbdevs,v 1.792 2026/12/22 09:42:40 jan Exp $
 /* $NetBSD: usbdevs,v 1.322 2003/05/10 17:47:14 hamajima Exp $ */
 
 /*
@@ -657,6 +657,7 @@ vendor CLEVO		0x30da	CLEVO
 vendor DYNABOOK		0x30f3	Dynabook
 vendor LINKINSTRUMENTS	0x3195	Link Instruments
 vendor AEI		0x3334	AEI
+vendor KEYCHRON		0x3434	Keychron
 vendor PQI		0x3538	PQI
 vendor RDING		0x3553	RDing TECH
 vendor DAISY		0x3579	Daisy Technology
@@ -2581,6 +2582,10 @@ product KENSINGTON ORBIT_MAC	0x1009	Orbit trackball for Mac
 product KENSINGTON BT_EDR	0x105e	Bluetooth
 product KENSINGTON SLIMBLADE	0x2041	Slimblade Trackball
 product KENSINGTON VIDEOCAM_VGA	0x5002	VideoCAM VGA
+
+/* Keychron products */
+product KEYCHRON LINK_A		0xd030	Link Type-A
+product KEYCHRON LINK_C		0xd031	Link Type-C
 
 /* Keyspan products */
 product KEYSPAN USA28_NF	0x0101	USA-28 serial
