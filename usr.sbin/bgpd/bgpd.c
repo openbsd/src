@@ -1,4 +1,4 @@
-/*	$OpenBSD: bgpd.c,v 1.295 2026/12/21 12:44:43 claudio Exp $ */
+/*	$OpenBSD: bgpd.c,v 1.296 2026/12/22 14:30:53 claudio Exp $ */
 
 /*
  * Copyright (c) 2003, 2004 Henning Brauer <henning@openbsd.org>
@@ -53,7 +53,7 @@ int		control_setup(struct bgpd_config *);
 static void	getsockpair(int [2]);
 int		imsg_send_sockets(struct imsgbuf *, struct imsgbuf *,
 		    struct imsgbuf *);
-void		bgpd_rtr_conn_setup(struct rtr_config *);
+int		bgpd_rtr_conn_setup(struct rtr_config *);
 void		bgpd_rtr_conn_setup_done(int, struct bgpd_config *);
 void		bgpd_rtr_conn_teardown(uint32_t);
 
@@ -1057,8 +1057,11 @@ dispatch_imsg(struct imsgbuf *imsgbuf, int idx, struct bgpd_config *conf)
 				}
 				if (r == NULL)
 					log_warnx("unknown rtr id %d", rtrid);
-				else
-					bgpd_rtr_conn_setup(r);
+
+				if (bgpd_rtr_conn_setup(r) == -1)
+					imsg_compose(ibuf_rtr,
+					    IMSG_SOCKET_ERROR, rtrid,
+					    0, -1, NULL, 0);
 			}
 			break;
 		case IMSG_SOCKET_TEARDOWN:
@@ -1352,7 +1355,7 @@ imsg_send_sockets(struct imsgbuf *se, struct imsgbuf *rde, struct imsgbuf *rtr)
 	return (0);
 }
 
-void
+int
 bgpd_rtr_conn_setup(struct rtr_config *r)
 {
 	struct connect_elm *ce;
@@ -1361,15 +1364,18 @@ bgpd_rtr_conn_setup(struct rtr_config *r)
 	int nodelay = 1;
 	int pre = IPTOS_PREC_INTERNETCONTROL;
 
+	if (r == NULL)
+		return -1;
+
 	if (connect_cnt >= MAX_CONNECT_CNT) {
 		log_warnx("rtr %s: too many concurrent connection requests",
 		    r->descr);
-		return;
+		return -1;
 	}
 
 	if ((ce = calloc(1, sizeof(*ce))) == NULL) {
 		log_warn("rtr %s", r->descr);
-		return;
+		return -1;
 	}
 	ce->fd = -1;
 	ce->id = r->id;
@@ -1432,19 +1438,19 @@ bgpd_rtr_conn_setup(struct rtr_config *r)
 		}
 		TAILQ_INSERT_TAIL(&connect_queue, ce, entry);
 		connect_cnt++;
-		return;
+		return 0;
 	}
 
 	imsg_compose(ibuf_rtr, IMSG_SOCKET_SETUP, ce->id, 0, ce->fd, NULL, 0);
 	TAILQ_INSERT_TAIL(&socket_queue, ce, entry);
-	return;
+	return 0;
 
  fail:
-	imsg_compose(ibuf_rtr, IMSG_SOCKET_ERROR, ce->id, 0, -1, NULL, 0);
 	if (ce->fd != -1)
 		close(ce->fd);
 	pfkey_remove(&ce->auth_state);
 	free(ce);
+	return -1;
 }
 
 void
