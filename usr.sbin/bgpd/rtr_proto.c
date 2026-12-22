@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.62 2026/12/21 12:44:43 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.63 2026/12/22 14:40:55 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -1233,11 +1233,7 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 			timer_set(&rs->timers, Timer_Rtr_Retry, rs->retry);
 			rtr_imsg_compose(IMSG_SOCKET_SETUP, rs->id, 0, NULL, 0);
 			break;
-		case RTR_STATE_ESTABLISHED:
-			if (rs->session_id == -1)
-				rtr_send_reset_query(rs);
-			else
-				rtr_send_serial_query(rs);
+		case RTR_STATE_OPEN:
 		default:
 			break;
 		}
@@ -1280,7 +1276,6 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 	case RTR_EVNT_CACHE_RESPONSE:
 		rs->state = RTR_STATE_EXCHANGE;
 		timer_stop(&rs->timers, Timer_Rtr_Refresh);
-		timer_stop(&rs->timers, Timer_Rtr_Retry);
 		timer_set(&rs->timers, Timer_Rtr_Active, rs->active);
 		/* prevent rtr_recalc from running while active */
 		rs->active_lock++;
@@ -1305,18 +1300,16 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 	case RTR_EVNT_CACHE_RESET:
 		rtr_reset_cache(rs);
 		rtr_recalc();
-		/* retry after a quick wait */
-		timer_set(&rs->timers, Timer_Rtr_Retry,
+		/* refresh after a quick wait */
+		timer_set(&rs->timers, Timer_Rtr_Refresh,
 		    arc4random_uniform(10));
 		break;
 	case RTR_EVNT_NO_DATA:
 		/* clear any still cached data */
 		rtr_reset_cache(rs);
 		rtr_recalc();
-		/* start retry timer */
-		timer_set(&rs->timers, Timer_Rtr_Retry, rs->retry);
-		/* stop refresh timer just to be sure */
-		timer_stop(&rs->timers, Timer_Rtr_Refresh);
+		/* start refresh timer but with retry timeout */
+		timer_set(&rs->timers, Timer_Rtr_Refresh, rs->retry);
 		rs->state = RTR_STATE_ESTABLISHED;
 		break;
 	case RTR_EVNT_SEND_ERROR:
@@ -1547,7 +1540,7 @@ rtr_open(struct rtr_session *rs, int fd)
 		rtr_fsm(rs, RTR_EVNT_CON_CLOSE);
 	}
 
-	if (rs->state == RTR_STATE_CLOSED) {
+	if (rs->state == RTR_STATE_OPEN) {
 		rs->version = rtr_max_session_version(rs);
 		rs->prev_version = rtr_max_session_version(rs);
 	}
