@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_lookup.c,v 1.48 2024/09/20 02:00:46 jsg Exp $	*/
+/*	$OpenBSD: ext2fs_lookup.c,v 1.49 2026/12/22 09:47:45 martijn Exp $	*/
 /*	$NetBSD: ext2fs_lookup.c,v 1.16 2000/08/03 20:29:26 thorpej Exp $	*/
 
 /*
@@ -68,10 +68,10 @@
 
 extern	int dirchk;
 
-static void	ext2fs_dirconv2ffs(struct ext2fs_direct *e2dir,
-    struct dirent *ffsdir);
-static int	ext2fs_dirbadentry(struct vnode *dp, struct ext2fs_direct *de,
-    int entryoffsetinblock);
+static void	ext2fs_dirconv2ffs(struct ext2fs *, struct ext2fs_direct *,
+    struct dirent *);
+static int	ext2fs_dirbadentry(struct vnode *, struct ext2fs_direct *,
+    int);
 static int	ext2fs_search_dirblock(struct inode *, void *, int *,
     struct componentname *, int *, doff_t *, doff_t *,
     struct ext2fs_searchslot *);
@@ -87,13 +87,43 @@ static int	ext2fs_search_dirblock(struct inode *, void *, int *,
  * have worked w/o changes (except for the difference in DIRBLKSIZ)
  */
 static void
-ext2fs_dirconv2ffs(struct ext2fs_direct	*e2dir, struct dirent *ffsdir)
+ext2fs_dirconv2ffs(struct ext2fs *e2fs, struct ext2fs_direct *e2dir,
+    struct dirent *ffsdir)
 {
 	memset(ffsdir, 0, sizeof(struct dirent));
 	ffsdir->d_fileno = letoh32(e2dir->e2d_ino);
 	ffsdir->d_namlen = e2dir->e2d_namlen;
 
-	ffsdir->d_type = DT_UNKNOWN;		/* don't know more here */
+	if (e2fs->e2fs_rev > E2FS_REV0 &&
+	    (e2fs->e2fs_features_incompat & EXT2F_INCOMPAT_FTYPE)) {
+		switch (e2dir->e2d_type) {
+		case EXT2_FT_REG_FILE:
+			ffsdir->d_type = DT_REG;
+			break;
+		case EXT2_FT_DIR:
+			ffsdir->d_type = DT_DIR;
+			break;
+		case EXT2_FT_CHRDEV:
+			ffsdir->d_type = DT_CHR;
+			break;
+		case EXT2_FT_BLKDEV:
+			ffsdir->d_type = DT_BLK;
+			break;
+		case EXT2_FT_FIFO:
+			ffsdir->d_type = DT_FIFO;
+			break;
+		case EXT2_FT_SOCK:
+			ffsdir->d_type = DT_SOCK;
+			break;
+		case EXT2_FT_SYMLINK:
+			ffsdir->d_type = DT_LNK;
+			break;
+		default:
+			ffsdir->d_type = DT_UNKNOWN;
+			break;
+		}
+	} else
+		ffsdir->d_type = DT_UNKNOWN;
 #ifdef DIAGNOSTIC
 	/*
 	 * XXX Right now this can't happen, but if one day
@@ -172,7 +202,7 @@ ext2fs_readdir(void *v)
 				error = EIO;
 				break;
 			}
-			ext2fs_dirconv2ffs(dp, &dstd);
+			ext2fs_dirconv2ffs(&fs->e2fs, dp, &dstd);
 			if (memchr(dstd.d_name, '/', dstd.d_namlen) != NULL) {
 				error = EINVAL;
 				break;
