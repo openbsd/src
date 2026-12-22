@@ -1,4 +1,4 @@
-/* $OpenBSD: fuse.c,v 1.61 2026/07/23 04:50:38 helg Exp $ */
+/* $OpenBSD: fuse.c,v 1.62 2026/12/22 20:24:05 armani Exp $ */
 /*
  * Copyright (c) 2013 Sylvestre Gallon <ccna.syl@gmail.com>
  *
@@ -335,14 +335,17 @@ fuse_destroy(struct fuse *fuse)
 }
 DEF(fuse_destroy);
 
+static struct fuse_session *sigse;
+
 static void
 ifuse_sig_handler(int signum)
 {
-	/* empty handler to dinstinguish between SIG_IGN */
+	if (sigse != NULL)
+		fuse_session_exit(sigse);
 }
 
 void
-fuse_remove_signal_handlers(unused struct fuse_session *se)
+fuse_remove_signal_handlers(struct fuse_session *se)
 {
 	struct sigaction old_sa;
 
@@ -361,13 +364,18 @@ fuse_remove_signal_handlers(unused struct fuse_session *se)
 	if (sigaction(SIGPIPE, NULL, &old_sa) == 0)
 		if (old_sa.sa_handler == SIG_IGN)
 			signal(SIGPIPE, SIG_DFL);
+
+	if (sigse == se)
+		sigse = NULL;
 }
 DEF(fuse_remove_signal_handlers);
 
 int
-fuse_set_signal_handlers(unused struct fuse_session *se)
+fuse_set_signal_handlers(struct fuse_session *se)
 {
 	struct sigaction old_sa;
+
+	sigse = se;
 
 	if (sigaction(SIGHUP, NULL, &old_sa) == -1)
 		return (-1);

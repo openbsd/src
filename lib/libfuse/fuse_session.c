@@ -1,4 +1,4 @@
-/* $OpenBSD: fuse_session.c,v 1.3 2026/06/22 05:24:19 helg Exp $ */
+/* $OpenBSD: fuse_session.c,v 1.4 2026/12/22 20:24:05 armani Exp $ */
 /*
  * Copyright (c) 2025 Helg Bredow <helg@openbsd.org>
  *
@@ -116,9 +116,13 @@ fuse_session_loop(struct fuse_session *se)
 
 	while (!fuse_session_exited(se)) {
 		err = fuse_chan_recv(&ch, buf, bufsize);
-		if (err == -EINTR || err == -ENODEV) {
-			fuse_session_exit(se);
+		if (err == -EINTR) {
+			err = 0;
 			continue;
+		} else if (err == -ENODEV) {
+			/* file system unmounted */
+			err = 0;
+			break;
 		} else if (err <= 0) {
 			DPERROR(__func__);
 			break;
@@ -130,7 +134,7 @@ fuse_session_loop(struct fuse_session *se)
 	free(buf);
 	fuse_session_reset(se);
 
-	return (err == 0 ? 0 : -1);
+	return (err >= 0 ? 0 : -1);
 }
 DEF(fuse_session_loop);
 
