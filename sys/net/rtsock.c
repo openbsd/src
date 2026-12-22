@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtsock.c,v 1.392 2026/12/22 14:51:44 mvs Exp $	*/
+/*	$OpenBSD: rtsock.c,v 1.393 2026/12/22 20:10:25 mvs Exp $	*/
 /*	$NetBSD: rtsock.c,v 1.18 1996/03/29 00:32:10 cgd Exp $	*/
 
 /*
@@ -2054,15 +2054,29 @@ sysctl_rtable_rtstat(void *oldp, size_t *oldlenp, void *newp)
 int
 sysctl_iflist(int af, struct walkarg *w)
 {
+	TAILQ_HEAD(, ifnet) if_tmplist = TAILQ_HEAD_INITIALIZER(if_tmplist);
+	TAILQ_HEAD(, ifaddr) addr_tmplist =
+	    TAILQ_HEAD_INITIALIZER(addr_tmplist);
 	struct ifnet		*ifp;
 	struct ifaddr		*ifa;
 	struct rt_addrinfo	 info;
 	int			 len, error = 0;
 
 	bzero(&info, sizeof(info));
+
+	rw_enter_write(&if_tmplist_lock);
+
+	NET_LOCK_SHARED();
 	TAILQ_FOREACH(ifp, &ifnetlist, if_list) {
 		if (w->w_arg && w->w_arg != ifp->if_index)
 			continue;
+		if_ref(ifp);
+		TAILQ_INSERT_TAIL(&if_tmplist, ifp, if_tmplist);
+	}
+	NET_UNLOCK_SHARED();
+
+	TAILQ_FOREACH(ifp, &if_tmplist, if_tmplist) {
+		NET_LOCK_SHARED();
 		/* Copy the link-layer address first */
 		info.rti_info[RTAX_IFP] = sdltosa(ifp->if_sadl);
 		len = rtm_msg2(RTM_IFINFO, RTM_VERSION, &info, 0, w);
@@ -2075,16 +2089,25 @@ sysctl_iflist(int af, struct walkarg *w)
 			ifm->ifm_flags = ifp->if_flags;
 			if_getdata(ifp, &ifm->ifm_data);
 			ifm->ifm_addrs = info.rti_addrs;
+			NET_UNLOCK_SHARED();
+
 			error = copyout(ifm, w->w_where, len);
 			if (error)
-				return (error);
+				goto free;
 			w->w_where += len;
+
+			NET_LOCK_SHARED();
 		}
 		info.rti_info[RTAX_IFP] = NULL;
 		TAILQ_FOREACH(ifa, &ifp->if_addrlist, ifa_list) {
 			KASSERT(ifa->ifa_addr->sa_family != AF_LINK);
 			if (af && af != ifa->ifa_addr->sa_family)
 				continue;
+			ifaref(ifa);
+			TAILQ_INSERT_TAIL(&addr_tmplist, ifa, ifa_tmplist);
+		}
+
+		TAILQ_FOREACH(ifa, &addr_tmplist, ifa_tmplist) {
 			info.rti_info[RTAX_IFA] = ifa->ifa_addr;
 			info.rti_info[RTAX_NETMASK] = ifa->ifa_netmask;
 			info.rti_info[RTAX_BRD] = ifa->ifa_dstaddr;
@@ -2094,20 +2117,45 @@ sysctl_iflist(int af, struct walkarg *w)
 				struct ifa_msghdr *ifam;
 
 				ifam = (struct ifa_msghdr *)w->w_tmem;
-				ifam->ifam_index = ifa->ifa_ifp->if_index;
+				ifam->ifam_index = ifp->if_index;
 				ifam->ifam_flags = ifa->ifa_flags;
 				ifam->ifam_metric = ifa->ifa_metric;
 				ifam->ifam_addrs = info.rti_addrs;
+				NET_UNLOCK_SHARED();
+
 				error = copyout(w->w_tmem, w->w_where, len);
 				if (error)
-					return (error);
+					goto free;
 				w->w_where += len;
+
+				NET_LOCK_SHARED();
 			}
 		}
+		NET_UNLOCK_SHARED();
+
+		while ((ifa = TAILQ_FIRST(&addr_tmplist))) {
+			TAILQ_REMOVE(&addr_tmplist, ifa, ifa_tmplist);
+			ifafree(ifa);
+		}
+
 		info.rti_info[RTAX_IFA] = info.rti_info[RTAX_NETMASK] =
 		    info.rti_info[RTAX_BRD] = NULL;
 	}
-	return (0);
+
+free:
+	while ((ifa = TAILQ_FIRST(&addr_tmplist))) {
+		TAILQ_REMOVE(&addr_tmplist, ifa, ifa_tmplist);
+		ifafree(ifa);
+	}
+
+	while ((ifp = TAILQ_FIRST(&if_tmplist))) {
+		TAILQ_REMOVE(&if_tmplist, ifp, if_tmplist);
+		if_put(ifp);
+	}
+
+	rw_exit_write(&if_tmplist_lock);
+
+	return (error);
 }
 
 int
@@ -2273,9 +2321,7 @@ sysctl_rtable(int *name, u_int namelen, void *where, size_t *given, void *new,
 		}
 		break;
 	case NET_RT_IFLIST:
-		NET_LOCK_SHARED();
 		error = sysctl_iflist(af, &w);
-		NET_UNLOCK_SHARED();
 		break;
 
 	case NET_RT_IFNAMES:
