@@ -1,4 +1,4 @@
-/*	$OpenBSD: videotest.c,v 1.6 2021/10/24 21:24:20 deraadt Exp $ */
+/*	$OpenBSD: videotest.c,v 1.7 2026/12/22 12:26:31 mglocker Exp $ */
 
 /*
  * Copyright (c) 2010 Marcus Glocker <mglocker@openbsd.org>
@@ -495,7 +495,6 @@ test_capture_mmap(int fd, char *buf, int buf_size, int use_poll)
 		memset(&buffer, 0, sizeof(struct v4l2_buffer));
 		buffer.index = i;
 		buffer.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-		buffer.memory = V4L2_MEMORY_MMAP;
 		r = ioctl(fd, VIDIOC_QUERYBUF, &buffer);
 		if (r == -1)
 			return (-1);
