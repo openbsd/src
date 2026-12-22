@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_bnxt.c,v 1.72 2026/12/17 22:01:55 jan Exp $	*/
+/*	$OpenBSD: if_bnxt.c,v 1.73 2026/12/22 13:15:11 jan Exp $	*/
 /*-
  * Broadcom NetXtreme-C/E network driver.
  *
@@ -1591,7 +1591,7 @@ bnxt_start(struct ifqueue *ifq)
 
 				paylen = m->m_pkthdr.len - hdrsize;
 				tcpstat_add(tcps_outpkttso,
-				    (paylen + outlen + 1) / outlen);
+				    (paylen + outlen - 1) / outlen);
 			} else {
 				tcpstat_inc(tcps_outbadtso);
 			}
