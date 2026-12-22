@@ -1,4 +1,4 @@
-#	$OpenBSD: Syslogd.pm,v 1.29 2026/12/12 22:54:18 bluhm Exp $
+#	$OpenBSD: Syslogd.pm,v 1.30 2026/12/22 11:38:16 bluhm Exp $
 
 # Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2014 Florian Riehm <mail@friehm.de>
@@ -78,7 +78,8 @@ sub create_conf {
 	my $self = shift;
 
 	if ($self->{noconf}) {
-		unlink $self->{conffile} or $!{ENOENT} || die ref($self),
+		unlink $self->{conffile} or
+		    $!{ENOENT} || $!{EISDIR} || die ref($self),
 		    " unlink conf file $self->{conffile} failed: $!";
 		return $self;
 	}
