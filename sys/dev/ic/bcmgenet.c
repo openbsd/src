@@ -1,4 +1,4 @@
-/* $OpenBSD: bcmgenet.c,v 1.14 2026/10/29 09:56:22 kettenis Exp $ */
+/* $OpenBSD: bcmgenet.c,v 1.15 2026/12/22 16:07:15 mvs Exp $ */
 /* $NetBSD: bcmgenet.c,v 1.3 2020/02/27 17:30:07 jmcneill Exp $ */
 
 /*-
@@ -788,8 +788,10 @@ genet_qstart(struct ifqueue *ifq)
 
 	for (;;) {
 		queued = (sc->sc_tx.pidx - sc->sc_tx.cidx) & 0xffff;
-		if (queued >= TX_DESC_COUNT - TX_MAX_SEGS)
+		if (queued >= TX_DESC_COUNT - TX_MAX_SEGS) {
+			ifq_set_oactive(ifq);
 			break;
+		}
 
 		m = ifq_dequeue(&ifp->if_snd);
 		if (m == NULL)
