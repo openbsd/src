@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_rtwn.c,v 1.42 2024/05/24 06:02:56 jsg Exp $	*/
+/*	$OpenBSD: if_rtwn.c,v 1.43 2026/12/22 14:15:34 stsp Exp $	*/
 
 /*-
  * Copyright (c) 2010 Damien Bergamini <damien.bergamini@free.fr>
@@ -1790,8 +1790,6 @@ rtwn_92c_power_on(struct rtwn_pci_softc *sc)
 	    R92C_CR_SCHEDULE_EN | R92C_CR_MACTXEN | R92C_CR_MACRXEN |
 	    R92C_CR_ENSEC;
 	rtwn_pci_write_2(sc, R92C_CR, reg);
-
-	rtwn_pci_write_1(sc, 0xfe10, 0x19);
 
 	return (0);
 }
