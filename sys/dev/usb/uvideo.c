@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvideo.c,v 1.270 2026/12/10 10:28:01 mglocker Exp $ */
+/*	$OpenBSD: uvideo.c,v 1.271 2026/12/22 12:19:59 mglocker Exp $ */
 
 /*
  * Copyright (c) 2008 Robert Nagy <robert@openbsd.org>
@@ -4123,7 +4123,6 @@ uvideo_querybuf(void *v, struct v4l2_buffer *qb)
 	struct uvideo_softc *sc = v;
 
 	if (qb->type != V4L2_BUF_TYPE_VIDEO_CAPTURE ||
-	    qb->memory != V4L2_MEMORY_MMAP ||
 	    qb->index >= sc->sc_mmap_count)
 		return (EINVAL);
 
