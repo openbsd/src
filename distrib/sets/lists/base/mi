@@ -3313,6 +3313,7 @@
 ./usr/share/relink/usr/sbin/sshd/sshd.tar
 ./usr/share/snmp
 ./usr/share/snmp/mibs
+./usr/share/snmp/mibs/AGENTX-MIB.txt
 ./usr/share/snmp/mibs/BRIDGE-MIB.txt
 ./usr/share/snmp/mibs/HOST-RESOURCES-MIB.txt
 ./usr/share/snmp/mibs/IANA-RTPROTO-MIB.txt
