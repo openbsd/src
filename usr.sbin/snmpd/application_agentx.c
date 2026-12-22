@@ -1,4 +1,4 @@
-/*	$OpenBSD: application_agentx.c,v 1.18 2026/10/12 17:54:30 deraadt Exp $ */
+/*	$OpenBSD: application_agentx.c,v 1.19 2026/12/22 09:59:30 martijn Exp $ */
 /*
  * Copyright (c) 2022 Martijn van Duren <martijn@openbsd.org>
  *
@@ -43,6 +43,7 @@
 
 struct appl_agentx_connection {
 	uint32_t conn_id;
+	uint32_t conn_opentime;
 	/*
 	 * A backend has several overruling properties:
 	 * - If it exits, snmpd crashes
@@ -60,6 +61,7 @@ struct appl_agentx_connection {
 
 struct appl_agentx_session {
 	uint32_t sess_id;
+	uint32_t sess_opentime;
 	struct appl_agentx_connection *sess_conn;
 	/*
 	 * RFC 2741 section 7.1.1:
@@ -69,12 +71,29 @@ struct appl_agentx_session {
 	 */
 	enum ax_byte_order sess_byteorder;
 	uint8_t sess_timeout;
-	struct ax_oid sess_oid;
+	struct ber_oid sess_oid;
 	struct ax_ostring sess_descr;
 	struct appl_backend sess_backend;
 
-	RB_ENTRY(appl_agentx_session) sess_entry;
+	TAILQ_HEAD(, appl_agentx_registration) sess_registrations;
+	RB_ENTRY(appl_agentx_session) sess_global_entry;
+	RB_ENTRY(appl_agentx_session) sess_table_entry;
 	TAILQ_ENTRY(appl_agentx_session) sess_conn_entry;
+};
+
+struct appl_agentx_registration {
+	uint32_t reg_id;
+	struct appl_agentx_session *reg_session;
+	struct appl_context *reg_context;
+	struct ber_oid reg_start;
+	uint32_t reg_range_subid;
+	uint32_t reg_upper_bound;
+	uint32_t reg_priority;
+	uint8_t reg_timeout;
+	int reg_instance;
+	RB_ENTRY(appl_agentx_registration) reg_global_entry;
+	RB_ENTRY(appl_agentx_registration) reg_table_entry;
+	TAILQ_ENTRY(appl_agentx_registration) reg_sess_entry;
 };
 
 void appl_agentx_listen(struct agentx_master *);
@@ -101,8 +120,20 @@ struct ax_ostring *appl_agentx_string2ostring(const char *,
     struct ax_ostring *);
 int appl_agentx_cmp(struct appl_agentx_connection *,
     struct appl_agentx_connection *);
-int appl_agentx_session_cmp(struct appl_agentx_session *,
+int appl_agentx_session_global_cmp(struct appl_agentx_session *,
     struct appl_agentx_session *);
+int appl_agentx_session_table_cmp(struct appl_agentx_session *,
+    struct appl_agentx_session *);
+int appl_agentx_registration_global_cmp(struct appl_agentx_registration *,
+    struct appl_agentx_registration *);
+int appl_agentx_registration_table_cmp(struct appl_agentx_registration *,
+    struct appl_agentx_registration *);
+struct ber_element*appl_agentx_mib_conntable_value(struct ber_oid *,
+    struct appl_agentx_connection *);
+struct ber_element *appl_agentx_mib_sessiontable_value(struct ber_oid *,
+    struct appl_agentx_session *);
+struct ber_element *appl_agentx_mib_registrationtable_value(struct ber_oid *,
+    struct appl_agentx_registration *);
 
 struct appl_backend_functions appl_agentx_functions = {
 	.ab_close = appl_agentx_forceclose,
@@ -113,13 +144,30 @@ struct appl_backend_functions appl_agentx_functions = {
 
 RB_HEAD(appl_agentx_conns, appl_agentx_connection) appl_agentx_conns =
     RB_INITIALIZER(&appl_agentx_conns);
-RB_HEAD(appl_agentx_sessions, appl_agentx_session) appl_agentx_sessions =
-    RB_INITIALIZER(&appl_agentx_sessions);
+RB_HEAD(appl_agentx_sessions_global, appl_agentx_session)
+    appl_agentx_sessions_global = RB_INITIALIZER(&appl_agentx_sessions_global);
+RB_HEAD(appl_agentx_sessions_table, appl_agentx_session)
+    appl_agentx_sessions_table = RB_INITIALIZER(&appl_agentx_sessions_table);
+RB_HEAD(appl_agentx_registrations_global, appl_agentx_registration)
+    appl_agentx_registrations_global =
+    RB_INITIALIZER(&appl_agentx_registrations_global);
+RB_HEAD(appl_agentx_registrations_table, appl_agentx_registration)
+    appl_agentx_registrations_table =
+    RB_INITIALIZER(&appl_agentx_registrations_table);
+static uint32_t appl_agentx_conn_last_change;
+static uint32_t appl_agentx_sess_last_change;
+static uint32_t appl_agentx_reg_last_change;
 
 RB_PROTOTYPE_STATIC(appl_agentx_conns, appl_agentx_connection, conn_entry,
     appl_agentx_cmp);
-RB_PROTOTYPE_STATIC(appl_agentx_sessions, appl_agentx_session, sess_entry,
-    appl_agentx_session_cmp);
+RB_PROTOTYPE_STATIC(appl_agentx_sessions_global, appl_agentx_session,
+    sess_global_entry, appl_agentx_session_global_cmp);
+RB_PROTOTYPE_STATIC(appl_agentx_sessions_table, appl_agentx_session,
+    sess_table_entry, appl_agentx_session_table_cmp);
+RB_PROTOTYPE_STATIC(appl_agentx_registrations_global, appl_agentx_registration,
+    reg_global_entry, appl_agentx_registration_global_cmp);
+RB_PROTOTYPE_STATIC(appl_agentx_registrations_table, appl_agentx_registration,
+    reg_table_entry, appl_agentx_registration_table_cmp);
 
 void
 appl_agentx(void)
@@ -215,6 +263,8 @@ appl_agentx_accept(int masterfd, short event, void *cookie)
 		conn->conn_id = arc4random();
 	} while (RB_INSERT(appl_agentx_conns,
 	    &appl_agentx_conns, conn) != NULL);
+	conn->conn_opentime = appl_sysuptime(NULL);
+	appl_agentx_conn_last_change = conn->conn_opentime;
 
 	event_set(&(conn->conn_rev), fd, EV_READ | EV_PERSIST,
 	    appl_agentx_recv, conn);
@@ -245,6 +295,8 @@ appl_agentx_backend(int fd)
 		conn->conn_id = arc4random();
 	} while (RB_INSERT(appl_agentx_conns,
 	    &appl_agentx_conns, conn) != NULL);
+	conn->conn_opentime = appl_sysuptime(NULL);
+	appl_agentx_conn_last_change = conn->conn_opentime;
 
 	event_set(&(conn->conn_rev), fd, EV_READ | EV_PERSIST,
 	    appl_agentx_recv, conn);
@@ -270,6 +322,7 @@ appl_agentx_free(struct appl_agentx_connection *conn,
 	event_del(&(conn->conn_wev));
 
 	RB_REMOVE(appl_agentx_conns, &appl_agentx_conns, conn);
+	appl_agentx_conn_last_change = appl_sysuptime(NULL);
 	if (conn->conn_ax != NULL)
 		(void)ax_send(conn->conn_ax);
 	ax_free(conn->conn_ax);
@@ -475,7 +528,6 @@ void
 appl_agentx_open(struct appl_agentx_connection *conn, struct ax_pdu *pdu)
 {
 	struct appl_agentx_session *session;
-	struct ber_oid oid;
 	char oidbuf[1024];
 	enum appl_error error = APPL_ERROR_NOERROR;
 
@@ -526,7 +578,8 @@ appl_agentx_open(struct appl_agentx_connection *conn, struct ax_pdu *pdu)
 	}
 
 	session->sess_timeout = pdu->ap_payload.ap_open.ap_timeout;
-	session->sess_oid = pdu->ap_payload.ap_open.ap_oid;
+	appl_agentx_oid2ber_oid(&pdu->ap_payload.ap_open.ap_oid,
+	    &session->sess_oid);
 	session->sess_descr.aos_slen = pdu->ap_payload.ap_open.ap_descr.aos_slen;
 	if (pdu->ap_payload.ap_open.ap_descr.aos_string != NULL) {
 		session->sess_descr.aos_string =
@@ -542,8 +595,12 @@ appl_agentx_open(struct appl_agentx_connection *conn, struct ax_pdu *pdu)
 	/* RFC 2742 agentxSessionIndex: chances of reuse, slim to none */
 	do {
 		session->sess_id = arc4random();
-	} while (RB_INSERT(appl_agentx_sessions,
-	    &appl_agentx_sessions, session) != NULL);
+	} while (RB_INSERT(appl_agentx_sessions_global,
+	    &appl_agentx_sessions_global, session) != NULL);
+	RB_INSERT(appl_agentx_sessions_table, &appl_agentx_sessions_table,
+	    session);
+	session->sess_opentime = appl_sysuptime(NULL);
+	appl_agentx_sess_last_change = session->sess_opentime;
 
 	if (asprintf(&(session->sess_backend.ab_name),
 	    "AgentX(%"PRIu32"/%"PRIu32")",
@@ -557,11 +614,12 @@ appl_agentx_open(struct appl_agentx_connection *conn, struct ax_pdu *pdu)
 	session->sess_backend.ab_retries = 0;
 	session->sess_backend.ab_fn = &appl_agentx_functions;
 	session->sess_backend.ab_range = 1;
+	TAILQ_INIT(&session->sess_registrations);
 	RB_INIT(&(session->sess_backend.ab_requests));
 	TAILQ_INSERT_TAIL(&(conn->conn_sessions), session, sess_conn_entry);
 
-	appl_agentx_oid2ber_oid(&(session->sess_oid), &oid);
-	mib_oid2string(&oid, oidbuf, sizeof(oidbuf), snmpd_env->sc_oidfmt);
+	mib_oid2string(&session->sess_oid, oidbuf, sizeof(oidbuf),
+	    snmpd_env->sc_oidfmt);
 	log_info("%s: %s %s: Open", session->sess_backend.ab_name, oidbuf,
 	    session->sess_descr.aos_string);
 
@@ -633,11 +691,26 @@ void
 appl_agentx_session_free(struct appl_agentx_session *session)
 {
 	struct appl_agentx_connection *conn = session->sess_conn;
+	struct appl_agentx_registration *reg;
 
 	appl_close(&(session->sess_backend));
 
-	RB_REMOVE(appl_agentx_sessions, &appl_agentx_sessions, session);
+	while ((reg = TAILQ_FIRST(&session->sess_registrations)) != NULL) {
+		TAILQ_REMOVE(&session->sess_registrations, reg, reg_sess_entry);
+		RB_REMOVE(appl_agentx_registrations_global,
+		    &appl_agentx_registrations_global, reg);
+		RB_REMOVE(appl_agentx_registrations_table,
+		    &appl_agentx_registrations_table, reg);
+		free(reg);
+	}
+
+	RB_REMOVE(appl_agentx_sessions_global, &appl_agentx_sessions_global,
+	    session);
+	RB_REMOVE(appl_agentx_sessions_table, &appl_agentx_sessions_table,
+	    session);
 	TAILQ_REMOVE(&(conn->conn_sessions), session, sess_conn_entry);
+	appl_agentx_sess_last_change = appl_agentx_reg_last_change =
+	    appl_sysuptime(NULL);
 
 	free(session->sess_backend.ab_name);
 	free(session->sess_descr.aos_string);
@@ -647,8 +720,8 @@ appl_agentx_session_free(struct appl_agentx_session *session)
 void
 appl_agentx_register(struct appl_agentx_session *session, struct ax_pdu *pdu)
 {
+	struct appl_agentx_registration *reg;
 	uint32_t timeout;
-	struct ber_oid oid;
 	enum appl_error error;
 	int subtree = 0;
 
@@ -661,20 +734,47 @@ appl_agentx_register(struct appl_agentx_session *session, struct ax_pdu *pdu)
 		pdu->ap_payload.ap_register.ap_priority = 1;
 		subtree = 1;
 	}
-	if (appl_agentx_oid2ber_oid(
-	    &(pdu->ap_payload.ap_register.ap_subtree), &oid) == NULL) {
+
+	if ((reg = malloc(sizeof(*reg))) == NULL) {
+		log_warn("%s: Failed to register",
+		    session->sess_backend.ab_name);
+		error = APPL_ERROR_PROCESSINGERROR;
+		goto fail;
+	}
+	reg->reg_session = session;
+	reg->reg_context = appl_context(pdu->ap_context.aos_string, 0);
+	if (appl_agentx_oid2ber_oid(&pdu->ap_payload.ap_register.ap_subtree,
+	    &reg->reg_start) == NULL) {
 		log_warnx("%s: Failed to register: oid too small",
 		    session->sess_backend.ab_name);
 		error = APPL_ERROR_PROCESSINGERROR;
 		goto fail;
 	}
+	reg->reg_range_subid = pdu->ap_payload.ap_register.ap_range_subid;
+	reg->reg_upper_bound = pdu->ap_payload.ap_register.ap_upper_bound;
+	reg->reg_priority = pdu->ap_payload.ap_register.ap_priority;
+	reg->reg_timeout = pdu->ap_payload.ap_register.ap_timeout;
+	reg->reg_instance =
+	    pdu->ap_header.aph_flags & AX_PDU_FLAG_INSTANCE_REGISTRATION ?
+	    1 : 0;
 
 	error = appl_register(pdu->ap_context.aos_string, timeout,
-	    pdu->ap_payload.ap_register.ap_priority, &oid,
-	    pdu->ap_header.aph_flags & AX_PDU_FLAG_INSTANCE_REGISTRATION,
-	    subtree, pdu->ap_payload.ap_register.ap_range_subid,
-	    pdu->ap_payload.ap_register.ap_upper_bound,
+	    reg->reg_priority, &reg->reg_start, reg->reg_instance,
+	    subtree, reg->reg_range_subid, reg->reg_upper_bound,
 	    &(session->sess_backend));
+
+	if (error == APPL_ERROR_NOERROR) {
+		do {
+			reg->reg_id = arc4random();
+		} while (RB_INSERT(appl_agentx_registrations_global,
+		    &appl_agentx_registrations_global, reg) != NULL);
+		RB_INSERT(appl_agentx_registrations_table,
+		    &appl_agentx_registrations_table, reg);
+		TAILQ_INSERT_TAIL(&session->sess_registrations, reg,
+		    reg_sess_entry);
+		appl_agentx_reg_last_change = appl_sysuptime(NULL);
+	} else
+		free(reg);
 
  fail:
 	ax_response(session->sess_conn->conn_ax, session->sess_id,
@@ -686,6 +786,8 @@ appl_agentx_register(struct appl_agentx_session *session, struct ax_pdu *pdu)
 void
 appl_agentx_unregister(struct appl_agentx_session *session, struct ax_pdu *pdu)
 {
+	struct appl_context *ctx;
+	struct appl_agentx_registration *reg;
 	struct ber_oid oid;
 	enum appl_error error;
 
@@ -697,11 +799,40 @@ appl_agentx_unregister(struct appl_agentx_session *session, struct ax_pdu *pdu)
 		goto fail;
 	}
 
-	error = appl_unregister(pdu->ap_context.aos_string,
-	    pdu->ap_payload.ap_unregister.ap_priority, &oid,
-	    pdu->ap_payload.ap_unregister.ap_range_subid,
-	    pdu->ap_payload.ap_unregister.ap_upper_bound,
+	/* This is stricter than appl_unregister(), but needed for RFC2742 */
+	ctx = appl_context(pdu->ap_context.aos_string, 0);
+	TAILQ_FOREACH(reg, &session->sess_registrations, reg_sess_entry) {
+		if (reg->reg_context != ctx ||
+		    ober_oid_cmp(&reg->reg_start, &oid) != 0)
+			continue;
+		if (reg->reg_range_subid !=
+		    pdu->ap_payload.ap_unregister.ap_range_subid)
+			continue;
+		if (reg->reg_upper_bound !=
+		    pdu->ap_payload.ap_unregister.ap_upper_bound)
+			continue;
+		if (reg->reg_priority !=
+		    pdu->ap_payload.ap_unregister.ap_priority)
+			continue;
+		break;
+	}
+	if (reg == NULL) {
+		error = APPL_ERROR_UNKNOWNREGISTRATION;
+		goto fail;
+	}
+
+	error = appl_unregister(pdu->ap_context.aos_string, reg->reg_priority,
+	    &oid, reg->reg_range_subid, reg->reg_upper_bound,
 	    &(session->sess_backend));
+	if (error != APPL_ERROR_NOERROR) {
+		TAILQ_REMOVE(&session->sess_registrations, reg, reg_sess_entry);
+		RB_REMOVE(appl_agentx_registrations_global,
+		    &appl_agentx_registrations_global, reg);
+		RB_REMOVE(appl_agentx_registrations_table,
+		    &appl_agentx_registrations_table, reg);
+		free(reg);
+		appl_agentx_reg_last_change = appl_sysuptime(NULL);
+	}
 
  fail:
 	ax_response(session->sess_conn->conn_ax, session->sess_id,
@@ -1049,13 +1180,332 @@ appl_agentx_cmp(struct appl_agentx_connection *conn1,
 }
 
 int
-appl_agentx_session_cmp(struct appl_agentx_session *sess1,
+appl_agentx_session_global_cmp(struct appl_agentx_session *sess1,
     struct appl_agentx_session *sess2)
 {
 	return sess1->sess_id < sess2->sess_id ? -1 : sess1->sess_id > sess2->sess_id;
 }
 
+int
+appl_agentx_session_table_cmp(struct appl_agentx_session *sess1,
+    struct appl_agentx_session *sess2)
+{
+	if (sess1->sess_conn->conn_id != sess2->sess_conn->conn_id)
+		return sess1->sess_conn->conn_id < sess2->sess_conn->conn_id ?
+		    -1 : 1;
+	return sess1->sess_id < sess2->sess_id ? -1 : sess1->sess_id > sess2->sess_id;
+}
+
+int
+appl_agentx_registration_global_cmp(struct appl_agentx_registration *r1,
+    struct appl_agentx_registration *r2)
+{
+	return r1->reg_id < r2->reg_id ? -1 : r1->reg_id > r2->reg_id;
+}
+
+int
+appl_agentx_registration_table_cmp(struct appl_agentx_registration *r1,
+    struct appl_agentx_registration *r2)
+{
+	struct appl_agentx_session *s1 = r1->reg_session, *s2 = r2->reg_session;
+	struct appl_agentx_connection *c1 = s1->sess_conn, *c2 = s2->sess_conn;
+
+	if (c1->conn_id != c2->conn_id)
+		return c1->conn_id < c2->conn_id ? -1 : 1;
+	if (s1->sess_id != s2->sess_id)
+		return s1->sess_id < s2->sess_id ? -1 : 1;
+	return r1->reg_id < r2->reg_id ? -1 : r1->reg_id > r2->reg_id;
+}
+
+struct ber_element *
+appl_agentx_mib_generic(struct ber_oid *oid)
+{
+	struct ber_element *value = NULL;
+
+	if (ober_oid_cmp(&OID(MIB_agentxDefaultTimeout, 0), oid) == 0)
+		return ober_add_integer(NULL, AGENTX_DEFAULTTIMEOUT);
+	else if (ober_oid_cmp(&OID(MIB_agentxMasterAgentxVer, 0), oid) == 0)
+		return ober_add_integer(NULL, 1);
+	else if (ober_oid_cmp(
+	    &OID(MIB_agentxConnTableLastChange, 0), oid) == 0) {
+		value = ober_add_integer(NULL, appl_agentx_conn_last_change);
+		ober_set_header(value, BER_CLASS_APPLICATION, SNMP_T_TIMETICKS);
+	} else if (ober_oid_cmp(
+	    &OID(MIB_agentxSessionTableLastChange, 0), oid) == 0) {
+		value = ober_add_integer(NULL, appl_agentx_sess_last_change);
+		ober_set_header(value, BER_CLASS_APPLICATION, SNMP_T_TIMETICKS);
+	} else if (ober_oid_cmp(
+	    &OID(MIB_agentxRegistrationTableLastChange, 0), oid) == 0) {
+		value = ober_add_integer(NULL, appl_agentx_reg_last_change);
+		ober_set_header(value, BER_CLASS_APPLICATION, SNMP_T_TIMETICKS);
+	} else
+		return NULL;
+
+	return value;
+}
+
+struct ber_element *
+appl_agentx_mib_conntable(struct ber_oid *oid)
+{
+	struct appl_agentx_connection *conn, search;
+
+	if (oid->bo_n != OID(MIB_agentxConnOpenTime, 0).bo_n)
+		return appl_exception(APPL_EXC_NOSUCHINSTANCE);
+	search.conn_id = oid->bo_id[OID(MIB_agentxConnOpenTime).bo_n];
+	conn = RB_FIND(appl_agentx_conns, &appl_agentx_conns, &search);
+	if (conn == NULL)
+		return appl_exception(APPL_EXC_NOSUCHINSTANCE);
+
+	return appl_agentx_mib_conntable_value(oid, conn);
+}
+
+struct ber_element *
+appl_agentx_mib_conntable_next(int8_t include, struct ber_oid *oid)
+{
+	struct appl_agentx_connection *conn, search;
+
+	if (oid->bo_n < OID(MIB_agentxConnOpenTime, 0).bo_n) {
+		search.conn_id = 0;
+		include = 1;
+	} else if (oid->bo_n == OID(MIB_agentxConnOpenTime, 0).bo_n) {
+		search.conn_id =
+		    oid->bo_id[OID(MIB_agentxConnOpenTime).bo_n];
+	} else {
+		search.conn_id =
+		    oid->bo_id[OID(MIB_agentxConnOpenTime).bo_n];
+		include = 0;
+	}
+	conn = RB_NFIND(appl_agentx_conns, &appl_agentx_conns, &search);
+	if (conn != NULL && !include && search.conn_id == conn->conn_id)
+		conn = RB_NEXT(appl_agentx_conns, &appl_agentx_conns, conn);
+	if (conn == NULL)
+		return appl_exception(APPL_EXC_ENDOFMIBVIEW);
+
+	oid->bo_n = OID(MIB_agentxConnOpenTime).bo_n;
+	oid->bo_id[oid->bo_n++] = conn->conn_id;
+
+	return appl_agentx_mib_conntable_value(oid, conn);
+}
+
+struct ber_element*
+appl_agentx_mib_conntable_value(struct ber_oid *oid,
+    struct appl_agentx_connection *conn)
+{
+	struct ber_element *value = NULL;
+
+	if (ober_oid_cmp(&OID(MIB_agentxConnOpenTime), oid) == -2) {
+		value = ober_add_integer(NULL, conn->conn_opentime);
+		ober_set_header(value, BER_CLASS_APPLICATION, SNMP_T_TIMETICKS);
+	} else if (ober_oid_cmp(&OID(MIB_agentxConnTransportDomain), oid) == -2)
+		return ober_add_oid(NULL, &OID(MIB_transportDomainLocal));
+	else if (ober_oid_cmp(&OID(MIB_agentxConnTransportAddress), oid) == -2)
+		return ober_add_string(NULL, "");
+	else
+		return NULL;
+
+	return value;
+}
+
+struct ber_element *
+appl_agentx_mib_sessiontable(struct ber_oid *oid)
+{
+	struct appl_agentx_connection conn;
+	struct appl_agentx_session *session, search;
+
+	if (oid->bo_n != OID(MIB_agentxSessionObjectID, 0, 0).bo_n)
+		return appl_exception(APPL_EXC_NOSUCHINSTANCE);
+	conn.conn_id = oid->bo_id[OID(MIB_agentxSessionObjectID).bo_n];
+	search.sess_id = oid->bo_id[OID(MIB_agentxSessionObjectID, 0).bo_n];
+	search.sess_conn = &conn;
+	session = RB_FIND(appl_agentx_sessions_table,
+	    &appl_agentx_sessions_table, &search);
+	if (session == NULL)
+		return appl_exception(APPL_EXC_NOSUCHINSTANCE);
+
+	return appl_agentx_mib_sessiontable_value(oid, session);
+}
+
+struct ber_element *
+appl_agentx_mib_sessiontable_next(int8_t include, struct ber_oid *oid)
+{
+	struct appl_agentx_connection conn;
+	struct appl_agentx_session *session, search;
+
+	if (oid->bo_n < OID(MIB_agentxSessionObjectID, 0).bo_n) {
+		conn.conn_id = 0;
+		search.sess_id = 0;
+		include = 1;
+	} else if (oid->bo_n == OID(MIB_agentxSessionObjectID, 0).bo_n) {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxSessionObjectID).bo_n];
+		search.sess_id = 0;
+		include = 1;
+	} else if (oid->bo_n == OID(MIB_agentxSessionObjectID, 0, 0).bo_n) {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxSessionObjectID).bo_n];
+		search.sess_id =
+		    oid->bo_id[OID(MIB_agentxSessionObjectID, 0).bo_n];
+	} else {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxSessionObjectID).bo_n];
+		search.sess_id =
+		    oid->bo_id[OID(MIB_agentxSessionObjectID, 0).bo_n];
+		include = 0;
+	}
+	search.sess_conn = &conn;
+	session = RB_NFIND(appl_agentx_sessions_table,
+	    &appl_agentx_sessions_table, &search);
+	if (session != NULL && !include &&
+	    appl_agentx_session_table_cmp(&search, session) == 0)
+		session = RB_NEXT(appl_agentx_sessions_table,
+		    &appl_agentx_sessions_table, session);
+	if (session == NULL)
+		return appl_exception(APPL_EXC_ENDOFMIBVIEW);
+	oid->bo_n = OID(MIB_agentxSessionObjectID).bo_n;
+	oid->bo_id[oid->bo_n++] = session->sess_conn->conn_id;
+	oid->bo_id[oid->bo_n++] = session->sess_id;
+
+	return appl_agentx_mib_sessiontable_value(oid, session);
+}
+
+struct ber_element *
+appl_agentx_mib_sessiontable_value(struct ber_oid *oid,
+    struct appl_agentx_session *session)
+{
+	struct ber_element *value = NULL;
+	
+	if (ober_oid_cmp(&OID(MIB_agentxSessionObjectID), oid) == -2)
+		return ober_add_oid(NULL, &session->sess_oid);
+	else if (ober_oid_cmp(&OID(MIB_agentxSessionDescr), oid) == -2)
+		return ober_add_nstring(NULL, session->sess_descr.aos_string,
+		    session->sess_descr.aos_slen);
+	else if (ober_oid_cmp(&OID(MIB_agentxSessionAdminStatus), oid) == -2)
+		return ober_add_integer(NULL, 1);
+	else if (ober_oid_cmp(&OID(MIB_agentxSessionOpenTime), oid) == -2) {
+		value = ober_add_integer(NULL, session->sess_opentime);
+		ober_set_header(value, BER_CLASS_APPLICATION, SNMP_T_TIMETICKS);
+	} else if (ober_oid_cmp(&OID(MIB_agentxSessionAgentXVer), oid) == -2)
+		return ober_add_integer(NULL, 1);
+	else if (ober_oid_cmp(&OID(MIB_agentxSessionTimeout), oid) == -2)
+		return ober_add_integer(NULL, session->sess_timeout);
+	else
+		return NULL;
+
+	return value;
+}
+
+struct ber_element *
+appl_agentx_mib_registrationtable(struct ber_oid *oid)
+{
+	struct appl_agentx_connection conn;
+	struct appl_agentx_session session;
+	struct appl_agentx_registration *reg, search;
+
+	if (oid->bo_n != OID(MIB_agentxRegContext, 0, 0, 0).bo_n)
+		return appl_exception(APPL_EXC_NOSUCHINSTANCE);
+	conn.conn_id = oid->bo_id[OID(MIB_agentxRegContext).bo_n];
+	session.sess_id = oid->bo_id[OID(MIB_agentxRegContext, 0).bo_n];
+	search.reg_id = oid->bo_id[OID(MIB_agentxRegContext, 0, 0).bo_n];
+	search.reg_session = &session;
+	session.sess_conn = &conn;
+
+	reg = RB_FIND(appl_agentx_registrations_table,
+	    &appl_agentx_registrations_table, &search);
+	if (reg == NULL)
+		return appl_exception(APPL_EXC_NOSUCHINSTANCE);
+
+	return appl_agentx_mib_registrationtable_value(oid, reg);
+}
+
+struct ber_element *
+appl_agentx_mib_registrationtable_next(int8_t include, struct ber_oid *oid)
+{
+	struct appl_agentx_connection conn;
+	struct appl_agentx_session session;
+	struct appl_agentx_registration *reg, search;
+
+	if (oid->bo_n < OID(MIB_agentxRegContext, 0).bo_n) {
+		conn.conn_id = 0;
+		session.sess_id = 0;
+		search.reg_id = 0;
+		include = 1;
+	} else if (oid->bo_n == OID(MIB_agentxRegContext, 0).bo_n) {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxRegContext).bo_n];
+		session.sess_id = 0;
+		search.reg_id = 0;
+		include = 1;
+	} else if (oid->bo_n == OID(MIB_agentxRegContext, 0, 0).bo_n) {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxRegContext).bo_n];
+		session.sess_id = oid->bo_id[OID(MIB_agentxRegContext, 0).bo_n];
+		search.reg_id = 0;
+		include = 1;
+	} else if (oid->bo_n == OID(MIB_agentxRegContext, 0, 0, 0).bo_n) {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxRegContext).bo_n];
+		session.sess_id = oid->bo_id[OID(MIB_agentxRegContext, 0).bo_n];
+		search.reg_id =
+		    oid->bo_id[OID(MIB_agentxRegContext, 0, 0).bo_n];
+	} else {
+		conn.conn_id = oid->bo_id[OID(MIB_agentxRegContext).bo_n];
+		session.sess_id = oid->bo_id[OID(MIB_agentxRegContext, 0).bo_n];
+		search.reg_id =
+		    oid->bo_id[OID(MIB_agentxRegContext, 0, 0).bo_n];
+		include = 0;
+	}
+	session.sess_conn = &conn;
+	search.reg_session = &session;
+	reg = RB_NFIND(appl_agentx_registrations_table,
+	    &appl_agentx_registrations_table, &search);
+	if (reg != NULL && !include &&
+	    appl_agentx_registration_table_cmp(&search, reg) == 0)
+		reg = RB_NEXT(appl_agentx_registrations_table,
+		    &appl_agentx_registrations_table, reg);
+	if (reg == NULL)
+		return appl_exception(APPL_EXC_ENDOFMIBVIEW);
+	oid->bo_n = OID(MIB_agentxRegContext).bo_n;
+	oid->bo_id[oid->bo_n++] = reg->reg_session->sess_conn->conn_id;
+	oid->bo_id[oid->bo_n++] = reg->reg_session->sess_id;
+	oid->bo_id[oid->bo_n++] = reg->reg_id;
+
+	return appl_agentx_mib_registrationtable_value(oid, reg);
+}
+
+struct ber_element *
+appl_agentx_mib_registrationtable_value(struct ber_oid *oid,
+    struct appl_agentx_registration *reg)
+{
+	struct ber_element *value = NULL;
+
+	if (ober_oid_cmp(&OID(MIB_agentxRegContext), oid) == -2)
+		return ober_add_string(
+		    NULL, appl_context_name(reg->reg_context));
+	else if (ober_oid_cmp(&OID(MIB_agentxRegStart), oid) == -2)
+		return ober_add_oid(NULL, &reg->reg_start);
+	else if (ober_oid_cmp(&OID(MIB_agentxRegRangeSubId), oid) == -2) {
+		value = ober_add_integer(NULL, reg->reg_range_subid);
+		ober_set_header(
+		    value, BER_CLASS_APPLICATION, SNMP_T_UNSIGNED32);
+	} else if (ober_oid_cmp(&OID(MIB_agentxRegUpperBound), oid) == -2) {
+		value = ober_add_integer(NULL, reg->reg_upper_bound);
+		ober_set_header(
+		    value, BER_CLASS_APPLICATION, SNMP_T_UNSIGNED32);
+	} else if (ober_oid_cmp(&OID(MIB_agentxRegPriority), oid) == -2) {
+		value = ober_add_integer(NULL, reg->reg_priority);
+		ober_set_header(
+		    value, BER_CLASS_APPLICATION, SNMP_T_UNSIGNED32);
+	} else if (ober_oid_cmp(&OID(MIB_agentxRegTimeout), oid) == -2)
+		return ober_add_integer(NULL, reg->reg_timeout);
+	else if (ober_oid_cmp(&OID(MIB_agentxRegInstance), oid) == -2)
+		return ober_add_integer(NULL, reg->reg_instance ? 1 : 2);
+	else
+		return NULL;
+
+	return value;
+}
+
 RB_GENERATE_STATIC(appl_agentx_conns, appl_agentx_connection, conn_entry,
     appl_agentx_cmp);
-RB_GENERATE_STATIC(appl_agentx_sessions, appl_agentx_session, sess_entry,
-    appl_agentx_session_cmp);
+RB_GENERATE_STATIC(appl_agentx_sessions_global, appl_agentx_session,
+    sess_global_entry, appl_agentx_session_global_cmp);
+RB_GENERATE_STATIC(appl_agentx_sessions_table, appl_agentx_session,
+    sess_table_entry, appl_agentx_session_table_cmp);
+RB_GENERATE_STATIC(appl_agentx_registrations_global, appl_agentx_registration,
+    reg_global_entry, appl_agentx_registration_global_cmp);
+RB_GENERATE_STATIC(appl_agentx_registrations_table, appl_agentx_registration,
+    reg_table_entry, appl_agentx_registration_table_cmp);

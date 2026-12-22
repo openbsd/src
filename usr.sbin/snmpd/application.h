@@ -1,4 +1,4 @@
-/*	$OpenBSD: application.h,v 1.14 2025/11/27 10:17:19 martijn Exp $	*/
+/*	$OpenBSD: application.h,v 1.15 2026/12/22 09:59:30 martijn Exp $	*/
 
 /*
  * Copyright (c) 2021 Martijn van Duren <martijn@openbsd.org>
@@ -123,6 +123,7 @@ void appl(void);
 void appl_init(void);
 void appl_shutdown(void);
 struct appl_context *appl_context(const char *, int);
+const char *appl_context_name(struct appl_context *);
 uint32_t appl_sysuptime(const char *);
 enum appl_error appl_addagentcaps(const char *, struct ber_oid *, const char *,
     struct appl_backend *);
@@ -149,6 +150,13 @@ void	 appl_agentx(void);
 void	 appl_agentx_init(void);
 void	 appl_agentx_shutdown(void);
 void	 appl_agentx_backend(int);
+struct ber_element *appl_agentx_mib_generic(struct ber_oid *);
+struct ber_element *appl_agentx_mib_conntable(struct ber_oid *);
+struct ber_element *appl_agentx_mib_conntable_next(int8_t, struct ber_oid *);
+struct ber_element *appl_agentx_mib_sessiontable(struct ber_oid *);
+struct ber_element *appl_agentx_mib_sessiontable_next(int8_t, struct ber_oid *);
+struct ber_element *appl_agentx_mib_registrationtable(struct ber_oid *);
+struct ber_element *appl_agentx_mib_registrationtable_next(int8_t, struct ber_oid *);
 
 /* application_blocklist.c */
 void	 appl_blocklist_init(void);

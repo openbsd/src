@@ -1,4 +1,4 @@
-/*	$OpenBSD: application_internal.c,v 1.15 2026/10/30 16:40:40 martijn Exp $	*/
+/*	$OpenBSD: application_internal.c,v 1.16 2026/12/22 09:59:30 martijn Exp $	*/
 
 /*
  * Copyright (c) 2023 Martijn van Duren <martijn@openbsd.org>
@@ -199,6 +199,57 @@ appl_internal_init(void)
 	    appl_internal_usmstats, NULL);
 	appl_internal_object(&OID(MIB_usmStatsDecryptionErrors),
 	    appl_internal_usmstats, NULL);
+
+	appl_internal_region(&OID(MIB_agentx));
+	appl_internal_object(&OID(MIB_agentxDefaultTimeout),
+	    appl_agentx_mib_generic, NULL);
+	appl_internal_object(&OID(MIB_agentxMasterAgentxVer),
+	    appl_agentx_mib_generic, NULL);
+	appl_internal_object(&OID(MIB_agentxConnTableLastChange),
+	    appl_agentx_mib_generic, NULL);
+	appl_internal_object(&OID(MIB_agentxConnOpenTime),
+	    appl_agentx_mib_conntable, appl_agentx_mib_conntable_next);
+	appl_internal_object(&OID(MIB_agentxConnTransportDomain),
+	    appl_agentx_mib_conntable, appl_agentx_mib_conntable_next);
+	appl_internal_object(&OID(MIB_agentxConnTransportAddress),
+	    appl_agentx_mib_conntable, appl_agentx_mib_conntable_next);
+	appl_internal_object(&OID(MIB_agentxSessionTableLastChange),
+	    appl_agentx_mib_generic, NULL);
+	appl_internal_object(&OID(MIB_agentxSessionObjectID),
+	    appl_agentx_mib_sessiontable, appl_agentx_mib_sessiontable_next);
+	appl_internal_object(&OID(MIB_agentxSessionDescr),
+	    appl_agentx_mib_sessiontable, appl_agentx_mib_sessiontable_next);
+	appl_internal_object(&OID(MIB_agentxSessionAdminStatus),
+	    appl_agentx_mib_sessiontable, appl_agentx_mib_sessiontable_next);
+	appl_internal_object(&OID(MIB_agentxSessionOpenTime),
+	    appl_agentx_mib_sessiontable, appl_agentx_mib_sessiontable_next);
+	appl_internal_object(&OID(MIB_agentxSessionAgentXVer),
+	    appl_agentx_mib_sessiontable, appl_agentx_mib_sessiontable_next);
+	appl_internal_object(&OID(MIB_agentxSessionTimeout),
+	    appl_agentx_mib_sessiontable, appl_agentx_mib_sessiontable_next);
+	appl_internal_object(&OID(MIB_agentxRegistrationTableLastChange),
+	    appl_agentx_mib_generic, NULL);
+	appl_internal_object(&OID(MIB_agentxRegContext),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
+	appl_internal_object(&OID(MIB_agentxRegStart),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
+	appl_internal_object(&OID(MIB_agentxRegRangeSubId),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
+	appl_internal_object(&OID(MIB_agentxRegUpperBound),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
+	appl_internal_object(&OID(MIB_agentxRegPriority),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
+	appl_internal_object(&OID(MIB_agentxRegTimeout),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
+	appl_internal_object(&OID(MIB_agentxRegInstance),
+	    appl_agentx_mib_registrationtable,
+	    appl_agentx_mib_registrationtable_next);
 
 	while ((obj = RB_MIN(appl_internal_objects,
 	    &appl_internal_objects_conf)) != NULL) {

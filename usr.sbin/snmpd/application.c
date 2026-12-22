@@ -1,4 +1,4 @@
-/*	$OpenBSD: application.c,v 1.48 2026/12/22 09:42:27 martijn Exp $	*/
+/*	$OpenBSD: application.c,v 1.49 2026/12/22 09:59:30 martijn Exp $	*/
 
 /*
  * Copyright (c) 2021 Martijn van Duren <martijn@openbsd.org>
@@ -245,6 +245,12 @@ appl_context(const char *name, int create)
 	if (clock_gettime(CLOCK_MONOTONIC, &ctx->ac_starttime) == -1)
 		fatal("clock_gettime");
 	return ctx;
+}
+
+const char *
+appl_context_name(struct appl_context *ctx)
+{
+	return ctx->ac_name;
 }
 
 /* Name from RFC 2741 section 6.2.14 */

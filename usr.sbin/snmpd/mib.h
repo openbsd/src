@@ -1,4 +1,4 @@
-/*	$OpenBSD: mib.h,v 1.44 2024/01/27 09:53:59 martijn Exp $	*/
+/*	$OpenBSD: mib.h,v 1.45 2026/12/22 09:59:30 martijn Exp $	*/
 
 /*
  * Copyright (c) 2007, 2008 Reyk Floeter <reyk@openbsd.org>
@@ -424,6 +424,49 @@ const char	*mib_string2oid(const char *, struct ber_oid *);
 #define MIB_dot1dSr			MIB_dot1dBridge, 3
 #define MIB_dot1dTp			MIB_dot1dBridge, 4
 #define MIB_dot1dStatic			MIB_dot1dBridge, 5
+
+/* AGENTX-MIB */
+#define MIB_agentx			MIB_mib_2, 74
+#define MIB_agentxObjects		MIB_agentx, 1
+#define MIB_agentxGeneral		MIB_agentxObjects, 1
+#define MIB_agentxConnection		MIB_agentxObjects, 2
+#define MIB_agentxSession		MIB_agentxObjects, 3
+#define MIB_agentxRegistration		MIB_agentxObjects, 4
+#define MIB_agentxDefaultTimeout	MIB_agentxGeneral, 1
+#define MIB_agentxMasterAgentxVer	MIB_agentxGeneral, 2
+#define MIB_agentxConnTableLastChange	MIB_agentxConnection, 1
+#define MIB_agentxConnectionTable	MIB_agentxConnection, 2
+#define MIB_agentxConnectionEntry	MIB_agentxConnectionTable, 1
+#define MIB_agentxConnIndex		MIB_agentxConnectionEntry, 1
+#define MIB_agentxConnOpenTime		MIB_agentxConnectionEntry, 2
+#define MIB_agentxConnTransportDomain	MIB_agentxConnectionEntry, 3
+#define MIB_agentxConnTransportAddress	MIB_agentxConnectionEntry, 4
+#define MIB_agentxSessionTableLastChange MIB_agentxSession, 1
+#define MIB_agentxSessionTable		MIB_agentxSession, 2
+#define MIB_agentxSessionEntry		MIB_agentxSessionTable, 1
+#define MIB_agentxSessionIndex		MIB_agentxSessionEntry, 1
+#define MIB_agentxSessionObjectID	MIB_agentxSessionEntry, 2
+#define MIB_agentxSessionDescr		MIB_agentxSessionEntry, 3
+#define MIB_agentxSessionAdminStatus	MIB_agentxSessionEntry, 4
+#define MIB_agentxSessionOpenTime	MIB_agentxSessionEntry, 5
+#define MIB_agentxSessionAgentXVer	MIB_agentxSessionEntry, 6
+#define MIB_agentxSessionTimeout	MIB_agentxSessionEntry, 7
+#define MIB_agentxRegistrationTableLastChange MIB_agentxRegistration, 1
+#define MIB_agentxRegistrationTable	MIB_agentxRegistration, 2
+#define MIB_agentxRegistrationEntry	MIB_agentxRegistrationTable, 1
+#define MIB_agentxRegIndex		MIB_agentxRegistrationEntry, 1
+#define MIB_agentxRegContext		MIB_agentxRegistrationEntry, 2
+#define MIB_agentxRegStart		MIB_agentxRegistrationEntry, 3
+#define MIB_agentxRegRangeSubId		MIB_agentxRegistrationEntry, 4
+#define MIB_agentxRegUpperBound		MIB_agentxRegistrationEntry, 5
+#define MIB_agentxRegPriority		MIB_agentxRegistrationEntry, 6
+#define MIB_agentxRegTimeout		MIB_agentxRegistrationEntry, 7
+#define MIB_agentxRegInstance		MIB_agentxRegistrationEntry, 8
+
+/* TRANSPORT-ADDRESS-MIB */
+#define MIB_transportAddress		MIB_mib_2, 100
+#define MIB_transportDomains		MIB_transportAddress, 1
+#define MIB_transportDomainLocal	MIB_transportDomains, 13
 
 /*
  * PRIVATE ENTERPRISE NUMBERS from
