@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.139 2026/12/15 19:15:41 armani Exp $ */
+/* $OpenBSD: xhci.c,v 1.140 2026/12/22 20:18:17 armani Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -1088,17 +1088,19 @@ xhci_event_xfer_isoc(struct usbd_xfer *xfer, struct xhci_pipe *xp,
 	if (xx->index != trb_idx)
 		return (1);
 
-	if (xp->skip) {
-		while (1) {
-			skipxfer = SIMPLEQ_FIRST(&xp->pipe.queue);
-			if (skipxfer == xfer || skipxfer == NULL)
-				break;
-			DPRINTF(("%s: skipping %p\n", __func__, skipxfer));
-			skipxfer->status = USBD_NORMAL_COMPLETION;
-			xhci_xfer_done(skipxfer);
-		}
-		xp->skip = 0;
+	/*
+	 * TDs complete in ring order: the transfers queued before this one
+	 * were skipped, or their events were lost (event ring full).
+	 */
+	while (1) {
+		skipxfer = SIMPLEQ_FIRST(&xp->pipe.queue);
+		if (skipxfer == xfer || skipxfer == NULL)
+			break;
+		DPRINTF(("%s: skipping %p\n", __func__, skipxfer));
+		skipxfer->status = USBD_NORMAL_COMPLETION;
+		xhci_xfer_done(skipxfer);
 	}
+	xp->skip = 0;
 
 	usb_syncmem(&xfer->dmabuf, 0, xfer->length,
 	    usbd_xfer_isread(xfer) ?
