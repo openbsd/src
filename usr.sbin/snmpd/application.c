@@ -1,4 +1,4 @@
-/*	$OpenBSD: application.c,v 1.47 2026/11/06 10:25:12 martijn Exp $	*/
+/*	$OpenBSD: application.c,v 1.48 2026/12/22 09:42:27 martijn Exp $	*/
 
 /*
  * Copyright (c) 2021 Martijn van Duren <martijn@openbsd.org>
@@ -1253,7 +1253,7 @@ appl_request_upstream_reply(struct appl_request_upstream *ureq)
 	/* RFC 3416 section 4.2.{1,2,3} reset original varbinds */
 	if (ureq->aru_error != APPL_ERROR_NOERROR) {
 		if (ureq->aru_requesttype == SNMP_C_GETBULKREQ)
-			varbindlen =
+			varbindlen = ureq->aru_nonrepeaters +
 			    (ureq->aru_varbindlen - ureq->aru_nonrepeaters) /
 			    ureq->aru_maxrepetitions;
 		for (i = 0; i < varbindlen; i++) {
