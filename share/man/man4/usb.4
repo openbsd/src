@@ -1,4 +1,4 @@
-.\"	$OpenBSD: usb.4,v 1.227 2026/10/11 14:14:40 stsp Exp $
+.\"	$OpenBSD: usb.4,v 1.228 2026/12/22 12:47:35 jan Exp $
 .\"	$NetBSD: usb.4,v 1.15 1999/07/29 14:20:32 augustss Exp $
 .\"
 .\" Copyright (c) 1999 The NetBSD Foundation, Inc.
@@ -28,7 +28,7 @@
 .\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 .\" POSSIBILITY OF SUCH DAMAGE.
 .\"
-.Dd $Mdocdate: October 11 2026 $
+.Dd $Mdocdate: December 22 2026 $
 .Dt USB 4
 .Os
 .Sh NAME
@@ -278,6 +278,8 @@ Logitech HID++ devices
 USB joysticks/gamecontrollers
 .It Xr ukbd 4
 USB keyboards that follow the boot protocol
+.It Xr ukclnk 4
+USB Keychron Link battery sensor
 .It Xr ums 4
 USB HID mouse, touchscreen and digitiser devices
 .It Xr umstc 4

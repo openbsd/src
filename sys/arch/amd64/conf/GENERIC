@@ -1,4 +1,4 @@
-#	$OpenBSD: GENERIC,v 1.545 2026/12/04 13:05:43 renaud Exp $
+#	$OpenBSD: GENERIC,v 1.546 2026/12/22 12:47:35 jan Exp $
 #
 # For further information on compiling OpenBSD kernels, see the config(8)
 # man page.
@@ -360,6 +360,7 @@ uow*	at uhub?		# Maxim/Dallas DS2490 1-Wire adapter
 uoakrh*	at uhidev?		# Toradex OAK temp and rel humidity
 uoaklux* at uhidev?		# Toradex OAK LUX
 uoakv*	at uhidev?		# Toradex OAK 10V sensor
+ukclnk*	at uhidev?		# Keychron Link
 onewire* at uow?
 uvideo*	at uhub?		# USB Video
 video*	at uvideo?

@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.886 2026/12/02 04:44:59 mglocker Exp $
+#	$OpenBSD: Makefile,v 1.887 2026/12/22 12:47:35 jan Exp $
 
 MAN=	aac.4 abcrtc.4 abl.4 ac97.4 acphy.4 acrtc.4 \
 	acpi.4 acpiac.4 acpials.4 acpiasus.4 acpibat.4 \
@@ -104,7 +104,7 @@ MAN=	aac.4 abcrtc.4 abl.4 ac97.4 acphy.4 acrtc.4 \
 	ucc.4 ucom.4 uchcom.4 ucrcom.4 ucycom.4 ukspan.4 uslhcom.4 \
 	udav.4 udcf.4 udl.4 udp.4 udsbr.4 ufshci.4 \
 	uftdi.4 ugen.4 ugl.4 ugold.4 uguru.4 uhci.4 uhid.4 uhidev.4 uhidpp.4 \
-	uipaq.4 ujoy.4 uk.4 ukbd.4 \
+	uipaq.4 ujoy.4 uk.4 ukbd.4 ukclnk.4 \
 	ukphy.4 ulpt.4 umass.4 umb.4 umbg.4 umcs.4 umct.4 umidi.4 umodem.4 \
 	ums.4 umsm.4 umstc.4 umt.4 uncm.4 unix.4 uonerng.4 uow.4 uoaklux.4 \
 	uoakrh.4 \
