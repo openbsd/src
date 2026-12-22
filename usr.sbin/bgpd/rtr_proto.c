@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtr_proto.c,v 1.63 2026/12/22 14:40:55 claudio Exp $ */
+/*	$OpenBSD: rtr_proto.c,v 1.64 2026/12/22 21:32:54 claudio Exp $ */
 
 /*
  * Copyright (c) 2020 Claudio Jeker <claudio@openbsd.org>
@@ -1202,8 +1202,10 @@ rtr_fsm(struct rtr_session *rs, enum rtr_event event)
 		/* clear or set timers, keep expire timer running */
 		timer_stop(&rs->timers, Timer_Rtr_Refresh);
 		timer_stop(&rs->timers, Timer_Rtr_Active);
-		/* try to reopen session */
-		if (!rs->errored)
+		/* try to reopen session unless retry timer is running */
+		if (timer_running(&rs->timers, Timer_Rtr_Retry, NULL))
+			;
+		else if (!rs->errored)
 			timer_set(&rs->timers, Timer_Rtr_Retry,
 			    arc4random_uniform(10));
 		else
