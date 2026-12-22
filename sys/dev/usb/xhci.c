@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.140 2026/12/22 20:18:17 armani Exp $ */
+/* $OpenBSD: xhci.c,v 1.141 2026/12/22 20:19:43 armani Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -2211,7 +2211,7 @@ xhci_cmd_set_address(struct xhci_softc *sc, uint8_t slot, uint64_t addr,
 	);
 
 	rw_enter_write(&sc->sc_cmd_lock);
-	error = xhci_command_submit(sc, &trb, XHCI_CMD_TIMEOUT);
+	error = xhci_command_submit(sc, &trb, XHCI_ADDR_TIMEOUT);
 	rw_exit_write(&sc->sc_cmd_lock);
 	return (error);
 }
