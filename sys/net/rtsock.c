@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtsock.c,v 1.391 2026/04/17 18:30:45 claudio Exp $	*/
+/*	$OpenBSD: rtsock.c,v 1.392 2026/12/22 14:51:44 mvs Exp $	*/
 /*	$NetBSD: rtsock.c,v 1.18 1996/03/29 00:32:10 cgd Exp $	*/
 
 /*
@@ -2404,7 +2404,7 @@ rt_setsource(unsigned int rtableid, const struct sockaddr *src)
 	 */
 	switch(src->sa_family) {
 	case AF_INET:
-		if(satosin_const(src)->sin_addr.s_addr == INADDR_ANY) {
+		if (satosin_const(src)->sin_addr.s_addr == INADDR_ANY) {
 			rtable_setsource(rtableid, AF_INET, NULL);
 			return (0);
 		}

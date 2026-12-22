@@ -1,4 +1,4 @@
-/*	$OpenBSD: if.c,v 1.769 2026/11/15 11:39:40 dlg Exp $	*/
+/*	$OpenBSD: if.c,v 1.770 2026/12/22 14:51:44 mvs Exp $	*/
 /*	$NetBSD: if.c,v 1.35 1996/05/07 05:26:04 thorpej Exp $	*/
 
 /*
@@ -2890,14 +2890,14 @@ ifconf(caddr_t data)
 			}
 		}
 
-		while((ifa = TAILQ_FIRST(&addr_tmplist))) {
+		while ((ifa = TAILQ_FIRST(&addr_tmplist))) {
 			TAILQ_REMOVE(&addr_tmplist, ifa, ifa_tmplist);
 			ifafree(ifa);
 		}
 	}
 
 free:
-	while((ifa = TAILQ_FIRST(&addr_tmplist))) {
+	while ((ifa = TAILQ_FIRST(&addr_tmplist))) {
 		TAILQ_REMOVE(&addr_tmplist, ifa, ifa_tmplist);
 		ifafree(ifa);
 	}
