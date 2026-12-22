@@ -1,4 +1,4 @@
-/*	$OpenBSD: config.c,v 1.86 2026/12/15 00:50:43 mlarkin Exp $	*/
+/*	$OpenBSD: config.c,v 1.87 2026/12/22 16:34:07 dv Exp $	*/
 
 /*
  * Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -267,7 +267,8 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid,
 	if (vm->vm_kernel == -1) {
 		if (vm->vm_kernel_path != NULL) {
 			/* Open external kernel for child */
-			kernfd = open(vm->vm_kernel_path, O_RDONLY | O_CLOEXEC);
+			kernfd = open(vm->vm_kernel_path,
+			    O_RDONLY | O_CLOEXEC | O_NONBLOCK);
 			if (kernfd == -1) {
 				ret = errno;
 				log_warn("%s: can't open kernel or BIOS "
@@ -285,7 +286,7 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid,
 		 */
 		if (kernfd == -1) {
 			if ((kernfd = open(VM_DEFAULT_BIOS,
-			    O_RDONLY | O_CLOEXEC)) == -1) {
+			    O_RDONLY | O_CLOEXEC | O_NONBLOCK)) == -1) {
 				log_warn("can't open %s", VM_DEFAULT_BIOS);
 				ret = VMD_BIOS_MISSING;
 				goto fail;
@@ -295,7 +296,7 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid,
 		if (vm_checkaccess(kernfd,
 		    vmc->vmc_checkaccess & VMOP_CREATE_KERNEL,
 		    uid, R_OK) == -1) {
-			log_warnx("vm \"%s\" no read access to kernel "
+			log_warnx("vm \"%s\" unable to access boot image "
 			    "%s", vmc->vmc_name, vm->vm_kernel_path);
 			ret = EPERM;
 			goto fail;
@@ -310,7 +311,7 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid,
 	if (strlen(vmc->vmc_cdrom)) {
 		/* Stat cdrom to ensure it is a regular file */
 		if ((cdromfd =
-		    open(vmc->vmc_cdrom, O_RDONLY)) == -1) {
+		    open(vmc->vmc_cdrom, O_RDONLY | O_NONBLOCK)) == -1) {
 			log_warn("can't open cdrom %s", vmc->vmc_cdrom);
 			ret = VMD_CDROM_MISSING;
 			goto fail;
@@ -319,7 +320,7 @@ config_setvm(struct privsep *ps, struct vmd_vm *vm, uint32_t peerid, uid_t uid,
 		if (vm_checkaccess(cdromfd,
 		    vmc->vmc_checkaccess & VMOP_CREATE_CDROM,
 		    uid, R_OK) == -1) {
-			log_warnx("vm \"%s\" no read access to cdrom %s",
+			log_warnx("vm \"%s\" unable to access cdrom %s",
 			    vmc->vmc_name, vmc->vmc_cdrom);
 			ret = EPERM;
 			goto fail;
