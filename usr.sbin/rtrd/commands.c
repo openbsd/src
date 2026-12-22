@@ -1,4 +1,4 @@
-/*	$OpenBSD: commands.c,v 1.5 2026/10/04 13:31:56 deraadt Exp $ */
+/*	$OpenBSD: commands.c,v 1.6 2026/12/22 01:42:43 rcovelli Exp $ */
 /*
  * Copyright (c) 2025-2026 Ralph Covelli <rcovelli@he.net>
  *
@@ -1182,7 +1182,7 @@ m_end_of_import(struct rtr_socket *s, struct pdu_header *ph)
 	logx(0, "Completed table import from %s\n",
 	    s->name);
 
-	return 1;
+	return 1;  /* close socket */
 }
 
 int
@@ -1429,6 +1429,54 @@ m_end_of_stats(struct rtr_socket *s, struct pdu_header *ph)
 	return 0;
 }
 
+int
+m_signal_pdu(struct rtr_socket *s, struct pdu_header *ph)
+{
+	struct pdu_signal *pdu_sig;
+
+	assert(s);
+	assert(ph);
+
+	if (!TestSocketFlag(s, RTR_SOCKET_FLAG_INUSE))
+		return 0;
+	if (s->type != RTR_SOCKET_TYPE_CONTROLLER)
+		return 0;
+	if (TestSocketFlag(s, RTR_SOCKET_FLAG_CLOSED))
+		return 0;
+	if (!TestSocketFlag(s, RTR_SOCKET_FLAG_REGISTERED))
+		return 0;
+
+	if (ph->version != s->version) {
+		logx(0, "Illegal protocol version change from %d to %d",
+		    s->version, ph->version);
+		return 1;
+	}
+
+	if (ph->length != sizeof(struct pdu_signal)) {
+		logx(0, "Corrupt length (Signal)");
+		return 1;
+	}
+
+	pdu_sig = (struct pdu_signal *)ph;
+
+	logx(1, "Received SIGNAL_PDU from %s\n",
+	    s->name);
+
+	switch(pdu_sig->signal) {
+	case SIGNAL_PDU_RELOAD:
+		sighup = 1;
+		break;
+	case SIGNAL_PDU_SHUTDOWN:
+		sigterm = 1;
+		break;
+	case SIGNAL_PDU_RESTART:
+		sigusr1 = 1;
+		break;
+	}
+
+	return 1;  /* close socket */
+}
+
 int (*command_table[])(struct rtr_socket *, struct pdu_header *) = {
 	m_serial_notify,	/*   0 */
 	m_serial_query,		/*   1 */
@@ -1441,7 +1489,7 @@ int (*command_table[])(struct rtr_socket *, struct pdu_header *) = {
 	m_cache_reset,		/*   8 */
 	m_router_key,		/*   9 */
 	m_error,		/*  10 */
-	m_aspa_pdu		/*  11 */
+	m_aspa_pdu,		/*  11 */
 };
 
 int (*rtrx_command_table[])(struct rtr_socket *, struct pdu_header *) = {
@@ -1459,7 +1507,8 @@ int (*rtrx_command_table[])(struct rtr_socket *, struct pdu_header *) = {
 	m_global_stats,		/* 139 */
 	m_client_stats,		/* 140 */
 	m_cache_frame_stats,	/* 141 */
-	m_end_of_stats		/* 142 */
+	m_end_of_stats,		/* 142 */
+	m_signal_pdu,		/* 143 */
 };
 
 int (*command_lookup(uint8_t version, uint8_t type, int sock_type))

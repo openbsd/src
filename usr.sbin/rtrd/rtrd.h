@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtrd.h,v 1.5 2026/09/30 17:08:29 deraadt Exp $	*/
+/*	$OpenBSD: rtrd.h,v 1.6 2026/12/22 01:42:43 rcovelli Exp $	*/
 
 /*
  * Copyright (c) 2025-2026 Ralph Covelli <rcovelli@he.net>
@@ -256,6 +256,7 @@ enum pdu_type {
 	CLIENT_STATS		= 140,
 	CACHE_FRAME_STATS	= 141,
 	END_OF_STATS		= 142,
+	SIGNAL_PDU		= 143,
 	PDU_RTRX_MAX
 };
 
@@ -587,6 +588,18 @@ struct pdu_end_of_stats {
 	uint32_t length;
 } __packed;
 
+#define SIGNAL_PDU_RELOAD	1
+#define SIGNAL_PDU_SHUTDOWN	2
+#define SIGNAL_PDU_RESTART	3
+
+struct pdu_signal {
+	uint8_t version;
+	uint8_t type;
+	uint16_t reserved;
+	uint32_t length;
+	uint32_t signal;
+} __packed;
+
 /*
  * Cache
  */
@@ -818,6 +831,7 @@ extern int m_global_stats(struct rtr_socket *, struct pdu_header *);
 extern int m_client_stats(struct rtr_socket *, struct pdu_header *);
 extern int m_cache_frame_stats(struct rtr_socket *, struct pdu_header *);
 extern int m_end_of_stats(struct rtr_socket *, struct pdu_header *);
+extern int m_signal_pdu(struct rtr_socket *, struct pdu_header *);
 
 extern int (*command_lookup(uint8_t, uint8_t, int))
     (struct rtr_socket *, struct pdu_header *);

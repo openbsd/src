@@ -35,6 +35,7 @@ GLOBAL_STATS            = 139
 CLIENT_STATS            = 140
 CACHE_FRAME_STATS       = 141
 END_OF_STATS            = 142
+SIGNAL_PDU              = 143
 
 RTRx PDU Structures
 ===================
@@ -45,6 +46,7 @@ RTRx PDU Structures
 
 #define CONTROLLER_FLAGS_IMPORTER	0x00000001
 #define CONTROLLER_FLAGS_STATS		0x00000002
+#define CONTROLLER_FLAGS_SIGNAL		0x00000004
 
 struct pdu_open_controller
 {
@@ -247,6 +249,19 @@ struct pdu_end_of_stats
         uint32_t length;
 } PACKED;
 
+#define SIGNAL_PDU_RELOAD       1
+#define SIGNAL_PDU_SHUTDOWN     2
+#define SIGNAL_PDU_RESTART      3
+
+struct pdu_signal
+{
+        uint8_t version;
+        uint8_t type;
+        uint16_t reserved;
+        uint32_t length;
+        uint32_t signal;
+} PACKED;
+
 Protocol Sequences
 ==================
 
@@ -329,4 +344,12 @@ Client: <- (0 or more)      CLIENT_STATS :RTR Server
 Client: <- (0 or more) CACHE_FRAME_STATS :RTR Server
 Client: <-                  END_OF_STATS :RTR Server
 Client: CLOSE_CONTROLLER              -> :RTR Server
+Client *disconnects*
+
+Send a signal to the server
+---------------------------
+
+Client *connects*
+Client: OPEN_CONTROLLER               -> :RTR Server
+Client: SIGNAL_PDU                    -> :RTR Server
 Client *disconnects*

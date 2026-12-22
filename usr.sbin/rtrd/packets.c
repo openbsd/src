@@ -1,4 +1,4 @@
-/*	$OpenBSD: packets.c,v 1.5 2026/09/30 17:08:29 deraadt Exp $ */
+/*	$OpenBSD: packets.c,v 1.6 2026/12/22 01:42:43 rcovelli Exp $ */
 /*
  * Copyright (c) 2025-2026 Ralph Covelli <rcovelli@he.net>
  *
@@ -40,7 +40,7 @@ char *error_code_to_str[] = {
 	"TRANSPORT_ERROR",
 	"ORDERING_ERROR",
 	"CACHE_RESTART",
-	"CACHE_SHUTDOWN"
+	"CACHE_SHUTDOWN",
 };
 
 char *pdu_type_to_str[] = {
@@ -55,7 +55,7 @@ char *pdu_type_to_str[] = {
 	"CACHE_RESET",
 	"ROUTER_KEY",
 	"ERROR",
-	"ASPA_PDU"
+	"ASPA_PDU",
 };
 
 void
@@ -292,6 +292,7 @@ pdu_hton_controller(void *pdu)
 	struct pdu_client_stats *cs;
 	struct pdu_cache_frame_stats *cfs;
 	struct pdu_open_controller *oc;
+	struct pdu_signal *sig;
 	int provider_count;
 	int i;
 
@@ -425,6 +426,10 @@ pdu_hton_controller(void *pdu)
 		break;
 	/* case END_OF_STATS: */
 		/* break; */
+	case SIGNAL_PDU:
+		sig = pdu;
+		sig->signal = htobe32(sig->signal);
+		break;
 	}
 }
 
@@ -440,6 +445,7 @@ pdu_ntoh_controller(void *pdu)
 	struct pdu_client_stats *cs;
 	struct pdu_cache_frame_stats *cfs;
 	struct pdu_open_controller *oc;
+	struct pdu_signal *sig;
 	int provider_count;
 	int i;
 
@@ -573,6 +579,10 @@ pdu_ntoh_controller(void *pdu)
 		break;
 	/* case END_OF_STATS: */
 		/* break; */
+	case SIGNAL_PDU:
+		sig = pdu;
+		sig->signal = be32toh(sig->signal);
+		break;
 	}
 }
 
