@@ -1,4 +1,4 @@
-/*	$OpenBSD: ioapic.c,v 1.34 2025/09/16 12:18:10 hshoexer Exp $	*/
+/*	$OpenBSD: ioapic.c,v 1.35 2026/12/22 20:14:24 armani Exp $	*/
 /* 	$NetBSD: ioapic.c,v 1.6 2003/05/15 13:30:31 fvdl Exp $	*/
 
 /*-
@@ -289,7 +289,7 @@ ioapic_attach(struct device *parent, struct device *self, void *aux)
 
 	sc->sc_pic.pic_type = PIC_IOAPIC;
 #ifdef MULTIPROCESSOR
-	mtx_init(&sc->sc_pic.pic_mutex, IPL_NONE);
+	mtx_init_flags(&sc->sc_pic.pic_mutex, IPL_NONE, NULL, MTX_NOWITNESS);
 #endif
 	sc->sc_pic.pic_hwmask = ioapic_hwmask;
 	sc->sc_pic.pic_hwunmask = ioapic_hwunmask;
