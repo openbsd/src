@@ -1,5 +1,5 @@
 /*
- * $OpenBSD: util.c,v 1.5 2023/04/19 12:34:23 jsg Exp $
+ * $OpenBSD: util.c,v 1.6 2026/12/22 09:38:51 martijn Exp $
  * Copyright (c) 2002 Institute for Open Systems Technology Australia (IFOST)
  * Copyright (c) 2007 Michael Erdely <merdely@openbsd.org>
  * Copyright (c) 2019 Martijn van Duren <martijn@openbsd.org>
@@ -288,7 +288,7 @@ parse_conf(struct auth_ctx *ctx, const char *path)
 				return 0;
 			}
 		} else if (strcmp(key, "gscope") == 0) {
-			if ((ctx->scope = getscope(value)) == -1)
+			if ((ctx->gscope = getscope(value)) == -1)
 				return 0;
 		} else {
 			dlog(0, "Unknown option '%s'", key);
