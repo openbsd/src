@@ -1,4 +1,4 @@
-/*	$OpenBSD: syslogd.c,v 1.289 2026/12/02 21:25:03 bluhm Exp $	*/
+/*	$OpenBSD: syslogd.c,v 1.290 2026/12/22 11:36:39 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014-2021 Alexander Bluhm <bluhm@genua.de>
@@ -2492,10 +2492,10 @@ init(void)
 	/* open the configuration file */
 	if ((cf = priv_open_config()) == NULL) {
 		log_debug("cannot open %s", ConfFile);
-		SIMPLEQ_INSERT_TAIL(&Files,
-		    cfline("*.ERR\t/dev/console", "*", "*"), f_next);
-		SIMPLEQ_INSERT_TAIL(&Files,
-		    cfline("*.PANIC\t*", "*", "*"), f_next);
+		f = cfline("*.ERR\t/dev/console", "*", "*");
+		SIMPLEQ_INSERT_TAIL(&Files, f, f_next);
+		f = cfline("*.PANIC\t*", "*", "*");
+		SIMPLEQ_INSERT_TAIL(&Files, f, f_next);
 		Initialized = 1;
 		dropped_warn(&init_dropped, "during initialization");
 		return;

@@ -1,4 +1,4 @@
-/*	$OpenBSD: privsep.c,v 1.81 2026/10/10 14:17:07 deraadt Exp $	*/
+/*	$OpenBSD: privsep.c,v 1.82 2026/12/22 11:36:39 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2003 Anil Madhavapeddy <anil@recoil.org>
@@ -82,10 +82,10 @@ struct logname {
 };
 static TAILQ_HEAD(, logname) lognames;
 
-static void check_log_name(char *, size_t);
+static int check_log_name(const char *, size_t);
 static int open_file(char *);
 static int open_pipe(char *);
-static void check_tty_name(char *, size_t);
+static int check_tty_name(const char *, size_t);
 static void increase_state(int);
 static void sig_pass_to_chld(int);
 static void sig_got_chld(int);
@@ -194,7 +194,7 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 	char execpath[PATH_MAX], path[PATH_MAX], protoname[5];
 	char hostname[NI_MAXHOST], servname[NI_MAXSERV];
 	struct sockaddr_storage addr;
-	struct stat cf_info, cf_stat;
+	struct stat cf_info, cf_stat, st;
 	struct addrinfo hints, *res0;
 	struct sigaction sa;
 	sigset_t sigmask;
@@ -282,8 +282,17 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 				_exit(1);
 			must_read(sock, &path, path_len);
 			path[path_len - 1] = '\0';
-			check_tty_name(path, sizeof(path));
-			fd = open(path, O_WRONLY|O_NONBLOCK);
+
+			errno = EFTYPE;
+			if (check_tty_name(path, sizeof(path)))
+				fd = -1;
+			else {
+				fd = open(path, O_WRONLY|O_NONBLOCK);
+				if (fd != -1 && !isatty(fd)) {
+					close(fd);
+					fd = -1;
+				}
+			}
 			send_fd(sock, fd);
 			if (fd == -1)
 				warnx("priv_open_tty failed");
@@ -301,9 +310,11 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 				_exit(1);
 			must_read(sock, &path, path_len);
 			path[path_len - 1] = '\0';
-			check_log_name(path, sizeof(path));
 
-			if (cmd == PRIV_OPEN_LOG)
+			errno = EFTYPE;
+			if (check_log_name(path, sizeof(path)))
+				fd = -1;
+			else if (cmd == PRIV_OPEN_LOG)
 				fd = open_file(path);
 			else if (cmd == PRIV_OPEN_PIPE)
 				fd = open_pipe(path);
@@ -319,7 +330,13 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 
 		case PRIV_OPEN_UTMP:
 			log_debug("msg PRIV_OPEN_UTMP received");
+			errno = EFTYPE;
 			fd = open(_PATH_UTMP, O_RDONLY|O_NONBLOCK);
+			if (fd != -1 &&
+			    (fstat(fd, &st) == -1 || !S_ISREG(st.st_mode))) {
+				close(fd);
+				fd = -1;
+			}
 			send_fd(sock, fd);
 			if (fd == -1)
 				warnx("priv_open_utmp failed");
@@ -330,7 +347,13 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 		case PRIV_OPEN_CONFIG:
 			log_debug("msg PRIV_OPEN_CONFIG received");
 			stat(conf, &cf_info);
+			errno = EFTYPE;
 			fd = open(conf, O_RDONLY|O_NONBLOCK);
+			if (fd != -1 &&
+			    (fstat(fd, &st) == -1 || !S_ISREG(st.st_mode))) {
+				close(fd);
+				fd = -1;
+			}
 			send_fd(sock, fd);
 			if (fd == -1)
 				warnx("priv_open_config failed");
@@ -475,11 +498,37 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 static int
 open_file(char *path)
 {
+	struct stat st, nst;
+	int fd;
+
 	/* must not start with | */
 	if (path[0] == '|')
 		return (-1);
 
-	return (open(path, O_WRONLY|O_APPEND|O_NONBLOCK));
+	fd = open(path, O_WRONLY|O_APPEND|O_NONBLOCK);
+	if (fd == -1)
+		return (-1);
+	if (fstat(fd, &st) == -1)
+		goto bad_file;
+	/* regular files and fifo allowed */
+	if (S_ISREG(st.st_mode) || S_ISFIFO(st.st_mode))
+		return (fd);
+	/* only character devices */
+	if (!S_ISCHR(st.st_mode))
+		goto bad_file;
+	/* logging to tty allowed */
+	if (isatty(fd))
+		return (fd);
+	if (stat(_PATH_DEVNULL, &nst) == -1)
+		goto bad_file;
+	/* logging to /dev/null allowed */
+	if (S_ISCHR(nst.st_mode) && st.st_rdev == nst.st_rdev)
+		return (fd);
+	/* sorry, logging to parallel printer does not work anymore */
+	errno = EFTYPE;
+bad_file:
+	close(fd);
+	return (-1);
 }
 
 static int
@@ -549,39 +598,40 @@ open_pipe(char *cmd)
 	return (-1);
 }
 
-/* Check that the terminal device is ok, and if not, rewrite to /dev/null.
+/*
+ * Check that the terminal device is ok.
  * Either /dev/console or /dev/tty* are allowed.
  */
-static void
-check_tty_name(char *tty, size_t ttysize)
+static int
+check_tty_name(const char *tty, size_t ttysize)
 {
 	const char ttypre[] = "/dev/tty";
-	char *p;
+	const char *p;
 
 	/* Any path containing '..' is invalid.  */
 	for (p = tty; p + 1 < tty + ttysize && *p; p++)
 		if (*p == '.' && *(p + 1) == '.')
 			goto bad_path;
 
-	if (strcmp(_PATH_CONSOLE, tty) && strncmp(tty, ttypre, strlen(ttypre)))
+	if (strcmp(_PATH_CONSOLE, tty) != 0 &&
+	    strncmp(tty, ttypre, strlen(ttypre)) != 0)
 		goto bad_path;
-	return;
+	return 0;
 
 bad_path:
-	warnx("%s: invalid attempt to open %s: rewriting to /dev/null",
-	    "check_tty_name", tty);
-	strlcpy(tty, "/dev/null", ttysize);
+	warnx("%s: invalid attempt to open %s", __func__, tty);
+	return -1;
 }
 
-/* If we are in the initial configuration state, accept a logname and add
- * it to the list of acceptable logfiles.  Otherwise, check against this list
- * and rewrite to /dev/null if it's a bad path.
+/*
+ * If we are in the initial configuration state, accept a logname and add
+ * it to the list of acceptable logfiles.  Otherwise, check against this list.
  */
-static void
-check_log_name(char *lognam, size_t logsize)
+static int
+check_log_name(const char *lognam, size_t logsize)
 {
 	struct logname *lg;
-	char *p;
+	const char *p;
 
 	/* Any path containing '..' is invalid.  */
 	for (p = lognam; p + 1 < lognam + logsize && *p; p++)
@@ -603,7 +653,7 @@ check_log_name(char *lognam, size_t logsize)
 	case STATE_RUNNING:
 		TAILQ_FOREACH(lg, &lognames, next)
 			if (!strcmp(lg->path, lognam))
-				return;
+				return 0;
 		goto bad_path;
 		break;
 	default:
@@ -611,12 +661,11 @@ check_log_name(char *lognam, size_t logsize)
 		goto bad_path;
 		break;
 	}
-	return;
+	return 0;
 
 bad_path:
-	warnx("%s: invalid attempt to open %s: rewriting to /dev/null",
-	    "check_log_name", lognam);
-	strlcpy(lognam, "/dev/null", logsize);
+	warnx("%s: invalid attempt to open %s", __func__, lognam);
+	return -1;
 }
 
 /* Crank our state into less permissive modes */
