@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_file.c,v 1.90 2026/12/12 06:32:19 rsadowski Exp $	*/
+/*	$OpenBSD: server_file.c,v 1.91 2026/12/22 09:29:53 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2017 Reyk Floeter <reyk@openbsd.org>
@@ -769,6 +769,12 @@ server_file_error(struct bufferevent *bev, short error, void *arg)
 		(void)server_resp_end(req);
 
 		clt->clt_done = 1;
+
+		/* Close if the body was not read */
+		if (clt->clt_bev->readcb != server_read_http) {
+			clt->clt_persist = 0;
+			bufferevent_disable(clt->clt_bev, EV_READ);
+		}
 
 		src = EVBUFFER_INPUT(clt->clt_bev);
 
