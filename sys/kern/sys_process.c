@@ -1,4 +1,4 @@
-/*	$OpenBSD: sys_process.c,v 1.109 2026/12/09 13:15:22 claudio Exp $	*/
+/*	$OpenBSD: sys_process.c,v 1.110 2026/12/23 17:32:37 claudio Exp $	*/
 /*	$NetBSD: sys_process.c,v 1.55 1996/05/15 06:17:47 tls Exp $	*/
 
 /*-
@@ -817,7 +817,7 @@ process_tprfind(pid_t tpid, struct proc **tp)
 		tr = t->p_p;
 	} else {
 		tr = prfind(tpid);
-		if (tr == NULL)
+		if (tr == NULL || tr->ps_flags & (PS_EMBRYO | PS_EXITING))
 			return NULL;
 		mtx_enter(&tr->ps_mtx);
 		if (tr->ps_trapped != NULL)
