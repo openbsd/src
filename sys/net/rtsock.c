@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtsock.c,v 1.393 2026/12/22 20:10:25 mvs Exp $	*/
+/*	$OpenBSD: rtsock.c,v 1.394 2026/12/23 20:16:37 mvs Exp $	*/
 /*	$NetBSD: rtsock.c,v 1.18 1996/03/29 00:32:10 cgd Exp $	*/
 
 /*
@@ -2274,7 +2274,11 @@ sysctl_rtable(int *name, u_int namelen, void *where, size_t *given, void *new,
 
 	switch (w.w_op) {
 	case NET_RT_DUMP:
-	case NET_RT_FLAGS:
+	case NET_RT_FLAGS: {
+		size_t savelen = *given;
+
+		if ((error = sysctl_vslock(where, savelen)))
+			return (error);
 		NET_LOCK_SHARED();
 		for (i = 1; i <= AF_MAX; i++) {
 			if (af != 0 && af != i)
@@ -2287,7 +2291,9 @@ sysctl_rtable(int *name, u_int namelen, void *where, size_t *given, void *new,
 				break;
 		}
 		NET_UNLOCK_SHARED();
+		sysctl_vsunlock(where, savelen);
 		break;
+	}
 #ifndef SMALL_KERNEL
 	case NET_RT_STATS:
 		return (sysctl_rtable_rtstat(where, given, new));
@@ -2496,7 +2502,7 @@ const struct protosw routesw[] = {
 {
   .pr_type	= SOCK_RAW,
   .pr_domain	= &routedomain,
-  .pr_flags	= PR_ATOMIC|PR_ADDR|PR_WANTRCVD,
+  .pr_flags	= PR_ATOMIC|PR_ADDR|PR_WANTRCVD|PR_MPSYSCTL,
   .pr_ctloutput	= route_ctloutput,
   .pr_usrreqs	= &route_usrreqs,
   .pr_init	= route_prinit,

@@ -1,4 +1,4 @@
-/*	$OpenBSD: if.c,v 1.770 2026/12/22 14:51:44 mvs Exp $	*/
+/*	$OpenBSD: if.c,v 1.771 2026/12/23 20:16:37 mvs Exp $	*/
 /*	$NetBSD: if.c,v 1.35 1996/05/07 05:26:04 thorpej Exp $	*/
 
 /*
@@ -2638,9 +2638,7 @@ ifioctl_get(u_long cmd, caddr_t data)
 		struct if_data ifdata;
 
 		NET_LOCK_SHARED();
-		KERNEL_LOCK();
 		if_getdata(ifp, &ifdata);
-		KERNEL_UNLOCK();
 		NET_UNLOCK_SHARED();
 
 		error = copyout(&ifdata, ifr->ifr_data, sizeof(ifdata));
@@ -2936,6 +2934,7 @@ if_getdata(struct ifnet *ifp, struct if_data *data)
 
 	memset(data, 0, sizeof(*data));
 
+	KERNEL_LOCK();
 	data->ifi_type = ifp->if_type;
 	data->ifi_addrlen = ifp->if_addrlen;
 	data->ifi_hdrlen = ifp->if_hdrlen;
@@ -2959,6 +2958,7 @@ if_getdata(struct ifnet *ifp, struct if_data *data)
 	data->ifi_iqdrops = ifp->if_data_counters[ifc_iqdrops];
 	data->ifi_oqdrops = ifp->if_data_counters[ifc_oqdrops];
 	data->ifi_noproto = ifp->if_data_counters[ifc_noproto];
+	KERNEL_UNLOCK();
 
 	if (ifp->if_counters != NULL) {
 		uint64_t counters[ifc_ncounters];
