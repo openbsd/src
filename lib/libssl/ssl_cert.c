@@ -1,4 +1,4 @@
-/* $OpenBSD: ssl_cert.c,v 1.110 2026/12/19 09:39:26 tb Exp $ */
+/* $OpenBSD: ssl_cert.c,v 1.111 2026/12/23 14:46:03 bluhm Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -591,10 +591,9 @@ SSL_load_client_CA_file(const char *file)
 			goto err;
 		/* check for duplicates */
 		if (sk_X509_NAME_find(sk, subject) < 0) {
-			if (!sk_X509_NAME_push(sk, subject))
-				goto err;
-
 			if ((xn = X509_NAME_dup((X509_NAME *)subject)) == NULL)
+				goto err;
+			if (!sk_X509_NAME_push(sk, xn))
 				goto err;
 			if (!sk_X509_NAME_push(ret, xn))
 				goto err;
