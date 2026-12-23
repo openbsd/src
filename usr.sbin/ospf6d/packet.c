@@ -1,4 +1,4 @@
-/*	$OpenBSD: packet.c,v 1.23 2024/05/18 11:17:30 jsg Exp $ */
+/*	$OpenBSD: packet.c,v 1.24 2026/12/23 17:50:57 tb Exp $ */
 
 /*
  * Copyright (c) 2004, 2005 Esben Norby <norby@openbsd.org>
@@ -262,7 +262,8 @@ ospf_hdr_sanity_check(struct ospf_hdr *ospf_hdr, u_int16_t len,
 		return (-1);
 	}
 
-	if (ntohs(ospf_hdr->len) > len ||
+	if (ntohs(ospf_hdr->len) < sizeof(*ospf_hdr) ||
+	    ntohs(ospf_hdr->len) > len ||
 	    len <= sizeof(struct ospf_hdr)) {
 		log_debug("recv_packet: invalid OSPF packet length %d",
 		    ntohs(ospf_hdr->len));
