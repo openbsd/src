@@ -1,4 +1,4 @@
-/*	$OpenBSD: pstat.c,v 1.133 2026/11/10 06:28:28 miod Exp $	*/
+/*	$OpenBSD: pstat.c,v 1.134 2026/12/23 12:13:33 bluhm Exp $	*/
 /*	$NetBSD: pstat.c,v 1.27 1996/10/23 22:50:06 cgd Exp $	*/
 
 /*-
@@ -289,11 +289,8 @@ main(int argc, char *argv[])
 		nl = calloc(argc + 1, sizeof *nl);
 		if (!nl)
 			err(1, "calloc nl: ");
-		for (i = 0; i < argc; i++) {
-			if (asprintf(&nl[i].n_name, "_%s",
-			    argv[i]) == -1)
-				warn("asprintf");
-		}
+		for (i = 0; i < argc; i++)
+			nl[i].n_name = argv[i];
 		kvm_nlist(kd, nl);
 		globalnl = nl;
 		for (i = 0; i < argc; i++) {
@@ -354,8 +351,6 @@ main(int argc, char *argv[])
 			}
 			printf("\n");
 		}
-		for (i = 0; i < argc; i++)
-			free(nl[i].n_name);
 		free(nl);
 		return error;
 	}
