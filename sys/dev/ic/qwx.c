@@ -1,4 +1,4 @@
-/*	$OpenBSD: qwx.c,v 1.153 2026/12/08 09:29:47 stsp Exp $	*/
+/*	$OpenBSD: qwx.c,v 1.154 2026/12/23 18:03:50 deraadt Exp $	*/
 
 /*
  * Copyright 2023 Stefan Sperling <stsp@openbsd.org>
@@ -9791,7 +9791,7 @@ qwx_dp_srng_setup(struct qwx_softc *sc, struct dp_srng *ring,
 	case HAL_RXDMA_DIR_BUF:
 		break;
 	default:
-		printf("%s: Not a valid ring type in dp :%d\n",
+		printf("%s: Not a valid ring type in dp: %d\n",
 		    sc->sc_dev.dv_xname, type);
 		return EINVAL;
 	}
@@ -10239,7 +10239,7 @@ qwx_dp_link_desc_setup(struct qwx_softc *sc,
 		    n_link_desc_bank, n_link_desc, last_bank_sz);
 		if (ret) {
 			printf("%s: failed to setup scatting idle list "
-			    "descriptor :%d\n",
+			    "descriptor: %d\n",
 			    sc->sc_dev.dv_xname, ret);
 			goto fail_desc_bank_free;
 		}
@@ -10803,7 +10803,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->wbm_desc_rel_ring, HAL_SW2WBM_RELEASE,
 	    0, 0, DP_WBM_RELEASE_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up wbm2sw_release ring :%d\n",
+		printf("%s: failed to set up wbm2sw_release ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10811,7 +10811,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->tcl_cmd_ring, HAL_TCL_CMD,
 	    0, 0, DP_TCL_CMD_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up tcl_cmd ring :%d\n",
+		printf("%s: failed to set up tcl_cmd ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10819,7 +10819,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->tcl_status_ring, HAL_TCL_STATUS,
 	    0, 0, DP_TCL_STATUS_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up tcl_status ring :%d\n",
+		printf("%s: failed to set up tcl_status ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10834,7 +10834,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 		ret = qwx_dp_srng_setup(sc, &dp->tx_ring[i].tcl_data_ring,
 		    HAL_TCL_DATA, tcl_num, 0, sc->hw_params.tx_ring_size);
 		if (ret) {
-			printf("%s: failed to set up tcl_data ring (%d) :%d\n",
+			printf("%s: failed to set up tcl_data ring (%d): %d\n",
 			    sc->sc_dev.dv_xname, i, ret);
 			goto err;
 		}
@@ -10842,7 +10842,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 		ret = qwx_dp_srng_setup(sc, &dp->tx_ring[i].tcl_comp_ring,
 		    HAL_WBM2SW_RELEASE, wbm_num, 0, DP_TX_COMP_RING_SIZE);
 		if (ret) {
-			printf("%s: failed to set up tcl_comp ring (%d) :%d\n",
+			printf("%s: failed to set up tcl_comp ring (%d): %d\n",
 			    sc->sc_dev.dv_xname, i, ret);
 			goto err;
 		}
@@ -10858,7 +10858,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->reo_reinject_ring, HAL_REO_REINJECT,
 	    0, 0, DP_REO_REINJECT_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up reo_reinject ring :%d\n",
+		printf("%s: failed to set up reo_reinject ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10866,7 +10866,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->rx_rel_ring, HAL_WBM2SW_RELEASE,
 	    DP_RX_RELEASE_RING_NUM, 0, DP_RX_RELEASE_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up rx_rel ring :%d\n",
+		printf("%s: failed to set up rx_rel ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10874,7 +10874,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->reo_except_ring, HAL_REO_EXCEPTION,
 	    0, 0, DP_REO_EXCEPTION_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up reo_exception ring :%d\n",
+		printf("%s: failed to set up reo_exception ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10882,7 +10882,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->reo_cmd_ring, HAL_REO_CMD, 0, 0,
 	    DP_REO_CMD_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up reo_cmd ring :%d\n",
+		printf("%s: failed to set up reo_cmd ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -10896,7 +10896,7 @@ qwx_dp_srng_common_setup(struct qwx_softc *sc)
 	ret = qwx_dp_srng_setup(sc, &dp->reo_status_ring, HAL_REO_STATUS,
 	    0, 0, DP_REO_STATUS_RING_SIZE);
 	if (ret) {
-		printf("%s: failed to set up reo_status ring :%d\n",
+		printf("%s: failed to set up reo_status ring: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -15728,7 +15728,7 @@ qwx_dp_tx_get_ring_id_type(struct qwx_softc *sc, int mac_id, uint32_t ring_id,
 		*htt_ring_type = HTT_SW_TO_HW_RING;
 		break;
 	default:
-		printf("%s: Unsupported ring type in DP :%d\n",
+		printf("%s: Unsupported ring type in DP: %d\n",
 		    sc->sc_dev.dv_xname, ring_type);
 		return EINVAL;
 	}
@@ -19278,7 +19278,7 @@ qwx_wmi_send_init_country_cmd(struct qwx_softc *sc, int pdev_id,
 
 	ret = qwx_wmi_cmd_send(wmi, m, WMI_SET_INIT_COUNTRY_CMDID);
 	if (ret) {
-		printf("%s: failed to send WMI_SET_INIT_COUNTRY CMD :%d\n",
+		printf("%s: failed to send WMI_SET_INIT_COUNTRY CMD: %d\n",
 		    sc->sc_dev.dv_xname, ret);
 		goto err;
 	}
@@ -20913,7 +20913,7 @@ qwx_core_start(struct qwx_softc *sc)
 #if 0
 	ret = ath11k_mac_allocate(ab);
 	if (ret) {
-		ath11k_err(ab, "failed to create new hw device with mac80211 :%d\n",
+		ath11k_err(ab, "failed to create new hw device with mac80211: %d\n",
 			   ret);
 		goto err_hif_stop;
 	}
@@ -21297,7 +21297,7 @@ qwx_core_init(struct qwx_softc *sc)
 
 	error = qwx_qmi_init_service(sc);
 	if (error) {
-		printf("failed to initialize qmi :%d\n", error);
+		printf("failed to initialize qmi: %d\n", error);
 		return error;
 	}
 
@@ -21617,7 +21617,7 @@ qwx_hal_srng_get_ring_id(struct qwx_softc *sc,
 	int ring_id;
 
 	if (ring_num >= srng_config->max_rings) {
-		printf("%s: invalid ring number :%d\n", __func__, ring_num);
+		printf("%s: invalid ring number: %d\n", __func__, ring_num);
 		return -1;
 	}
 
@@ -21626,7 +21626,7 @@ qwx_hal_srng_get_ring_id(struct qwx_softc *sc,
 		ring_id += mac_id * HAL_SRNG_RINGS_PER_LMAC;
 
 	if (ring_id >= HAL_SRNG_RING_ID_MAX) {
-		printf("%s: invalid ring ID :%d\n", __func__, ring_id);
+		printf("%s: invalid ring ID: %d\n", __func__, ring_id);
 		return -1;
 	}
 
