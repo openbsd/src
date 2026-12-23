@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: diff.sh,v 1.8 2026/03/08 16:25:42 robert Exp $
+# $OpenBSD: diff.sh,v 1.9 2026/12/23 22:30:27 bluhm Exp $
 #
 # Copyright (c) 2017, 2019 Robert Nagy <robert@openbsd.org>
 #
@@ -54,7 +54,16 @@ do
 			diff -q ${_onm} ${_nnm} >/dev/null || padd ${_n}
 			rm -f ${_onm} ${_nnm}
 			;;
-		EFI|dat|db|tgz|*void|*dir|mk|cache-*|tar)
+		tar)
+			# relink kits, ignore the timestamps of the members
+			_ot=$(mktemp -d)
+			_nt=$(mktemp -d)
+			tar xf ${_o} -C ${_ot}
+			tar xf ${_n} -C ${_nt}
+			diff -rq ${_ot} ${_nt} >/dev/null || padd ${_n}
+			rm -rf ${_ot} ${_nt}
+			;;
+		EFI|dat|db|tgz|*void|*dir|mk|cache-*)
 			;;
 		*)
 			padd ${_n}
