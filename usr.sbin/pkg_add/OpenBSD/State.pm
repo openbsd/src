@@ -1,5 +1,5 @@
 # ex:ts=8 sw=4:
-# $OpenBSD: State.pm,v 1.78 2026/09/20 02:23:36 dgl Exp $
+# $OpenBSD: State.pm,v 1.79 2026/12/23 06:00:03 dgl Exp $
 #
 # Copyright (c) 2007-2014 Marc Espie <espie@openbsd.org>
 #
@@ -143,6 +143,7 @@ OpenBSD::Auto::cache(installpath,
 			next if m/^\s*\#/;
 			next if m/^\s*$/;
 			next if m/[\x00-\x20"\$&';<>\\`|]/;
+			s/\/$//;
 			$url = "$_/%c/packages/%a/";
 		}
 		return $url;
