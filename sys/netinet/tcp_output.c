@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_output.c,v 1.160 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: tcp_output.c,v 1.161 2026/12/23 09:34:23 bluhm Exp $	*/
 /*	$NetBSD: tcp_output.c,v 1.16 1997/06/03 16:17:09 kml Exp $	*/
 
 /*
@@ -1220,7 +1220,7 @@ tcp_softtso_chop(struct mbuf_list *ml, struct mbuf *m0, struct ifnet *ifp,
 		error = ENOPROTOOPT;
 		goto bad;
 	}
-	/* IP and TCP header should be contiguous, this check is paranoia */
+	/* IP and TCP header should be contiguous */
 	if (m0->m_len < iphlen + sizeof(*th)) {
 		ml_dequeue(ml);
 		if ((m0 = m_pullup(m0, iphlen + sizeof(*th))) == NULL) {
@@ -1231,10 +1231,25 @@ tcp_softtso_chop(struct mbuf_list *ml, struct mbuf *m0, struct ifnet *ifp,
 	}
 	th = (struct tcphdr *)(mtod(m0, caddr_t) + iphlen);
 	hlen = iphlen + (th->th_off << 2);
-	if (tlen < hlen) {
+	if (hlen < iphlen + sizeof(*th) || tlen < hlen) {
 		error = ENOPROTOOPT;
 		goto bad;
 	}
+	if (m0->m_len < hlen) {
+		ml_dequeue(ml);
+		if ((m0 = m_pullup(m0, hlen)) == NULL) {
+			error = ENOBUFS;
+			goto bad;
+		}
+		ml_enqueue(ml, m0);
+		th = (struct tcphdr *)(mtod(m0, caddr_t) + iphlen);
+	}
+	if (ip)
+		ip = mtod(m0, struct ip *);
+#ifdef INET6
+	if (ip6)
+		ip6 = mtod(m0, struct ip6_hdr *);
+#endif
 	firstlen = MIN(tlen - hlen, mss);
 
 	CLR(m0->m_pkthdr.csum_flags, M_TCP_TSO);
