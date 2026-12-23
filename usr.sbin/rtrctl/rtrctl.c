@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtrctl.c,v 1.6 2026/09/28 05:02:21 deraadt Exp $ */
+/*	$OpenBSD: rtrctl.c,v 1.7 2026/12/23 03:15:14 rcovelli Exp $ */
 /*
  * Copyright (c) 2025-2026 Ralph Covelli <rcovelli@he.net>
  *
@@ -42,13 +42,17 @@ static const char * const state_names[] = {
 int rtr_write(int, char *, int);
 int rtr_read(int, char *, int);
 int connect_socket(char *);
+void controller_start(int, uint32_t);
+void controller_end(int);
 void import_start(int);
 void import_end(int);
+void send_signal(int, uint32_t);
 void read_openbgpd(FILE *, int);
 void read_sock_print_ometric(int);
 
 void process_import(char *, char *);
 void process_stats(char *);
+void process_reload(char *);
 
 #define RTR_VERSION		2
 
@@ -71,6 +75,7 @@ enum pdu_type {
 	CLIENT_STATS		= 140,
 	CACHE_FRAME_STATS	= 141,
 	END_OF_STATS		= 142,
+	SIGNAL_PDU		= 143,
 	PDU_RTRX_MAX
 };
 
@@ -81,6 +86,12 @@ struct pdu_header {
 	uint32_t len;
 } __packed;
 
+#define CONTROLLER_VERSION	1
+
+#define CONTROLLER_FLAGS_IMPORTER	0x00000001
+#define CONTROLLER_FLAGS_STATS		0x00000002
+#define CONTROLLER_FLAGS_SIGNAL		0x00000004
+
 struct pdu_open_controller {
 	uint8_t version;
 	uint8_t type;
@@ -88,6 +99,13 @@ struct pdu_open_controller {
 	uint32_t length;
 	uint32_t controller_version;
 	uint32_t controller_flags;
+} __packed;
+
+struct pdu_close_controller {
+	uint8_t version;
+	uint8_t type;
+	uint16_t reserved;
+	uint32_t length;
 } __packed;
 
 struct pdu_start_of_import {
@@ -238,6 +256,18 @@ struct pdu_end_of_stats {
 	uint32_t length;
 } __packed;
 
+#define SIGNAL_PDU_RELOAD	1
+#define SIGNAL_PDU_SHUTDOWN	2
+#define SIGNAL_PDU_RESTART	3
+
+struct pdu_signal {
+	uint8_t version;
+	uint8_t type;
+	uint16_t reserved;
+	uint32_t length;
+	uint32_t signal;
+} __packed;
+
 struct pollfd pfd;
 
 int
@@ -326,10 +356,9 @@ connect_socket(char *filename)
 #define MAXLINE 2097152
 
 void
-import_start(int sock)
+controller_start(int sock, uint32_t flags)
 {
 	struct pdu_open_controller oc;
-	struct pdu_start_of_import soi;
 	uint32_t length;
 
 	oc.version = RTR_VERSION;
@@ -337,13 +366,36 @@ import_start(int sock)
 	oc.reserved = 0;
 	length = sizeof(struct pdu_open_controller);
 	oc.length = length;
-	oc.controller_version = 1;
-	oc.controller_flags = 1;
+	oc.controller_version = CONTROLLER_VERSION;
+	oc.controller_flags = flags;
 	oc.reserved = htobe16(oc.reserved);
 	oc.length = htobe32(oc.length);
 	oc.controller_version = htobe32(oc.controller_version);
 	oc.controller_flags = htobe32(oc.controller_flags);
 	rtr_write(sock, (char *)&oc, length);
+}
+
+void
+controller_end(int sock)
+{
+	struct pdu_close_controller cc;
+	uint32_t length;
+
+	cc.version = RTR_VERSION;
+	cc.type = CLOSE_CONTROLLER;
+	cc.reserved = 0;
+	length = sizeof(struct pdu_close_controller);
+	cc.length = length;
+	cc.reserved = htobe16(cc.reserved);
+	cc.length = htobe32(cc.length);
+	rtr_write(sock, (char *)&cc, length);
+}
+
+void
+import_start(int sock)
+{
+	struct pdu_start_of_import soi;
+	uint32_t length;
 
 	soi.version = RTR_VERSION;
 	soi.type = START_OF_IMPORT;
@@ -369,6 +421,24 @@ import_end(int sock)
 	eoi.reserved = htobe16(eoi.reserved);
 	eoi.length = htobe32(eoi.length);
 	rtr_write(sock, (char *)&eoi, length);
+}
+
+void
+send_signal(int sock, uint32_t sig)
+{
+	struct pdu_signal ps;
+	uint32_t length;
+
+	ps.version = RTR_VERSION;
+	ps.type = SIGNAL_PDU;
+	ps.reserved = 0;
+	length = sizeof(struct pdu_signal);
+	ps.length = length;
+	ps.signal = sig;
+	ps.reserved = htobe16(ps.reserved);
+	ps.length = htobe32(ps.length);
+	ps.signal = htobe32(ps.signal);
+	rtr_write(sock, (char *)&ps, length);
 }
 
 void
@@ -582,8 +652,6 @@ read_sock_print_ometric(int sock)
 
 	char packet[PDU_MAX_LENGTH];
 
-	struct pdu_open_controller oc;
-
 	struct pdu_header pduout;
 
 	struct timespec ts;
@@ -644,20 +712,6 @@ read_sock_print_ometric(int sock)
 	int done;
 
 	done = 0;
-
-	oc.version = RTR_VERSION;
-	oc.type = OPEN_CONTROLLER;
-	oc.reserved = 0;
-	oc.length = sizeof(struct pdu_open_controller);
-	oc.controller_version = 1;
-	oc.controller_flags = 2;
-
-	oc.reserved            = htobe16(oc.reserved);
-	oc.length              = htobe32(oc.length);
-	oc.controller_version  = htobe32(oc.controller_version);
-	oc.controller_flags    = htobe32(oc.controller_flags);
-
-	rtr_write(sock, (char *)&oc, sizeof(struct pdu_open_controller));
 
 	pduout.ver = RTR_VERSION;
 	pduout.type = QUERY_STATS;
@@ -985,12 +1039,6 @@ read_sock_print_ometric(int sock)
 			olabels_free(ol);
 			break;
 		case END_OF_STATS:
-			pduout.ver = RTR_VERSION;
-			pduout.type = CLOSE_CONTROLLER;
-			pduout.reserved = 0;
-			pduout.len = htobe32(PDU_HEADER_LENGTH);
-
-			rtr_write(sock, (char *)&pduout, PDU_HEADER_LENGTH);
 			done = 1;
 			break;
 		default:
@@ -1033,6 +1081,7 @@ process_import(char *openbgpd, char *controller_filename)
 		exit(1);
 	}
 
+	controller_start(sock, CONTROLLER_FLAGS_IMPORTER);
 	import_start(sock);
 	read_openbgpd(fp, sock);
 	import_end(sock);
@@ -1055,7 +1104,30 @@ process_stats(char *controller_filename)
 		exit(1);
 	}
 
+	controller_start(sock, CONTROLLER_FLAGS_STATS);
 	read_sock_print_ometric(sock);
+	controller_end(sock);
+
+	close(sock);
+}
+
+void
+process_reload(char *controller_filename)
+{
+	int sock;
+
+	assert(controller_filename);
+
+	sock = connect_socket(controller_filename);
+
+	if (sock < 0) {
+		fprintf(stderr, "could not open socket\n");
+		exit(1);
+	}
+
+	controller_start(sock, CONTROLLER_FLAGS_SIGNAL);
+	send_signal(sock, SIGNAL_PDU_RELOAD);
+
 	close(sock);
 }
 
