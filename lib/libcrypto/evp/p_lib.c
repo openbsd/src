@@ -1,4 +1,4 @@
-/* $OpenBSD: p_lib.c,v 1.63 2025/07/02 06:36:52 tb Exp $ */
+/* $OpenBSD: p_lib.c,v 1.64 2026/12/24 16:10:05 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -262,30 +262,47 @@ LCRYPTO_ALIAS(EVP_PKEY_get0_asn1);
 int
 EVP_PKEY_bits(const EVP_PKEY *pkey)
 {
+	int bits = 0;
+
 	if (pkey && pkey->ameth && pkey->ameth->pkey_bits)
-		return pkey->ameth->pkey_bits(pkey);
-	return 0;
+		bits = pkey->ameth->pkey_bits(pkey);
+
+	if (bits <= 0)
+		return 0;
+
+	return bits;
 }
 LCRYPTO_ALIAS(EVP_PKEY_bits);
 
 int
 EVP_PKEY_security_bits(const EVP_PKEY *pkey)
 {
+	int security_bits;
+
 	if (pkey == NULL)
 		return 0;
 	if (pkey->ameth == NULL || pkey->ameth->pkey_security_bits == NULL)
 		return -2;
 
-	return pkey->ameth->pkey_security_bits(pkey);
+	if ((security_bits = pkey->ameth->pkey_security_bits(pkey)) <= 0)
+		return 0;
+
+	return security_bits;
 }
 LCRYPTO_ALIAS(EVP_PKEY_security_bits);
 
 int
 EVP_PKEY_size(const EVP_PKEY *pkey)
 {
+	int size = 0;
+
 	if (pkey && pkey->ameth && pkey->ameth->pkey_size)
-		return pkey->ameth->pkey_size(pkey);
-	return 0;
+		size = pkey->ameth->pkey_size(pkey);
+
+	if (size <= 0)
+		return 0;
+
+	return size;
 }
 LCRYPTO_ALIAS(EVP_PKEY_size);
 
