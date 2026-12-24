@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: syspatch.sh,v 1.175 2026/12/08 12:27:18 stsp Exp $
+# $OpenBSD: syspatch.sh,v 1.176 2026/12/24 15:38:17 robert Exp $
 #
 # Copyright (c) 2016, 2017 Antoine Jacoutot <ajacoutot@openbsd.org>
 #
@@ -35,6 +35,7 @@ usage()
 apply_patch()
 {
 	local _edir _file _files _kernel _patch=$1 _rc=0 _s _upself=false
+	local _rfiles _rf _ef
 	[[ -n ${_patch} ]]
 
 	_edir=${_TMP}/${_patch}
@@ -52,8 +53,26 @@ apply_patch()
 	_files="$(tar -xvzphf ${_TMP}/syspatch${_patch}.tgz -C ${_edir} \
 		${_s})" || { rm -r ${_PDIR}/${_patch}; return 1; }
 
+	_rf=${_edir}/var/syspatch/${_patch}/${_patch##${_OSrev}-}.rm
+	if [ -f ${_rf}.sig ]; then
+		unpriv -f "${_rf}" signify -Veq -x ${_rf}.sig -m ${_rf} -p \
+			/etc/signify/openbsd-${_OSrev}-base.pub >/dev/null
+		_rfiles=$(cat ${_rf})
+
+	fi
+	_ef=${_edir}/var/syspatch/${_patch}/${_patch##${_OSrev}-}.exec
+	if [ -f ${_ef}.sig ]; then
+		unpriv -f "${_ef}" signify -Veq -x ${_ef}.sig -m ${_ef} -p \
+			/etc/signify/openbsd-${_OSrev}-base.pub >/dev/null
+	fi
 	checkfs ${_files}
-	create_rollback ${_patch} "${_files}"
+	create_rollback ${_patch} "${_files} ${_rfiles}"
+
+	# remove first in case we want to replace them with something else
+	for _file in ${_rfiles}; do
+		((_rc == 0)) || break
+		rm -f /${_file} || _rc=$?
+	done
 
 	for _file in ${_files}; do
 		((_rc == 0)) || break
@@ -64,6 +83,12 @@ apply_patch()
 	if ((_rc != 0)); then
 		err "Failed to apply patch ${_patch##${_OSrev}-}" 0
 		rollback_patch; return ${_rc}
+	fi
+	if [ -f ${_ef}.sig ]; then
+		# allow failure here in case an action fails, but tell
+		# restarted daemons must not inherit the ignored SIGINT
+		(trap - INT; SP_ACTION=apply exec /bin/sh ${_ef}) ||
+		    err "Failed to run action of patch ${_patch##${_OSrev}-}" 0
 	fi
 	# don't fill up /tmp when installing multiple patches at once; non-fatal
 	rm -rf ${_edir} ${_TMP}/syspatch${_patch}.tgz
@@ -162,9 +187,12 @@ install_file()
 
 ls_installed()
 {
-	local _p
+	local _p _sn
 	for _p in ${_PDIR}/${_OSrev}-+([[:digit:]])_+([[:alnum:]_-]); do
-		[[ -f ${_p}/rollback.tgz ]] && echo ${_p##*/${_OSrev}-}
+		_sn=${_p##*/${_OSrev}-}
+		[[ -f ${_p}/rollback.tgz || -f ${_p}/${_sn}.exec.sig ||
+		    -f ${_p}/${_sn}.rm.sig ]] && \
+			echo ${_sn}
 	done
 }
 
@@ -193,7 +221,8 @@ ls_missing()
 			${_MIRROR}/syspatch${_OSrev}-${_p}.tgz" |
 			(cd ${TMPDIR:-/tmp} && unpriv "tar tzf -") |
 			while read _f; do
-			[[ -f /${_f} ]] || continue && echo ${_p} && pkill -u \
+			[[ -f /${_f} || ${_f} == *@(exec|rm).sig ]] || \
+				continue && echo ${_p} && pkill -u \
 				_syspatch -f "${_p}.tgz" || true && exit 125
 		done; } 2>/dev/null || (($? == 125))
 	done | sort -V # only used as a buffer to display all patches at once
@@ -202,25 +231,42 @@ ls_missing()
 
 rollback_patch()
 {
-	local _edir _file _files _patch _rc=0
+	local _edir _file _files _patch _rc=0 _ef
 
 	_patch="$(ls_installed | tail -1)"
 	[[ -n ${_patch} ]] || return 0 # nothing to rollback
 
 	_edir=${_TMP}/${_patch}-rollback
 	_patch=${_OSrev}-${_patch}
+	_ef=${_PDIR}/${_patch}/${_patch##${_OSrev}-}.exec
 
 	trap '' INT
 	echo "Reverting patch ${_patch##${_OSrev}-}"
+
+	if [ -f ${_ef}.sig ]; then
+		unpriv -f "${_ef}" signify -Veq -x ${_ef}.sig -m ${_ef} -p \
+			/etc/signify/openbsd-${_OSrev}-base.pub >/dev/null
+	fi
+
 	install -d ${_edir}
 
-	_files="$(tar xvzphf ${_PDIR}/${_patch}/rollback.tgz -C ${_edir})"
-	checkfs ${_files} ${_PDIR} # check for read-only /var/syspatch
+	if [ -f ${_PDIR}/${_patch}/rollback.tgz ]; then
+		_files="$(tar xvzphf ${_PDIR}/${_patch}/rollback.tgz \
+			-C ${_edir})"
+		checkfs ${_files} ${_PDIR} # check for read-only /var/syspatch
+	fi
 
 	for _file in ${_files}; do
 		((_rc == 0)) || break
 		install_file ${_edir}/${_file} /${_file} || _rc=$?
 	done
+
+	if ((_rc == 0)) && [ -f ${_ef}.sig ]; then
+		# allow failure here in case an action fails, but tell
+		# restarted daemons must not inherit the ignored SIGINT
+		(trap - INT; SP_ACTION=rollback exec /bin/sh ${_ef}) ||
+		    err "Failed to run action of patch ${_patch##${_OSrev}-}" 0
+	fi
 
 	((_rc != 0)) || rm -r ${_PDIR}/${_patch} || _rc=$?
 	((_rc == 0)) ||
@@ -329,8 +375,11 @@ if ((OPTIND == 1)); then
 	# remove non matching release /var/syspatch/ content
 	for _D in ${_PDIR}/{.[!.],}*; do
 		[[ -e ${_D} ]] || continue
+		_sn=${_D##*/${_OSrev}-}
 		[[ ${_D##*/} == ${_OSrev}-+([[:digit:]])_+([[:alnum:]_-]) ]] &&
-			[[ -f ${_D}/rollback.tgz ]] || rm -r ${_D}
+			[[ -f ${_D}/rollback.tgz ||
+			    -f ${_D}/${_sn}.exec.sig ||
+			    -f ${_D}/${_sn}.rm.sig ]] || rm -r ${_D}
 	done
 	_PATCHES=$(ls_missing) # can't use errexit in a for loop
 	[[ -n ${_PATCHES} ]] || exit 2
