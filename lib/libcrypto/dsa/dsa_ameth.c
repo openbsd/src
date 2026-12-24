@@ -1,4 +1,4 @@
-/* $OpenBSD: dsa_ameth.c,v 1.60 2025/05/10 05:54:38 tb Exp $ */
+/* $OpenBSD: dsa_ameth.c,v 1.61 2026/12/24 21:41:41 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project 2006.
  */
@@ -345,7 +345,7 @@ dsa_size(const EVP_PKEY *pkey)
 static int
 dsa_bits(const EVP_PKEY *pkey)
 {
-	return BN_num_bits(pkey->pkey.dsa->p);
+	return DSA_bits(pkey->pkey.dsa);
 }
 
 static int
