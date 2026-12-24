@@ -1,4 +1,4 @@
-/*	$OpenBSD: mfs_vfsops.c,v 1.66 2026/11/14 22:28:45 kirill Exp $	*/
+/*	$OpenBSD: mfs_vfsops.c,v 1.67 2026/12/24 03:42:46 gnezdo Exp $	*/
 /*	$NetBSD: mfs_vfsops.c,v 1.10 1996/02/09 22:31:28 christos Exp $	*/
 
 /*
@@ -147,6 +147,10 @@ mfs_mount(struct mount *mp, const char *path, void *data,
 	memset(mp->mnt_stat.f_mntfromspec, 0, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	memcpy(&mp->mnt_stat.mount_info.mfs_args, args, sizeof(*args));
+	mp->mnt_stat.mount_info.mfs_args.fspec = NULL;
+	memset(&mp->mnt_stat.mount_info.mfs_args.export_info, 0,
+	    sizeof(mp->mnt_stat.mount_info.mfs_args.export_info));
+	mp->mnt_stat.mount_info.mfs_args.base = NULL;
 
 	return (0);
 }

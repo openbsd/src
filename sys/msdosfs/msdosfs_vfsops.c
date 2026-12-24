@@ -1,4 +1,4 @@
-/*	$OpenBSD: msdosfs_vfsops.c,v 1.99 2025/09/20 13:53:36 mpi Exp $	*/
+/*	$OpenBSD: msdosfs_vfsops.c,v 1.100 2026/12/24 03:42:46 gnezdo Exp $	*/
 /*	$NetBSD: msdosfs_vfsops.c,v 1.48 1997/10/18 02:54:57 briggs Exp $	*/
 
 /*-
@@ -215,6 +215,9 @@ msdosfs_mount(struct mount *mp, const char *path, void *data,
 	bzero(mp->mnt_stat.f_mntfromspec, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	bcopy(args, &mp->mnt_stat.mount_info.msdosfs_args, sizeof(*args));
+	mp->mnt_stat.mount_info.msdosfs_args.fspec = NULL;
+	memset(&mp->mnt_stat.mount_info.msdosfs_args.export_info, 0,
+	    sizeof(mp->mnt_stat.mount_info.msdosfs_args.export_info));
 
 #ifdef MSDOSFS_DEBUG
 	printf("msdosfs_mount(): mp %p, pmp %p, inusemap %p\n", mp,

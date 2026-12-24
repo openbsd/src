@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_vfsops.c,v 1.124 2026/11/23 22:38:52 jsg Exp $	*/
+/*	$OpenBSD: ext2fs_vfsops.c,v 1.125 2026/12/24 03:42:46 gnezdo Exp $	*/
 /*	$NetBSD: ext2fs_vfsops.c,v 1.1 1997/06/11 09:34:07 bouyer Exp $	*/
 
 /*
@@ -257,6 +257,9 @@ ext2fs_mount(struct mount *mp, const char *path, void *data,
 	memset(mp->mnt_stat.f_mntfromspec, 0, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	memcpy(&mp->mnt_stat.mount_info.ufs_args, args, sizeof(*args));
+	mp->mnt_stat.mount_info.ufs_args.fspec = NULL;
+	memset(&mp->mnt_stat.mount_info.ufs_args.export_info, 0,
+	    sizeof(mp->mnt_stat.mount_info.ufs_args.export_info));
 
 	if (fs->e2fs_fmod != 0) {	/* XXX */
 		fs->e2fs_fmod = 0;

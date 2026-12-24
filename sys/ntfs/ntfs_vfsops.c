@@ -1,4 +1,4 @@
-/*	$OpenBSD: ntfs_vfsops.c,v 1.68 2026/06/30 14:04:04 kirill Exp $	*/
+/*	$OpenBSD: ntfs_vfsops.c,v 1.69 2026/12/24 03:42:46 gnezdo Exp $	*/
 /*	$NetBSD: ntfs_vfsops.c,v 1.7 2003/04/24 07:50:19 christos Exp $	*/
 
 /*-
@@ -223,6 +223,9 @@ ntfs_mount(struct mount *mp, const char *path, void *data,
 		bzero(mp->mnt_stat.f_mntfromspec, MNAMELEN);
 		strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 		bcopy(args, &mp->mnt_stat.mount_info.ntfs_args, sizeof(*args));
+		mp->mnt_stat.mount_info.ntfs_args.fspec = NULL;
+		memset(&mp->mnt_stat.mount_info.ntfs_args.export_info, 0,
+		    sizeof(mp->mnt_stat.mount_info.ntfs_args.export_info));
 		if ( !err) {
 			err = ntfs_mountfs(devvp, mp, args, p);
 		}

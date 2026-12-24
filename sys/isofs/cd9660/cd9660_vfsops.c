@@ -1,4 +1,4 @@
-/*	$OpenBSD: cd9660_vfsops.c,v 1.102 2026/11/14 22:28:44 kirill Exp $	*/
+/*	$OpenBSD: cd9660_vfsops.c,v 1.103 2026/12/24 03:42:46 gnezdo Exp $	*/
 /*	$NetBSD: cd9660_vfsops.c,v 1.26 1997/06/13 15:38:58 pk Exp $	*/
 
 /*-
@@ -191,6 +191,9 @@ cd9660_mount(struct mount *mp, const char *path, void *data,
 	bzero(mp->mnt_stat.f_mntfromspec, MNAMELEN);
 	strlcpy(mp->mnt_stat.f_mntfromspec, fspec, MNAMELEN);
 	bcopy(args, &mp->mnt_stat.mount_info.iso_args, sizeof(*args));
+	mp->mnt_stat.mount_info.iso_args.fspec = NULL;
+	memset(&mp->mnt_stat.mount_info.iso_args.export_info, 0,
+	    sizeof(mp->mnt_stat.mount_info.iso_args.export_info));
 
 	cd9660_statfs(mp, &mp->mnt_stat, p);
 

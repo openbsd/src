@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.202 2026/12/20 04:36:22 chris Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.203 2026/12/24 03:42:46 gnezdo Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -364,8 +364,12 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 	 *
 	 * This code is common to root and non-root mounts
 	 */
-	if (args)
+	if (args) {
 		memcpy(&mp->mnt_stat.mount_info.ufs_args, args, sizeof(*args));
+		mp->mnt_stat.mount_info.ufs_args.fspec = NULL;
+		memset(&mp->mnt_stat.mount_info.ufs_args.export_info, 0,
+		    sizeof(mp->mnt_stat.mount_info.ufs_args.export_info));
+	}
 	VFS_STATFS(mp, &mp->mnt_stat, p);
 
 success:
