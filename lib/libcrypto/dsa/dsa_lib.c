@@ -1,4 +1,4 @@
-/* $OpenBSD: dsa_lib.c,v 1.49 2025/05/10 05:54:38 tb Exp $ */
+/* $OpenBSD: dsa_lib.c,v 1.50 2026/12/24 16:14:19 tb Exp $ */
 /* Copyright (C) 1995-1998 Eric Young (eay@cryptsoft.com)
  * All rights reserved.
  *
@@ -182,6 +182,9 @@ DSA_size(const DSA *dsa)
 {
 	DSA_SIG signature;
 	int ret = 0;
+
+	if (dsa->q == NULL)
+		return -1;
 
 	signature.r = dsa->q;
 	signature.s = dsa->q;
@@ -405,6 +408,9 @@ LCRYPTO_ALIAS(DSA_get0_engine);
 int
 DSA_bits(const DSA *dsa)
 {
+	if (dsa->p == NULL)
+		return -1;
+
 	return BN_num_bits(dsa->p);
 }
 LCRYPTO_ALIAS(DSA_bits);
