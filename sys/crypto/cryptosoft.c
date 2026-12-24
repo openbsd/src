@@ -1,4 +1,4 @@
-/*	$OpenBSD: cryptosoft.c,v 1.93 2026/07/13 16:04:23 bluhm Exp $	*/
+/*	$OpenBSD: cryptosoft.c,v 1.94 2026/12/24 00:32:53 hshoexer Exp $	*/
 
 /*
  * The author of this code is Angelos D. Keromytis (angelos@cis.upenn.edu)
@@ -585,7 +585,7 @@ swcr_authenc(struct cryptop *crp)
 		bcopy(crda->crd_esn, blk + 4, 4);
 		oskip = iskip + 4; /* offset output buffer blk by 8 */
 	}
-	for (i = iskip; i < crda->crd_len; i += axf->hashsize) {
+	for (i = iskip; i < crda->crd_len; i += len) {
 		len = MIN(crda->crd_len - i, axf->hashsize - oskip);
 		COPYDATA(outtype, buf, crda->crd_skip + i, len, blk + oskip);
 		bzero(blk + len + oskip, axf->hashsize - len - oskip);
