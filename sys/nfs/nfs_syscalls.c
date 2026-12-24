@@ -1,4 +1,4 @@
-/*	$OpenBSD: nfs_syscalls.c,v 1.130 2025/03/27 23:30:54 tedu Exp $	*/
+/*	$OpenBSD: nfs_syscalls.c,v 1.131 2026/12/24 22:52:42 mvs Exp $	*/
 /*	$NetBSD: nfs_syscalls.c,v 1.19 1996/02/18 11:53:52 fvdl Exp $	*/
 
 /*
@@ -63,6 +63,11 @@
 #include <nfs/nfsnode.h>
 #include <nfs/nfs_var.h>
 
+/*
+ * Locks used to protect data:
+ *	O	nfs_nio_lock
+ */
+
 /* Global defs. */
 extern int nfs_numasync;
 extern struct nfsstats nfsstats;
@@ -112,8 +117,9 @@ int nfssvc_sockhead_flag;
 int nfsd_head_flag;
 
 #ifdef NFSCLIENT
-struct proc *nfs_asyncdaemon[NFS_MAXASYNCDAEMON];
-int nfs_niothreads = -1;
+struct rwlock nfs_nio_lock = RWLOCK_INITIALIZER("nfsniolk");
+struct proc *nfs_asyncdaemon[NFS_MAXASYNCDAEMON];	/* [O] */
+int nfs_niothreads = -1;				/* [O] */
 #endif
 
 int nfssvc_addsock(struct file *, struct mbuf *);
@@ -605,17 +611,21 @@ nfssvc_iod(void *arg)
 
 	/* Assign my position or return error if too many already running. */
 	myiod = -1;
+	rw_enter_write(&nfs_nio_lock);
 	for (i = 0; i < NFS_MAXASYNCDAEMON; i++) {
 		if (nfs_asyncdaemon[i] == NULL) {
 			myiod = i;
 			break;
 		}
 	}
-	if (myiod == -1)
+	if (myiod == -1) {
+		rw_exit_write(&nfs_nio_lock);
 		kthread_exit(EBUSY);
+	}
 
 	nfs_asyncdaemon[myiod] = p;
 	nfs_numasync++;
+	rw_exit_write(&nfs_nio_lock);
 
 	/* Upper limit on how many bufs we'll queue up for this iod. */
 	if (nfs_bufqmax > bcstats.kvaslots / 4) {
@@ -676,8 +686,10 @@ nfssvc_iod(void *arg)
 		} while ((bp = nbp) != NULL);
 	    }
 	    if (error) {
+		rw_enter_write(&nfs_nio_lock);
 		nfs_asyncdaemon[myiod] = NULL;
 		nfs_numasync--;
+		rw_exit_write(&nfs_nio_lock);
 		nfs_bufqmax -= bufcount;
 		kthread_exit(error);
 	    }
@@ -688,7 +700,9 @@ void
 nfs_getset_niothreads(int set)
 {
 	int i, have, start;
-	
+
+	rw_assert_wrlock(&nfs_nio_lock);
+
 	for (have = 0, i = 0; i < NFS_MAXASYNCDAEMON; i++)
 		if (nfs_asyncdaemon[i] != NULL)
 			have++;

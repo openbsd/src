@@ -1,4 +1,4 @@
-/*	$OpenBSD: nfs_vfsops.c,v 1.137 2026/12/18 16:22:50 mvs Exp $	*/
+/*	$OpenBSD: nfs_vfsops.c,v 1.138 2026/12/24 22:52:42 mvs Exp $	*/
 /*	$NetBSD: nfs_vfsops.c,v 1.46.4.1 1996/05/25 22:40:35 fvdl Exp $	*/
 
 /*
@@ -62,6 +62,7 @@
 #include <nfs/nfs_var.h>
 #include <nfs/nfsm_subs.h>
 
+extern struct rwlock nfs_nio_lock;
 extern struct nfsstats nfsstats;
 extern int nfs_ticks;
 
@@ -569,10 +570,12 @@ nfs_mount(struct mount *mp, const char *path, void *data,
 	    (args->flags & (NFSMNT_NFSV3|NFSMNT_RDIRPLUS)) == NFSMNT_RDIRPLUS)
 		return (EINVAL);
 
+	rw_enter_write(&nfs_nio_lock);
 	if (nfs_niothreads < 0) {
 		nfs_niothreads = 4;
 		nfs_getset_niothreads(1);
 	}
+	rw_exit_write(&nfs_nio_lock);
 
 	if (mp->mnt_flag & MNT_UPDATE) {
 		struct nfsmount *nmp = VFSTONFS(mp);
@@ -855,8 +858,6 @@ int
 nfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
     size_t newlen, struct proc *p)
 {
-	int rv;
-
 	/*
 	 * All names at this level are terminal.
 	 */
@@ -870,15 +871,26 @@ nfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		memcpy(&buf, &nfsstats, sizeof(buf));
 		return sysctl_rdstruct(oldp, oldlenp, newp, &buf, sizeof(buf));
 	}
-	case NFS_NIOTHREADS:
+	case NFS_NIOTHREADS: {
+		int error, oldval, newval;
+
+		rw_enter_write(&nfs_nio_lock);
+		/* recalculate nfs_niothreads */
 		nfs_getset_niothreads(0);
+		oldval = newval = nfs_niothreads;
+		rw_exit_write(&nfs_nio_lock);
 
-		rv = sysctl_int(oldp, oldlenp, newp, newlen, &nfs_niothreads);
-		if (newp)
+		error = sysctl_int(oldp, oldlenp, newp, newlen, &newval);
+
+		if (error == 0 && oldval != newval) {
+			rw_enter_write(&nfs_nio_lock);
+			nfs_niothreads = newval;
 			nfs_getset_niothreads(1);
+			rw_exit_write(&nfs_nio_lock);
+		}
 
-		return rv;
-
+		return error;
+	}
 	default:
 		return EOPNOTSUPP;
 	}
