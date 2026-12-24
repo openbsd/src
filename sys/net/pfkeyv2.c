@@ -1,4 +1,4 @@
-/* $OpenBSD: pfkeyv2.c,v 1.273 2026/02/10 20:24:34 tobhe Exp $ */
+/* $OpenBSD: pfkeyv2.c,v 1.274 2026/12/24 22:53:55 mvs Exp $ */
 
 /*
  *	@(#)COPYRIGHT	1.1 (NRL) 17 January 1995
@@ -79,6 +79,7 @@
 #include <sys/proc.h>
 #include <sys/pool.h>
 #include <sys/mutex.h>
+#include <sys/sysctl.h>
 
 #include <netinet/ip_ipsp.h>
 #include <net/pfkeyv2.h>
@@ -212,7 +213,7 @@ const struct protosw pfkeysw[] = {
   .pr_type      = SOCK_RAW,
   .pr_domain    = &pfkeydomain,
   .pr_protocol  = PF_KEY_V2,
-  .pr_flags     = PR_ATOMIC | PR_ADDR,
+  .pr_flags     = PR_ATOMIC | PR_ADDR | PR_MPSYSCTL,
   .pr_usrreqs   = &pfkeyv2_usrreqs,
   .pr_sysctl    = pfkeyv2_sysctl,
 }
@@ -2700,6 +2701,7 @@ pfkeyv2_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
     void *new, size_t newlen)
 {
 	struct pfkeyv2_sysctl_walk w;
+	size_t savelen = *oldlenp;
 	int error = EINVAL;
 	u_int rdomain;
 	u_int tableid;
@@ -2728,9 +2730,12 @@ pfkeyv2_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 	case NET_KEY_SADB_DUMP:
 		if ((error = suser(curproc)) != 0)
 			return (error);
+		if ((error = sysctl_vslock(oldp, savelen)))
+			return (error);
 		NET_LOCK();
 		error = tdb_walk(rdomain, pfkeyv2_sysctl_walker, &w);
 		NET_UNLOCK();
+		sysctl_vsunlock(oldp, savelen);
 		if (oldp)
 			*oldlenp = w.w_where - oldp;
 		else
@@ -2738,10 +2743,13 @@ pfkeyv2_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
 		break;
 
 	case NET_KEY_SPD_DUMP:
+		if ((error = sysctl_vslock(oldp, savelen)))
+			return (error);
 		NET_LOCK_SHARED();
 		error = spd_table_walk(rdomain,
 		    pfkeyv2_sysctl_policydumper, &w);
 		NET_UNLOCK_SHARED();
+		sysctl_vsunlock(oldp, savelen);
 		if (oldp)
 			*oldlenp = w.w_where - oldp;
 		else
