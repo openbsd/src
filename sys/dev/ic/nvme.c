@@ -1,4 +1,4 @@
-/*	$OpenBSD: nvme.c,v 1.132 2026/11/06 05:18:53 jmatthew Exp $ */
+/*	$OpenBSD: nvme.c,v 1.133 2026/12/24 18:13:02 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2014 David Gwynne <dlg@openbsd.org>
@@ -956,6 +956,9 @@ nvme_passthrough_cmd(struct nvme_softc *sc, struct nvme_pt_cmd *pt, int dv_unit,
 	struct nvme_ccb			*ccb = NULL;
 	int				 flags;
 	int				 rv = 0;
+
+	if (pt->pt_statuslen > sizeof(pt_status))
+		return EINVAL;
 
 	ccb = scsi_io_get(&sc->sc_iopool, 0);
 	KASSERT(ccb != NULL);
