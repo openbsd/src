@@ -1,4 +1,4 @@
-/*	$OpenBSD: dc.c,v 1.159 2024/11/05 18:58:59 miod Exp $	*/
+/*	$OpenBSD: dc.c,v 1.160 2026/12/24 19:30:54 miod Exp $	*/
 
 /*
  * Copyright (c) 1997, 1998, 1999
@@ -1495,8 +1495,10 @@ dc_read_srom(struct dc_softc *sc, int bits)
 {
 	sc->dc_sromsize = 2 << bits;
 	sc->dc_srom = malloc(sc->dc_sromsize, M_DEVBUF, M_NOWAIT);
-	if (sc->dc_srom == NULL)
+	if (sc->dc_srom == NULL) {
+		sc->dc_sromsize = 0;
 		return;
+	}
 	dc_read_eeprom(sc, (caddr_t)sc->dc_srom, 0, (sc->dc_sromsize / 2), 0);
 }
 
@@ -1509,7 +1511,11 @@ dc_parse_21143_srom(struct dc_softc *sc)
 	char *ptr;
 
 	have_mii = 0;
+	if (27 + 1 > sc->dc_sromsize)
+		return;
 	loff = sc->dc_srom[27];
+	if (loff + sizeof(struct dc_leaf_hdr) > sc->dc_sromsize)
+		return;
 	lhdr = (struct dc_leaf_hdr *)&(sc->dc_srom[loff]);
 
 	ptr = (char *)lhdr;
@@ -1518,6 +1524,9 @@ dc_parse_21143_srom(struct dc_softc *sc)
 	 * Look if we got a MII media block.
 	 */
 	for (i = 0; i < lhdr->dc_mcnt; i++) {
+		if (ptr + sizeof(struct dc_eblock_hdr) - (char *)sc->dc_srom >
+		    sc->dc_sromsize)
+			break;
 		hdr = (struct dc_eblock_hdr *)ptr;
 		if (hdr->dc_type == DC_EBLOCK_MII)
 		    have_mii++;
@@ -1533,6 +1542,9 @@ dc_parse_21143_srom(struct dc_softc *sc)
 	ptr = (char *)lhdr;
 	ptr += sizeof(struct dc_leaf_hdr) - 1;
 	for (i = 0; i < lhdr->dc_mcnt; i++) {
+		if (ptr + sizeof(struct dc_eblock_hdr) - (char *)sc->dc_srom >
+		    sc->dc_sromsize)
+			break;
 		hdr = (struct dc_eblock_hdr *)ptr;
 		switch(hdr->dc_type) {
 		case DC_EBLOCK_MII:
