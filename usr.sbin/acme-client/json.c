@@ -1,4 +1,4 @@
-/*	$Id: json.c,v 1.26 2026/09/16 22:16:05 jan Exp $ */
+/*	$Id: json.c,v 1.27 2026/12/24 02:11:08 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "jsmn.h"
 #include "extern.h"
@@ -525,6 +526,7 @@ json_parse_capaths(struct jsmnn *n, struct capaths *p)
 	p->newnonce = json_getstr(n, "newNonce");
 	p->neworder = json_getstr(n, "newOrder");
 	p->revokecert = json_getstr(n, "revokeCert");
+	p->renewalinfo = json_getstr(n, "renewalInfo");
 
 	return p->newaccount != NULL && p->newnonce != NULL &&
 	    p->neworder != NULL && p->revokecert != NULL;
@@ -541,7 +543,84 @@ json_free_capaths(struct capaths *p)
 	free(p->newnonce);
 	free(p->neworder);
 	free(p->revokecert);
+	free(p->renewalinfo);
 	memset(p, 0, sizeof(struct capaths));
+}
+
+static time_t
+parse_rfc3339_time(const char *str)
+{
+	struct tm tm;
+	int l;
+
+	memset(&tm, 0, sizeof(tm));
+	if (sscanf(str, "%4d-%2d-%2d%*[Tt]%2d:%2d:%2d%n",
+	    &tm.tm_year, &tm.tm_mon, &tm.tm_mday, &tm.tm_hour, &tm.tm_min,
+	    &tm.tm_sec, &l) != 6) {
+		return -1;
+	}
+	tm.tm_year -= 1900;
+	tm.tm_mon--;
+
+	str += l;
+	str += strspn(str, ".0123456789");
+	if (*str == '-' || *str == '+') {
+		int dir = 1, min, hour;
+
+		if (*str++ == '-')
+			dir = -1;
+
+		if (sscanf(str, "%2d:%2d", &hour, &min) != 2)
+			return -1;
+
+		tm.tm_gmtoff = dir * ((hour * 60) + min) * 60;
+	} else if (*str != 'z' && *str != 'Z') {
+		return -1;
+	}
+
+	return mktime(&tm);
+}
+
+/*
+ * Extract details from a RenewalInfo object.
+ * Return zero on failure, non-zero on success.
+ */
+int
+json_parse_ari(struct jsmnn *n, struct renewalinfo *ari)
+{
+	struct jsmnn *window;
+
+	if (n == NULL)
+		return 0;
+
+	window = json_getobj(n, "suggestedWindow");
+	if (window == NULL)
+		return 0;
+
+	ari->start_str = json_getstr(window, "start");
+	if (ari->start_str == NULL)
+		return 0;
+	ari->start = parse_rfc3339_time(ari->start_str);
+	if (ari->start == -1)
+		return 0;
+
+	ari->end_str = json_getstr(window, "end");
+	if (ari->end_str == NULL)
+		return 0;
+	ari->end = parse_rfc3339_time(ari->end_str);
+	if (ari->end == -1)
+		return 0;
+
+	ari->explanation_url = json_getstr(n, "explanationURL");
+	return 1;
+}
+
+void
+json_free_ari(struct renewalinfo *ari)
+{
+	free(ari->start_str);
+	free(ari->end_str);
+	free(ari->explanation_url);
 }
 
 /*
@@ -657,7 +736,7 @@ json_fmt_newacc(const char *contact, const char *eab)
  * Format the "newOrder" resource request
  */
 char *
-json_fmt_neworder(struct domain_c *domain)
+json_fmt_neworder(struct domain_c *domain, const char *ari_ident)
 {
 	int			 c, first;
 	char			*p, *t;
@@ -691,15 +770,29 @@ json_fmt_neworder(struct domain_c *domain)
 		t = p;
 	}
 	if (domain->profile == NULL)
-		c = asprintf(&p, "%s ] }", t);
+		c = asprintf(&p, "%s ]", t);
 	else
-		c = asprintf(&p, "%s ], \"profile\": \"%s\" }", t,
+		c = asprintf(&p, "%s ], \"profile\": \"%s\"", t,
 		    domain->profile);
 	free(t);
 	if (c == -1) {
 		warn("asprintf");
 		p = NULL;
+		goto err;
 	}
+
+	t = p;
+	if (ari_ident == NULL || strlen(ari_ident) == 0)
+		c = asprintf(&p, "%s }", t);
+	else
+		c = asprintf(&p, "%s, \"replaces\": \"%s\" }", t, ari_ident);
+	free(t);
+	if (c == -1) {
+		warn("asprintf");
+		p = NULL;
+		goto err;
+	}
+
 	return p;
 err:
 	free(p);

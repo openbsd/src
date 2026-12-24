@@ -1,4 +1,4 @@
-/*	$Id: netproc.c,v 1.50 2026/12/06 06:16:57 jmatthew Exp $ */
+/*	$Id: netproc.c,v 1.51 2026/12/24 02:11:08 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -26,6 +26,7 @@
 #include <unistd.h>
 #include <tls.h>
 #include <vis.h>
+#include <time.h>
 
 #include "http.h"
 #include "extern.h"
@@ -519,15 +520,19 @@ dochkacc(struct conn *c, const struct capaths *p, const char *contact,
  * Submit a new order for a certificate.
  */
 static int
-doneworder(struct conn *c, struct domain_c *domain, struct order *order,
-    const struct capaths *p)
+doneworder(struct conn *c, struct domain_c *domain, const char *ari_ident,
+    struct order *order, const struct capaths *p)
 {
 	struct jsmnn	*j = NULL;
 	int		 rc = 0;
 	char		*req;
 	long		 lc;
 
-	if ((req = json_fmt_neworder(domain)) == NULL)
+	/* only include ari ident if server supports it */
+	if (p->renewalinfo == NULL)
+		ari_ident = NULL;
+
+	if ((req = json_fmt_neworder(domain, ari_ident)) == NULL)
 		warnx("json_fmt_neworder");
 	else if ((lc = sreq(c, p->neworder, 1, req, &order->uri)) < 0)
 		warnx("%s: bad comm", p->neworder);
@@ -744,6 +749,39 @@ dodirs(struct conn *c, const char *addr, struct capaths *paths)
 }
 
 /*
+ * Look up RFC 9773 ACME Renewal Info from the certificate authority.
+ */
+static int
+doari(struct conn *c, struct capaths *paths, const char *ari_ident,
+    struct renewalinfo *ari)
+{
+	struct jsmnn	*j = NULL;
+	long		 lc;
+	char		*addr;
+	int		 rc = 0;
+
+	if (asprintf(&addr, "%s/%s", paths->renewalinfo, ari_ident) == -1)
+		return 0;
+
+	if ((lc = nreq(c, addr)) < 0)
+		warnx("%s: bad comm", addr);
+	else if (lc != 200)
+		warnx("%s: bad HTTP: %ld", addr, lc);
+	else if ((j = json_parse(c->buf.buf, c->buf.sz)) == NULL)
+		warnx("%s: bad JSON response", addr);
+	else if (!json_parse_ari(j, ari))
+		warnx("%s: bad ARI object", addr);
+	else
+		rc = 1;
+
+	if (rc == 0 || verbose > 1)
+		buf_dump(&c->buf);
+	json_free(j);
+	free(addr);
+	return rc;
+}
+
+/*
  * Communicate with the ACME server.
  * We need the certificate we want to upload and our account key information.
  */
@@ -755,6 +793,7 @@ netproc(int kfd, int afd, int Cfd, int cfd, int dfd, int rfd,
 	int		 rc = 0, retries = 0;
 	size_t		 i;
 	char		*cert = NULL, *thumb = NULL, *error = NULL;
+	char		*ari_ident = NULL;
 	struct conn	 c;
 	struct capaths	 paths;
 	struct order	 order;
@@ -809,14 +848,15 @@ netproc(int kfd, int afd, int Cfd, int cfd, int dfd, int rfd,
 	if ((revoke_resp = readop(rfd, COMM_REVOKE_RESP)) == 0) {
 		rc = 1;
 		goto out;
-	} else if (revoke_resp != REVOKE_EXP && revoke_resp != REVOKE_OK) {
+	} else if (revoke_resp != REVOKE_EXP && revoke_resp != REVOKE_OK &&
+	    revoke_resp != REVOKE_FORCE) {
 		warnx("unknown operation from revokeproc");
 		goto out;
 	}
 
-	/* If our certificate is up-to-date, return now. */
-	if (revoke_resp == REVOKE_OK && key_stat == KEY_READY) {
-		rc = 1;
+	/* revokeproc also sends key identifier for ARI */
+	if ((ari_ident = readstr(rfd, COMM_REVOKE_ARI)) == NULL) {
+		warnx("couldn't read ARI ident from revokeproc");
 		goto out;
 	}
 
@@ -828,6 +868,68 @@ netproc(int kfd, int afd, int Cfd, int cfd, int dfd, int rfd,
 	 */
 	if (!dodirs(&c, authority->api, &paths))
 		goto out;
+
+	/*
+	 * ACME Renewal Info overrides our idea of whether the certificate
+	 * needs renewal, but shouldn't be consulted if the certificate has
+	 * expired or if we're forcing renewal.
+	 */
+	if (!revocate && paths.renewalinfo != NULL && strlen(ari_ident) > 0 &&
+	    (revoke_resp == REVOKE_OK || revoke_resp == REVOKE_EXP)) {
+		struct renewalinfo ari;
+		time_t renew_at;
+
+		/*
+		 * RFC 9773 section 4.2 renewal time algorithm
+		 * We assume renewal is attempted daily.  acme-client can't
+		 * sleep or schedule itself, so steps 4 and 6 don't apply.
+		 */
+
+		/*
+		 * 1. Make a renewalInfo request to get a suggested renewal
+		 *    window.
+		 */
+		if (doari(&c, &paths, ari_ident, &ari)) {
+			dodbg("ARI renewal window: %s to %s", ari.start_str,
+			    ari.end_str);
+
+			/* present the explanation url to the user */
+			if (ari.explanation_url != NULL)
+				warnx("renewal info: %s", ari.explanation_url);
+
+			/*
+			 * 2. Select a uniform random time within the
+			 * suggested window.
+			 */
+			renew_at = ari.start +
+			    arc4random_uniform(ari.end - ari.start);
+
+			/*
+			 * 3. If the selected time is in the past, attempt
+			 *    renewal immediately.
+			 * [step 4 skipped]
+			 * 5. Otherwise, if the selected time is before the
+			 *    next time that the client would wake up
+			 *    normally, attempt renewal immediately.
+			 */
+			if (renew_at < time(NULL) + 86400) {
+				dodbg("selected renewal time is before next "
+				    "run, renewing");
+				revoke_resp = REVOKE_EXP;
+			} else {
+				dodbg("selected renewal time is after next "
+				    "run, not renewing");
+				revoke_resp = REVOKE_OK;
+			}
+
+			json_free_ari(&ari);
+		}
+	}
+
+	if (revoke_resp == REVOKE_OK && key_stat == KEY_READY) {
+		rc = 1;
+		goto out;
+	}
 
 	c.newnonce = paths.newnonce;
 
@@ -855,7 +957,7 @@ netproc(int kfd, int afd, int Cfd, int cfd, int dfd, int rfd,
 
 	memset(&order, 0, sizeof(order));
 
-	if (!doneworder(&c, domain, &order, &paths))
+	if (!doneworder(&c, domain, ari_ident, &order, &paths))
 		goto out;
 
 	chngs = calloc(order.authsz, sizeof(struct chng));
@@ -1010,6 +1112,7 @@ out:
 		for (i = 0; i < order.authsz; i++)
 			json_free_challenge(&chngs[i]);
 	free(chngs);
+	free(ari_ident);
 	json_free_capaths(&paths);
 	return rc;
 }

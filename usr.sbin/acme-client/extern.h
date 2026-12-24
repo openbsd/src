@@ -1,4 +1,4 @@
-/*	$Id: extern.h,v 1.26 2026/12/06 06:16:57 jmatthew Exp $ */
+/*	$Id: extern.h,v 1.27 2026/12/24 02:11:08 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -92,6 +92,7 @@ enum	revokeop {
 	REVOKE_CHECK,
 	REVOKE_EXP,
 	REVOKE_OK,
+	REVOKE_FORCE,
 	REVOKE__MAX
 };
 
@@ -142,6 +143,7 @@ enum	comm {
 	COMM_REVOKE_OP,
 	COMM_REVOKE_CHECK,
 	COMM_REVOKE_RESP,
+	COMM_REVOKE_ARI,
 	COMM__MAX
 };
 
@@ -183,15 +185,25 @@ struct	order {
 	size_t			 authsz;
 };
 
+struct	renewalinfo {
+	char			*start_str;	/* start of renewal window */
+	time_t			 start;
+	char			*end_str;	/* end of renewal window */
+	time_t			 end;
+	char			*explanation_url; /* explanation */
+};
+
 /*
  * This consists of the services offered by the CA.
- * They must all be filled in.
+ * newaccount, newnonce, neworder and revokecert are mandatory.
+ * renewalinfo is optional.
  */
 struct	capaths {
 	char		*newaccount;	/* new acme account */
 	char		*newnonce;	/* new nonce */
 	char		*neworder;	/* order new certificate */
-	char		*revokecert; /* revoke certificate */
+	char		*revokecert;	/* revoke certificate */
+	char		*renewalinfo;	/* renewal info */
 };
 
 struct	jsmnn;
@@ -259,12 +271,14 @@ int		 json_parse_order(struct jsmnn *, struct order *);
 int		 json_parse_upd_order(struct jsmnn *, struct order *);
 void		 json_free_capaths(struct capaths *);
 int		 json_parse_capaths(struct jsmnn *, struct capaths *);
+void		 json_free_ari(struct renewalinfo *);
+int		 json_parse_ari(struct jsmnn *, struct renewalinfo *);
 char		*json_getstr(struct jsmnn *, const char *);
 
 char		*json_fmt_newcert(const char *);
 char		*json_fmt_chkacc(void);
 char		*json_fmt_newacc(const char *, const char *);
-char		*json_fmt_neworder(struct domain_c *);
+char		*json_fmt_neworder(struct domain_c *, const char *);
 char		*json_fmt_jwk_rsa(const char *, const char *);
 char		*json_fmt_jwk_ec(const char *, const char *);
 char		*json_fmt_protected_jwk(const char *, const char *,

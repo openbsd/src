@@ -1,4 +1,4 @@
-.\"	$OpenBSD: acme-client.1,v 1.44 2026/05/22 01:53:10 jmatthew Exp $
+.\"	$OpenBSD: acme-client.1,v 1.45 2026/12/24 02:11:08 jmatthew Exp $
 .\"
 .\" Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: May 22 2026 $
+.Dd $Mdocdate: December 24 2026 $
 .Dt ACME-CLIENT 1
 .Os
 .Sh NAME
@@ -44,9 +44,15 @@ but can be used in any situation where domain name validation is required
 If the certificate already exists and is close to expiry,
 .Nm
 attempts to renew the certificate.
-For certificates with a lifetime of more than 10 days, this is done when
-less than a third of the lifetime remains.
-Otherwise, renewal is done when half the lifetime has expired.
+If the ACME service supports ACME Renewal Information (RFC 9773),
+.Nm
+will attempt renewal if a randomly selected time within the advertised
+renewal window is earlier than the current time or within the next 24 hours.
+Otherwise, the original certificate lifetime is used to determine when the
+renewal will be attempted.
+For values greater than 10 days, renewal will be attempted when less than a
+third of the lifetime remains.
+For values up to 10 days, after half of that time has expired.
 .Pp
 In order to prove that the client has access to the domain,
 a challenge is issued by the signing authority.
@@ -160,6 +166,12 @@ is reloaded:
 .%D March 2019
 .%R RFC 8555
 .%T Automatic Certificate Management Environment (ACME)
+.Re
+.Rs
+.%A A. Gable
+.%D June 2025
+.%R RFC 9773
+.%T ACME Renewal Information (ARI) Extension
 .Re
 .Sh HISTORY
 The

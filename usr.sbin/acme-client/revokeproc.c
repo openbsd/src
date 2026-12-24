@@ -1,4 +1,4 @@
-/*	$Id: revokeproc.c,v 1.31 2026/06/21 19:23:56 tb Exp $ */
+/*	$Id: revokeproc.c,v 1.32 2026/12/24 02:11:08 jmatthew Exp $ */
 /*
  * Copyright (c) 2016 Kristaps Dzonsons <kristaps@bsd.lv>
  *
@@ -82,12 +82,93 @@ X509notbefore(const X509 *x, time_t *notbefore)
 	return 0;
 }
 
+/*
+ * Construct the certificate identifier used for ACME Renewal Information.
+ * This is base64url(AKI keyIdentifier) and base64url(serialNumber) separated
+ * by a period.
+ */
+static char *
+ari_cert_id(X509 *x)
+{
+	AUTHORITY_KEYID *aki = NULL;
+	const ASN1_INTEGER *sn;
+	BIGNUM *bn = NULL;
+	char *b64keyid = NULL, *snbuf = NULL, *b64sn = NULL;
+	char *certid = NULL;
+	const unsigned char *kdata;
+	int klen, snlen;
+
+	sn = X509_get0_serialNumber(x);
+	if (sn == NULL) {
+		warnx("X509_get0_serialNumber");
+		goto out;
+	}
+	bn = ASN1_INTEGER_to_BN(sn, NULL);
+	if (bn == NULL) {
+		warnx("ASN1_INTEGER_to_BN");
+		goto out;
+	}
+
+	aki = X509_get_ext_d2i(x, NID_authority_key_identifier,
+	    NULL, NULL);
+	if (aki == NULL || aki->keyid == NULL) {
+		warnx("X509_get_ext_d2i");
+		goto out;
+	}
+
+	klen = ASN1_STRING_length(aki->keyid);
+	kdata = ASN1_STRING_get0_data(aki->keyid);
+	b64keyid = base64buf_url(kdata, klen);
+	if (b64keyid == NULL) {
+		warnx("malloc");
+		goto out;
+	}
+
+	snlen = BN_num_bytes(bn);
+
+	/* Add space for leading 00 if necessary, see RFC 9773, 4.1 */
+	if (BN_num_bits(bn) % 8 == 0)
+		snlen++;
+
+	snbuf = malloc(snlen + 1);
+	if (snbuf == NULL) {
+		warnx("malloc");
+		goto out;
+	}
+
+	if (BN_bn2binpad(bn, snbuf, snlen) != snlen) {
+		warnx("BN_bn2binpad");
+		goto out;
+	}
+
+	b64sn = base64buf_url(snbuf, snlen);
+	if (b64sn == NULL) {
+		warnx("malloc");
+		goto out;
+	}
+
+	if (asprintf(&certid, "%s.%s", b64keyid, b64sn) == -1) {
+		certid = NULL;
+		goto out;
+	}
+
+ out:
+	BN_free(bn);
+	AUTHORITY_KEYID_free(aki);
+	free(b64keyid);
+	free(snbuf);
+	free(b64sn);
+
+	return certid;
+}
+
 int
 revokeproc(int fd, const char *certfile, int force,
     int revocate, struct domain_c *domain)
 {
 	GENERAL_NAMES			*sans = NULL;
 	char				*der = NULL, *dercp, *der64 = NULL;
+	char				*ari = NULL;
 	int				 rc = 0, cc, sanidx, len, j, k;
 	int				*found_altnames = NULL;
 	FILE				*f = NULL;
@@ -124,14 +205,17 @@ revokeproc(int fd, const char *certfile, int force,
 	 * If we're revoking, however, then that's an error!
 	 * Ignore if the reader isn't reading in either case.
 	 */
+	if (f == NULL) {
+		if (revocate) {
+			warnx("%s: no certificate found", certfile);
+			(void)writeop(fd, COMM_REVOKE_RESP, REVOKE_OK);
+		} else {
+			if (writeop(fd, COMM_REVOKE_RESP, REVOKE_EXP) >= 0)
+				rc = 1;
+		}
 
-	if (f == NULL && revocate) {
-		warnx("%s: no certificate found", certfile);
-		(void)writeop(fd, COMM_REVOKE_RESP, REVOKE_OK);
-		goto out;
-	} else if (f == NULL && !revocate) {
-		if (writeop(fd, COMM_REVOKE_RESP, REVOKE_EXP) >= 0)
-			rc = 1;
+		/* no cert identifier to send to netproc */
+		writestr(fd, COMM_REVOKE_ARI, "");
 		goto out;
 	}
 
@@ -322,6 +406,13 @@ revokeproc(int fd, const char *certfile, int force,
 		if (cc <= 0)
 			goto out;
 
+		/* netproc expects a string for ARI too */
+		cc = writestr(fd, COMM_REVOKE_ARI, "");
+		if (cc == 0)
+			rc = 1;
+		if (cc <= 0)
+			goto out;
+
 		if ((len = i2d_X509(x, NULL)) < 0) {
 			warnx("i2d_X509");
 			goto out;
@@ -358,22 +449,21 @@ revokeproc(int fd, const char *certfile, int force,
 
 	remaining_validity = notafter - time(NULL);
 
-	if (remaining_validity < renew_allow)
-		rop = REVOKE_EXP;
-	else
-		rop = REVOKE_OK;
-
-	if (rop == REVOKE_EXP)
-		dodbg("%s: certificate renewable: %lld days left",
-		    certfile, (long long)(remaining_validity / 24 / 60 / 60));
-	else
-		dodbg("%s: certificate valid: %lld days left",
-		    certfile, (long long)(remaining_validity / 24 / 60 / 60));
-
-	if (rop == REVOKE_OK && force) {
+	if (remaining_validity < 0) {
+		warnx("%s: certificate expired", certfile);
+		rop = REVOKE_FORCE;
+	} else if (force) {
 		warnx("%s: %sforcing renewal", certfile,
 		    force == 2 ? "domain list changed, " : "");
+		rop = REVOKE_FORCE;
+	} else if (remaining_validity < renew_allow) {
+		dodbg("%s: certificate renewable: %lld days left",
+		    certfile, (long long)(remaining_validity / 24 / 60 / 60));
 		rop = REVOKE_EXP;
+	} else {
+		dodbg("%s: certificate valid: %lld days left",
+		    certfile, (long long)(remaining_validity / 24 / 60 / 60));
+		rop = REVOKE_OK;
 	}
 
 	/*
@@ -383,6 +473,15 @@ revokeproc(int fd, const char *certfile, int force,
 
 	if ((cc = writeop(fd, COMM_REVOKE_RESP, rop)) == 0)
 		rc = 1;
+	if (cc <= 0)
+		goto out;
+
+	/* Send ARI certificate id to netproc */
+	ari = ari_cert_id(x);
+	if (ari == NULL)
+		goto out;
+
+	cc = writestr(fd, COMM_REVOKE_ARI, ari);
 	if (cc <= 0)
 		goto out;
 
@@ -407,6 +506,7 @@ out:
 		fclose(f);
 	X509_free(x);
 	GENERAL_NAMES_free(sans);
+	free(ari);
 	free(der);
 	free(found_altnames);
 	free(der64);
