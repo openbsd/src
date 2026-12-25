@@ -1,4 +1,4 @@
-/*	$OpenBSD: spfwalk.c,v 1.25 2026/12/13 22:03:31 op Exp $	*/
+/*	$OpenBSD: spfwalk.c,v 1.26 2026/12/25 19:13:33 op Exp $	*/
 /*
  * Copyright (c) 2017 Gilles Chehade <gilles@poolp.org>
  *
@@ -148,8 +148,9 @@ dispatch_record(struct asr_result *ar, void *arg)
 		goto end;
 
 	unpack_init(&pack, ar->ar_data, ar->ar_datalen);
-	unpack_header(&pack, &h);
-	unpack_query(&pack, &q);
+	if (unpack_header(&pack, &h) == -1 ||
+	    unpack_query(&pack, &q) == -1)
+		goto end;
 
 	for (; h.ancount; h.ancount--) {
 		if (unpack_rr(&pack, &rr) == -1)

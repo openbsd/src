@@ -1,4 +1,4 @@
-/*	$OpenBSD: dns.c,v 1.96 2026/12/13 13:31:29 op Exp $	*/
+/*	$OpenBSD: dns.c,v 1.97 2026/12/25 19:13:33 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -251,8 +251,9 @@ dns_dispatch_mx(struct asr_result *ar, void *arg)
 	}
 
 	unpack_init(&pack, ar->ar_data, ar->ar_datalen);
-	unpack_header(&pack, &h);
-	unpack_query(&pack, &q);
+	if (unpack_header(&pack, &h) == -1 ||
+	    unpack_query(&pack, &q) == -1)
+		h.ancount = 0;
 
 	found = 0;
 	for (; h.ancount; h.ancount--) {
@@ -314,8 +315,9 @@ dns_dispatch_mx_preference(struct asr_result *ar, void *arg)
 	else {
 		error = DNS_ENOTFOUND;
 		unpack_init(&pack, ar->ar_data, ar->ar_datalen);
-		unpack_header(&pack, &h);
-		unpack_query(&pack, &q);
+		if (unpack_header(&pack, &h) == -1 ||
+		    unpack_query(&pack, &q) == -1)
+			h.ancount = 0;
 		for (; h.ancount; h.ancount--) {
 			if (unpack_rr(&pack, &rr) == -1)
 				break;
