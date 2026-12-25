@@ -1,4 +1,4 @@
-/*	$OpenBSD: parser.c,v 1.43 2021/06/14 17:58:15 eric Exp $	*/
+/*	$OpenBSD: parser.c,v 1.44 2026/12/25 15:42:57 op Exp $	*/
 
 /*
  * Copyright (c) 2013 Eric Faurot	<eric@openbsd.org>
@@ -231,36 +231,6 @@ fail:
 	}
 
 	return (-1);
-}
-
-int
-cmd_show_params(int argc, struct parameter *argv)
-{
-	int	i;
-
-	for (i = 0; i < argc; i++) {
-		switch(argv[i].type) {
-		case P_STR:
-			printf(" str:\"%s\"", argv[i].u.u_str);
-			break;
-		case P_INT:
-			printf(" int:%d", argv[i].u.u_int);
-			break;
-		case P_MSGID:
-			printf(" msgid:%08"PRIx32, argv[i].u.u_msgid);
-			break;
-		case P_EVPID:
-			printf(" evpid:%016"PRIx64, argv[i].u.u_evpid);
-			break;
-		case P_ROUTEID:
-			printf(" routeid:%016"PRIx64, argv[i].u.u_routeid);
-			break;
-		default:
-			printf(" ???:%d", argv[i].type);
-		}
-	}
-	printf ("\n");
-	return (1);
 }
 
 static int

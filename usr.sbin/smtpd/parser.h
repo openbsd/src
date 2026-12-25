@@ -1,4 +1,4 @@
-/*	$OpenBSD: parser.h,v 1.29 2014/02/04 15:22:39 eric Exp $	*/
+/*	$OpenBSD: parser.h,v 1.30 2026/12/25 15:42:57 op Exp $	*/
 
 /*
  * Copyright (c) 2013 Eric Faurot	<eric@openbsd.org>
@@ -40,4 +40,3 @@ struct parameter {
 
 int cmd_install(const char *, int (*)(int, struct parameter *));
 int cmd_run(int, char **);
-int cmd_show_params(int argc, struct parameter *argv);
