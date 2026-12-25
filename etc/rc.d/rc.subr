@@ -1,4 +1,4 @@
-#	$OpenBSD: rc.subr,v 1.181 2026/10/10 14:51:10 ajacoutot Exp $
+#	$OpenBSD: rc.subr,v 1.182 2026/12/25 17:45:23 bluhm Exp $
 #
 # Copyright (c) 2010, 2011, 2014-2022 Antoine Jacoutot <ajacoutot@openbsd.org>
 # Copyright (c) 2010, 2011 Ingo Schwarze <schwarze@openbsd.org>
@@ -165,13 +165,12 @@ _rc_sendsig() {
 _rc_wait_for_start() {
 	# catch SIGALRM, it's only needed for the process spawned by rc_start
 	trap : ALRM
-	trap 'exit' TERM
 	while ((SECONDS < daemon_timeout)); do
 		[ X"${rc_bg}" = X"YES" ] && _rc_do rc_check && break
 		sleep .5 & wait
 	done
 	pkill -ALRM -P $$
-	# never exit on our own: rc_cmd() signals us once rc_start returns
+	# never exit on our own: rc_cmd() kills us once rc_start returns
 	while kill -0 $$ 2>/dev/null; do
 		sleep .5 & wait
 	done
@@ -266,8 +265,10 @@ rc_cmd() {
 			# default action
 			trap : ALRM
 			_rc_do rc_start; _ret=$?
-			kill -TERM ${_TIMERSUB}
-			wait ${_TIMERSUB} 2>/dev/null # don't print Terminated
+			# ksh discards a TERM that arrives before the
+			# forked subshell runs, wait would hang; use KILL
+			kill -KILL ${_TIMERSUB}
+			wait ${_TIMERSUB} 2>/dev/null # don't print Killed
 			# XXX for unknown reason, rc_check can fail (e.g. redis)
 			# while it just succeeded in _rc_wait_for_start;
 			# check to cope with failing daemons returning 0
