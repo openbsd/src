@@ -1,4 +1,4 @@
-/* $OpenBSD: x509_lib.c,v 1.26 2026/08/07 23:58:20 kenjiro Exp $ */
+/* $OpenBSD: x509_lib.c,v 1.27 2026/12/25 15:01:01 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project 1999.
  */
@@ -185,13 +185,30 @@ X509V3_EXT_d2i(X509_EXTENSION *ext)
 {
 	const X509V3_EXT_METHOD *method;
 	const unsigned char *p;
+	void *ret = NULL;
 
 	if ((method = X509V3_EXT_get(ext)) == NULL)
 		return NULL;
+
 	p = ext->value->data;
 	if (method->it != NULL)
-		return ASN1_item_d2i(NULL, &p, ext->value->length, method->it);
-	return method->d2i(NULL, &p, ext->value->length);
+		ret = ASN1_item_d2i(NULL, &p, ext->value->length, method->it);
+	else
+		ret = method->d2i(NULL, &p, ext->value->length);
+
+	if (ret == NULL || p != ext->value->data + ext->value->length)
+		goto err;
+
+	return ret;
+
+ err:
+	X509V3error(X509V3_R_ERROR_IN_EXTENSION);
+	if (method->it != NULL)
+		ASN1_item_free(ret, method->it);
+	else
+		method->ext_free(ret);
+
+	return NULL;
 }
 LCRYPTO_ALIAS(X509V3_EXT_d2i);
 

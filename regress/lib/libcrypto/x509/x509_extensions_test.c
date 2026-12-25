@@ -1,4 +1,4 @@
-/*	$OpenBSD: x509_extensions_test.c,v 1.4 2025/12/31 17:04:22 tb Exp $ */
+/*	$OpenBSD: x509_extensions_test.c,v 1.5 2026/12/25 15:01:01 tb Exp $ */
 
 /*
  * Copyright (c) 2024 Theo Buehler <tb@openbsd.org>
@@ -907,6 +907,229 @@ test_x509v3_get_d2i(void)
 	return failed;
 }
 
+static const uint8_t bc_ca_bit_true[] = {
+	0x30, 0x03, 0x01, 0x01, 0xff,	/*   SEQUENCE { BOOLEAN TRUE } */
+};
+
+static const uint8_t bc_ca_bit_false[] = {
+	0x30, 0x00,			/*   SEQUENCE {} */
+};
+
+static const uint8_t bc_ca_with_pathlen[] = {
+	0x30, 0x06,			/* SEQUENCE { */
+	0x01, 0x01, 0xff,		/*   BOOLEAN TRUE */
+	0x02, 0x01, 0x0a,		/*   INTEGER { 10 } } */
+};
+
+/*
+ * Invalid extension: "CAs MUST NOT include the pathLenConstraint field unless
+ * the cA boolean is asserted [...]"
+ */
+static const uint8_t bc_nonca_with_pathlen[] = {
+	0x30, 0x03,			/* SEQUENCE { */
+	0x02, 0x01, 0x0a,		/*   INTEGER { 10 } } */
+};
+
+/* Invalid DER because DEFAULT is FALSE. Parser currently accepts this. */
+static const uint8_t bc_ca_bit_explicit_false[] = {
+	0x30, 0x03, 0x01, 0x01, 0x00,	/* SEQUENCE { BOOLEAN FALSE } */
+};
+
+/* Invalid extension data with trailing garbage. */
+static const uint8_t bc_trailing_garbage[] = {
+	0x30, 0x03, 0x01, 0x01, 0xff,	/* SEQUENCE { BOOLEAN TRUE } */
+	0x30, 0x03, 0x01, 0x01, 0x00,	/* SEQUENCE { BOOLEAN FALSE } */
+};
+
+static int
+test_x509v3_ext_d2i_trailing_garbage(void)
+{
+	ASN1_OCTET_STRING *aos = NULL;
+	X509_EXTENSION *ext = NULL;
+	const ASN1_OBJECT *obj;
+	BASIC_CONSTRAINTS *bc = NULL;
+	int failed = 1;
+
+	if ((aos = ASN1_OCTET_STRING_new()) == NULL) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_new()", __func__);
+		goto err;
+	}
+	if ((ext = X509_EXTENSION_new()) == NULL) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_new()\n", __func__);
+		goto err;
+	}
+
+	if ((obj = OBJ_nid2obj(NID_basic_constraints)) == NULL) {
+		fprintf(stderr, "FAIL: %s: OBJ_nid2obj()\n", __func__);
+		goto err;
+	}
+
+	if (!X509_EXTENSION_set_object(ext, obj)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_object()\n",
+		    __func__);
+		goto err;
+	}
+	if (!X509_EXTENSION_set_critical(ext, 1)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_critical()\n",
+		    __func__);
+		goto err;
+	}
+
+	/*
+	 * Try to decode BasicConstraints with ca bit set
+	 */
+	if (!ASN1_OCTET_STRING_set(aos,
+	    bc_ca_bit_true, sizeof(bc_ca_bit_true))) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_set()\n",
+		    __func__);
+		goto err;
+	}
+	/* Copies aos->data internally. */
+	if (!X509_EXTENSION_set_data(ext, aos)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_data()\n",
+		    __func__);
+		goto err;
+	}
+
+	if ((bc = X509V3_EXT_d2i(ext)) == NULL) {
+		fprintf(stderr, "FAIL: %s: X509V3_EXT_d2i() failed for "
+		    "BasicConstraints with cA bit set\n", __func__);
+		goto err;
+	}
+	BASIC_CONSTRAINTS_free(bc);
+	bc = NULL;
+
+	/*
+	 * Try to decode BasicConstraints with cA bit set to false
+	 */
+	if (!ASN1_OCTET_STRING_set(aos,
+	    bc_ca_bit_false, sizeof(bc_ca_bit_false))) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_set()\n",
+		    __func__);
+		goto err;
+	}
+	/* Copies aos->data internally. */
+	if (!X509_EXTENSION_set_data(ext, aos)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_data()\n",
+		    __func__);
+		goto err;
+	}
+
+	if ((bc = X509V3_EXT_d2i(ext)) == NULL) {
+		fprintf(stderr, "FAIL: %s: X509V3_EXT_d2i() failed for "
+		    "BasicConstraints without cA bit", __func__);
+		goto err;
+	}
+	BASIC_CONSTRAINTS_free(bc);
+	bc = NULL;
+
+	/*
+	 * Try to decode BasicConstraints with ca bit set explicitly to false
+	 */
+	if (!ASN1_OCTET_STRING_set(aos,
+	    bc_ca_bit_explicit_false, sizeof(bc_ca_bit_explicit_false))) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_set()\n",
+		    __func__);
+		goto err;
+	}
+	/* Copies aos->data internally. */
+	if (!X509_EXTENSION_set_data(ext, aos)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_data()\n",
+		    __func__);
+		goto err;
+	}
+
+	if ((bc = X509V3_EXT_d2i(ext)) != NULL) {
+		fprintf(stderr, "XFAIL: %s: X509V3_EXT_d2i() succeeded for "
+		    "BasicConstraints with cA bit false\n", __func__);
+		/* goto err; */
+	}
+	BASIC_CONSTRAINTS_free(bc);
+	bc = NULL;
+
+	/*
+	 * Try to decode BasicConstraints for cA with pathLenConstraint
+	 */
+	if (!ASN1_OCTET_STRING_set(aos,
+	    bc_ca_with_pathlen, sizeof(bc_ca_with_pathlen))) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_set()\n",
+		    __func__);
+		goto err;
+	}
+	/* Copies aos->data internally. */
+	if (!X509_EXTENSION_set_data(ext, aos)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_data()\n",
+		    __func__);
+		goto err;
+	}
+
+	if ((bc = X509V3_EXT_d2i(ext)) == NULL) {
+		fprintf(stderr, "FAIL: %s: X509V3_EXT_d2i() failed for "
+		    "BasicConstraints with cA and pathLen\n", __func__);
+		goto err;
+	}
+	BASIC_CONSTRAINTS_free(bc);
+	bc = NULL;
+
+	/*
+	 * Try to decode BasicConstraints for non-cA with pathLenConstraint
+	 */
+	if (!ASN1_OCTET_STRING_set(aos,
+	    bc_nonca_with_pathlen, sizeof(bc_nonca_with_pathlen))) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_set()\n",
+		    __func__);
+		goto err;
+	}
+	/* Copies aos->data internally. */
+	if (!X509_EXTENSION_set_data(ext, aos)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_data()\n",
+		    __func__);
+		goto err;
+	}
+
+	if ((bc = X509V3_EXT_d2i(ext)) != NULL) {
+		fprintf(stderr, "XFAIL: %s: X509V3_EXT_d2i() succeeded for "
+		    "BasicConstraints with non-cA and pathLen\n", __func__);
+		/* goto err; */
+	}
+	BASIC_CONSTRAINTS_free(bc);
+	bc = NULL;
+
+	/*
+	 * Try to decode BasicConstraints with trailing garbage
+	 */
+	if (!ASN1_OCTET_STRING_set(aos,
+	    bc_trailing_garbage, sizeof(bc_trailing_garbage))) {
+		fprintf(stderr, "FAIL: %s: ASN1_OCTET_STRING_set()\n",
+		    __func__);
+		goto err;
+	}
+	/* Copies aos->data internally. */
+	if (!X509_EXTENSION_set_data(ext, aos)) {
+		fprintf(stderr, "FAIL: %s: X509_EXTENSION_set_data()\n",
+		    __func__);
+		goto err;
+	}
+
+	if ((bc = X509V3_EXT_d2i(ext)) != NULL) {
+		fprintf(stderr, "FAIL: %s: X509V3_EXT_d2i() succeeded "
+		    "for BasicConstraints with trailing garbage\n",
+		    __func__);
+		goto err;
+	}
+	BASIC_CONSTRAINTS_free(bc);
+	bc = NULL;
+
+	failed = 0;
+
+ err:
+	ASN1_OCTET_STRING_free(aos);
+	X509_EXTENSION_free(ext);
+	BASIC_CONSTRAINTS_free(bc);
+
+	return failed;
+}
+
 int
 main(void)
 {
@@ -914,6 +1137,7 @@ main(void)
 
 	failed |= test_x509v3_add1_i2d();
 	failed |= test_x509v3_get_d2i();
+	failed |= test_x509v3_ext_d2i_trailing_garbage();
 
 	return failed;
 }
