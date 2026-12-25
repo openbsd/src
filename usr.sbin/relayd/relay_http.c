@@ -1,4 +1,4 @@
-/*	$OpenBSD: relay_http.c,v 1.113 2026/12/25 16:59:59 rsadowski Exp $	*/
+/*	$OpenBSD: relay_http.c,v 1.114 2026/12/25 17:01:04 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2016 Reyk Floeter <reyk@openbsd.org>
@@ -717,133 +717,143 @@ relay_read_httpchunks(struct bufferevent *bev, void *arg)
 	getmonotime(&con->se_tv_last);
 	cre->timedout = 0;
 
-	size = EVBUFFER_LENGTH(src);
-	log_debug("%s: session %d: size %lu, to read %lld", __func__,
-	    con->se_id, size, cre->toread);
-	if (!size)
-		return;
-	if (relay_spliceadjust(cre) == -1)
-		goto fail;
+	do {
+		size = EVBUFFER_LENGTH(src);
+		log_debug("%s: session %d: size %lu, to read %lld", __func__,
+		    con->se_id, size, cre->toread);
+		if (!size)
+			return;
+		if (relay_spliceadjust(cre) == -1)
+			goto fail;
 
-	if (cre->toread > 0) {
-		/* Read chunk data */
-		if ((off_t)size > cre->toread) {
-			size = cre->toread;
-			if (relay_bufferevent_write_chunk(cre->dst, src,
-			    size) == -1)
-				goto fail;
-			cre->toread = 0;
-		} else {
-			if (relay_bufferevent_write_buffer(cre->dst, src) == -1)
-				goto fail;
-			cre->toread -= size;
+		if (cre->toread > 0) {
+			/* Read chunk data */
+			if ((off_t)size > cre->toread) {
+				size = cre->toread;
+				if (relay_bufferevent_write_chunk(cre->dst,
+				    src, size) == -1)
+					goto fail;
+				cre->toread = 0;
+			} else {
+				if (relay_bufferevent_write_buffer(cre->dst,
+				    src) == -1)
+					goto fail;
+				cre->toread -= size;
+			}
+			log_debug("%s: done, size %lu, to read %lld", __func__,
+			    size, cre->toread);
 		}
-		log_debug("%s: done, size %lu, to read %lld", __func__,
-		    size, cre->toread);
-	}
-	switch (cre->toread) {
-	case TOREAD_HTTP_CHUNK_LENGTH:
-		line = evbuffer_readln(src, &linelen, EVBUFFER_EOL_CRLF);
-		if (line == NULL) {
-			if (EVBUFFER_LENGTH(src) > proto->httpheaderlen) {
+		switch (cre->toread) {
+		case TOREAD_HTTP_CHUNK_LENGTH:
+			line = evbuffer_readln(src, &linelen,
+			    EVBUFFER_EOL_CRLF);
+			if (line == NULL) {
+				if (EVBUFFER_LENGTH(src) >
+				    proto->httpheaderlen) {
+					relay_close(con, "chunk size too long",
+					    1);
+					return;
+				}
+				/* Ignore empty line, continue */
+				bufferevent_enable(bev, EV_READ);
+				return;
+			}
+			if (linelen > proto->httpheaderlen) {
+				free(line);
 				relay_close(con, "chunk size too long", 1);
 				return;
 			}
-			/* Ignore empty line, continue */
-			bufferevent_enable(bev, EV_READ);
-			return;
-		}
-		if (linelen > proto->httpheaderlen) {
-			free(line);
-			relay_close(con, "chunk size too long", 1);
-			return;
-		}
-		if (linelen == 0) {
-			free(line);
-			goto next;
-		}
+			if (linelen == 0) {
+				free(line);
+				break;
+			}
 
-		/*
-		 * Read prepended chunk size in hex without leading +0[Xx].
-		 * The returned signed value must not be negative.
-		 */
-		if (line[0] == '+' || line[0] == '-' ||
-		    (line[0] == '0' && (line[1] == 'x' || line[1] == 'X'))) {
-			/* Reject values like 0xdead and 0XBEEF or +FEED. */
-			ep = line;
-		} else {
-			errno = 0;
-			llval = strtoll(line, &ep, 16);
-		}
-		if (ep == line || *ep != '\0' || llval < 0 ||
-		    (errno == ERANGE && llval == LLONG_MAX)) {
-			free(line);
-			relay_close(con, "invalid chunk size", 1);
-			return;
-		}
+			/*
+			 * Read prepended chunk size in hex without leading +0[Xx].
+			 * The returned signed value must not be negative.
+			 */
+			if (line[0] == '+' || line[0] == '-' ||
+			    (line[0] == '0' &&
+			     (line[1] == 'x' || line[1] == 'X'))) {
+				/* Reject values like 0xdead and 0XBEEF or +FEED. */
+				ep = line;
+			} else {
+				errno = 0;
+				llval = strtoll(line, &ep, 16);
+			}
+			if (ep == line || *ep != '\0' || llval < 0 ||
+			    (errno == ERANGE && llval == LLONG_MAX)) {
+				free(line);
+				relay_close(con, "invalid chunk size", 1);
+				return;
+			}
 
-		if (relay_bufferevent_print(cre->dst, line) == -1 ||
-		    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+			if (relay_bufferevent_print(cre->dst, line) == -1 ||
+			    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+				free(line);
+				goto fail;
+			}
 			free(line);
-			goto fail;
-		}
-		free(line);
 
-		if ((cre->toread = llval) == 0) {
-			log_debug("%s: last chunk", __func__);
-			cre->toread = TOREAD_HTTP_CHUNK_TRAILER;
-		}
-		break;
-	case TOREAD_HTTP_CHUNK_TRAILER:
-		/* Last chunk is 0 bytes followed by trailer and empty line */
-		line = evbuffer_readln(src, &linelen, EVBUFFER_EOL_CRLF);
-		if (line == NULL) {
-			if (EVBUFFER_LENGTH(src) >
-			    proto->httpheaderlen - cre->headerlen) {
+			if ((cre->toread = llval) == 0) {
+				log_debug("%s: last chunk", __func__);
+				cre->toread = TOREAD_HTTP_CHUNK_TRAILER;
+			}
+			break;
+		case TOREAD_HTTP_CHUNK_TRAILER:
+			/* Last chunk is 0 bytes followed by trailer and empty line */
+			line = evbuffer_readln(src, &linelen,
+			    EVBUFFER_EOL_CRLF);
+			if (line == NULL) {
+				if (EVBUFFER_LENGTH(src) >
+				    proto->httpheaderlen - cre->headerlen) {
+					relay_close(con,
+					    "chunk trailer too long", 1);
+					return;
+				}
+				/* Ignore empty line, continue */
+				bufferevent_enable(bev, EV_READ);
+				return;
+			}
+			if (linelen > proto->httpheaderlen - cre->headerlen) {
+				free(line);
 				relay_close(con, "chunk trailer too long", 1);
 				return;
 			}
-			/* Ignore empty line, continue */
-			bufferevent_enable(bev, EV_READ);
-			return;
-		}
-		if (linelen > proto->httpheaderlen - cre->headerlen) {
+			cre->headerlen += linelen;
+			if (relay_bufferevent_print(cre->dst, line) == -1 ||
+			    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+				free(line);
+				goto fail;
+			}
+			if (linelen == 0) {
+				/* Switch to HTTP header mode */
+				cre->headerlen = 0;
+				cre->toread = TOREAD_HTTP_HEADER;
+				bev->readcb = relay_read_http;
+			}
 			free(line);
-			relay_close(con, "chunk trailer too long", 1);
-			return;
-		}
-		cre->headerlen += linelen;
-		if (relay_bufferevent_print(cre->dst, line) == -1 ||
-		    relay_bufferevent_print(cre->dst, "\r\n") == -1) {
+			break;
+		case 0:
+			/* Chunk is terminated by an empty newline */
+			line = evbuffer_readln(src, &linelen,
+			    EVBUFFER_EOL_CRLF);
 			free(line);
-			goto fail;
+			if (relay_bufferevent_print(cre->dst, "\r\n") == -1)
+				goto fail;
+			cre->toread = TOREAD_HTTP_CHUNK_LENGTH;
+			break;
 		}
-		if (linelen == 0) {
-			/* Switch to HTTP header mode */
-			cre->headerlen = 0;
-			cre->toread = TOREAD_HTTP_HEADER;
-			bev->readcb = relay_read_http;
-		}
-		free(line);
-		break;
-	case 0:
-		/* Chunk is terminated by an empty newline */
-		line = evbuffer_readln(src, &linelen, EVBUFFER_EOL_CRLF);
-		free(line);
-		if (relay_bufferevent_print(cre->dst, "\r\n") == -1)
-			goto fail;
-		cre->toread = TOREAD_HTTP_CHUNK_LENGTH;
-		break;
-	}
 
- next:
-	if (relay_session_done(con, "last http chunk read (done)"))
-		return;
-	bufferevent_enable(bev, EV_READ);
+		if (relay_session_done(con, "last http chunk read (done)"))
+			return;
+		bufferevent_enable(bev, EV_READ);
 
-	if (cre->dst->bev && EVBUFFER_LENGTH(EVBUFFER_OUTPUT(cre->dst->bev)) >
-	    (size_t)RELAY_MAX_PREFETCH * proto->tcpbufsiz)
-		bufferevent_disable(cre->bev, EV_READ);
+		if (cre->dst->bev &&
+		    EVBUFFER_LENGTH(EVBUFFER_OUTPUT(cre->dst->bev)) >
+		    (size_t)RELAY_MAX_PREFETCH * proto->tcpbufsiz)
+			bufferevent_disable(cre->bev, EV_READ);
+	} while (EVBUFFER_LENGTH(src) && bev->readcb == relay_read_httpchunks);
 
 	if (EVBUFFER_LENGTH(src))
 		bev->readcb(bev, arg);
