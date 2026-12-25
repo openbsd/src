@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_session.c,v 1.459 2026/12/25 21:15:13 op Exp $	*/
+/*	$OpenBSD: smtp_session.c,v 1.460 2026/12/25 21:16:28 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -33,7 +33,13 @@
 #include "log.h"
 #include "rfc5322.h"
 
+/*
+ * Purposefully less than IOBUF_MAX because we
+ * need to append some framing before sending
+ * a line to the filters.
+ */
 #define	SMTP_LINE_MAX			32768
+
 #define	DATA_HIWAT			65535
 #define	APPEND_DOMAIN_BUFFER_SIZE	SMTP_LINE_MAX
 
