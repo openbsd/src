@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_proto.c,v 1.114 2026/12/06 14:53:06 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_proto.c,v 1.115 2026/12/25 22:16:04 stsp Exp $	*/
 /*	$NetBSD: ieee80211_proto.c,v 1.8 2004/04/30 23:58:20 dyoung Exp $	*/
 
 /*-
@@ -1008,6 +1008,13 @@ ieee80211_auth_open(struct ieee80211com *ic, const struct ieee80211_frame *wh,
 			return;
 		}
 		if (ic->ic_flags & IEEE80211_F_RSNON) {
+			if (ic->ic_rsnakms == IEEE80211_AKM_SAE) {
+				ic->ic_stats.is_rx_bad_auth++;
+				DPRINTF(("discard open auth from %s; "
+				    "SAE required\n",
+				    ether_sprintf((u_int8_t *)wh->i_addr2)));
+				return;
+			}
 			/* XXX not here! */
 			ic->ic_bss->ni_flags &= ~IEEE80211_NODE_TXRXPROT;
 			ic->ic_bss->ni_flags &= ~IEEE80211_NODE_RXMGMTPROT;
