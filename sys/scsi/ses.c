@@ -1,4 +1,4 @@
-/*	$OpenBSD: ses.c,v 1.64 2021/10/24 16:57:30 mpi Exp $ */
+/*	$OpenBSD: ses.c,v 1.65 2026/12/25 01:27:31 krw Exp $ */
 
 /*
  * Copyright (c) 2005 David Gwynne <dlg@openbsd.org>
@@ -206,6 +206,7 @@ ses_attach(struct device *parent, struct device *self, void *aux)
 	    ) {
 		dma_free(sc->sc_buf, sc->sc_buflen);
 		sc->sc_buf = NULL;
+		sc->sc_buflen = 0;
 	}
 }
 
@@ -243,8 +244,11 @@ ses_detach(struct device *self, int flags)
 		}
 	}
 
-	if (sc->sc_buf != NULL)
+	if (sc->sc_buf != NULL) {
 		dma_free(sc->sc_buf, sc->sc_buflen);
+		sc->sc_buf = NULL;
+		sc->sc_buflen = 0;
+	}
 
 	rw_exit_write(&sc->sc_lock);
 
@@ -346,6 +350,7 @@ ses_read_config(struct ses_softc *sc)
 	sc->sc_buflen = SES_STAT_LEN(ntypes, nelems);
 	sc->sc_buf = dma_alloc(sc->sc_buflen, PR_NOWAIT);
 	if (sc->sc_buf == NULL) {
+		sc->sc_buflen = 0;
 		error = 1;
 		goto done;
 	}
@@ -353,6 +358,8 @@ ses_read_config(struct ses_softc *sc)
 	/* Get the status page and then use it to generate a list of sensors. */
 	if (ses_make_sensors(sc, tdlist, ntypes) != 0) {
 		dma_free(sc->sc_buf, sc->sc_buflen);
+		sc->sc_buf = NULL;
+		sc->sc_buflen = 0;
 		error = 1;
 		goto done;
 	}
@@ -369,6 +376,9 @@ ses_read_status(struct ses_softc *sc)
 	struct ses_scsi_diag		*cmd;
 	struct scsi_xfer		*xs;
 	int				 error, flags = 0;
+
+	if (sc->sc_buf == NULL || sc->sc_buflen == 0)
+		return 1;
 
 	if (cold)
 		SET(flags, SCSI_AUTOCONF);
