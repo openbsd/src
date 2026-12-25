@@ -1,4 +1,4 @@
-/*	$OpenBSD: config.c,v 1.59 2026/11/08 14:04:49 op Exp $	*/
+/*	$OpenBSD: config.c,v 1.60 2026/12/25 15:33:17 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Pierre-Yves Ritschard <pyr@openbsd.org>
@@ -74,7 +74,6 @@ config_default(void)
 	conf->sc_listeners = calloc(1, sizeof(*conf->sc_listeners));
 	conf->sc_ca_dict = calloc(1, sizeof(*conf->sc_ca_dict));
 	conf->sc_pki_dict = calloc(1, sizeof(*conf->sc_pki_dict));
-	conf->sc_ssl_dict = calloc(1, sizeof(*conf->sc_ssl_dict));
 	conf->sc_limits_dict = calloc(1, sizeof(*conf->sc_limits_dict));
 	conf->sc_mda_wrappers = calloc(1, sizeof(*conf->sc_mda_wrappers));
 	conf->sc_filter_processes_dict = calloc(1, sizeof(*conf->sc_filter_processes_dict));
@@ -88,7 +87,6 @@ config_default(void)
 	    conf->sc_listeners == NULL		||
 	    conf->sc_ca_dict == NULL		||
 	    conf->sc_pki_dict == NULL		||
-	    conf->sc_ssl_dict == NULL		||
 	    conf->sc_limits_dict == NULL        ||
 	    conf->sc_mda_wrappers == NULL	||
 	    conf->sc_filter_processes_dict == NULL	||
@@ -101,7 +99,6 @@ config_default(void)
 	dict_init(conf->sc_mda_wrappers);
 	dict_init(conf->sc_ca_dict);
 	dict_init(conf->sc_pki_dict);
-	dict_init(conf->sc_ssl_dict);
 	dict_init(conf->sc_tables_dict);
 	dict_init(conf->sc_limits_dict);
 	dict_init(conf->sc_filter_processes_dict);
@@ -140,7 +137,6 @@ error:
 	free(conf->sc_listeners);
 	free(conf->sc_ca_dict);
 	free(conf->sc_pki_dict);
-	free(conf->sc_ssl_dict);
 	free(conf->sc_limits_dict);
 	free(conf->sc_mda_wrappers);
 	free(conf->sc_filter_processes_dict);

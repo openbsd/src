@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpd.h,v 1.701 2026/12/25 15:16:22 op Exp $	*/
+/*	$OpenBSD: smtpd.h,v 1.702 2026/12/25 15:33:17 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -616,7 +616,6 @@ struct smtpd {
 
 	struct dict			       *sc_ca_dict;
 	struct dict			       *sc_pki_dict;
-	struct dict			       *sc_ssl_dict;
 
 	struct dict			       *sc_tables_dict;		/* keyed lookup	*/
 
