@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.203 2026/12/24 03:42:46 gnezdo Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.204 2026/12/25 05:06:40 chris Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -264,9 +264,6 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 				}
 			}
 
-			fs->fs_contigdirs = malloc((u_long)fs->fs_ncg,
-			     M_UFSMNT, M_WAITOK|M_ZERO);
-
 			ronly = 0;
 		}
 		if (args == NULL)
@@ -376,14 +373,27 @@ success:
 	if (path && (mp->mnt_flag & MNT_UPDATE)) {
 		/* Update clean flag after changing read-onlyness. */
 		fs = ump->um_fs;
-		if (ronly != fs->fs_ronly) {
-			fs->fs_ronly = ronly;
-			fs->fs_clean = ronly &&
-			    (fs->fs_flags & FS_UNCLEAN) == 0 ? 1 : 0;
-			if (ronly)
+		if (!ronly && fs->fs_ronly) {
+			u_int8_t *dirs;
+
+			dirs = malloc(fs->fs_ncg, M_UFSMNT, M_WAITOK | M_ZERO);
+			error = ffs_sbwrite(ump, MNT_WAIT, 1);
+			if (error) {
+				free(dirs, M_UFSMNT, fs->fs_ncg);
+				return (error);
+			}
+			fs->fs_contigdirs = dirs;
+			fs->fs_clean = 0;
+			fs->fs_ronly = 0;
+		} else {
+			if (ronly && !fs->fs_ronly) {
+				fs->fs_ronly = 1;
+				fs->fs_clean = (fs->fs_flags & FS_UNCLEAN) == 0;
 				free(fs->fs_contigdirs, M_UFSMNT, fs->fs_ncg);
+				fs->fs_contigdirs = NULL;
+			}
+			ffs_sbupdate(ump, MNT_WAIT);
 		}
-		ffs_sbupdate(ump, MNT_WAIT);
 #if 0
 		if (ronly) {
 			int force = 0;
@@ -1418,9 +1428,12 @@ ffs_sbwrite(struct ufsmount *mp, int waitfor, int markdirty)
 	memcpy(bp->b_data, fs, fs->fs_sbsize);
 	/* Restore compatibility to old file systems.		   XXX */
 	dfs = (struct fs *)bp->b_data;				/* XXX */
-	/* Commit the marker even on an asynchronous mount. */
-	if (markdirty)
+	if (markdirty) {
+		/* Commit the marker even on an asynchronous mount. */
 		bp->b_flags |= B_NOCACHE;
+		dfs->fs_ronly = 0;
+		dfs->fs_clean = 0;
+	}
 	if (fs->fs_postblformat == FS_42POSTBLFMT)		/* XXX */
 		dfs->fs_nrpos = -1;				/* XXX */
 	if (fs->fs_inodefmt < FS_44INODEFMT) {			/* XXX */
