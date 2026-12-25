@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp.h,v 1.5 2024/06/02 23:26:39 jsg Exp $	*/
+/*	$OpenBSD: smtp.h,v 1.6 2026/12/25 15:45:06 op Exp $	*/
 
 /*
  * Copyright (c) 2018 Eric Faurot <eric@openbsd.org>
@@ -20,10 +20,6 @@
 #define TLS_YES		1
 #define TLS_FORCE	2
 #define TLS_SMTPS	3
-
-#define CERT_OK		0
-#define CERT_UNKNOWN	1
-#define CERT_INVALID	2
 
 #define FAIL_INTERNAL	1	/* malloc, etc. (check errno)  */
 #define FAIL_CONN	2	/* disconnect, timeout... (check errno) */
@@ -81,7 +77,6 @@ struct smtp_client;
 
 /* smtp_client.c */
 struct smtp_client *smtp_connect(const struct smtp_params *, void *);
-void smtp_cert_verified(struct smtp_client *, int);
 void smtp_set_tls(struct smtp_client *, void *);
 void smtp_quit(struct smtp_client *);
 void smtp_sendmail(struct smtp_client *, struct smtp_mail *);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_client.c,v 1.17 2022/12/28 21:30:18 jmc Exp $	*/
+/*	$OpenBSD: smtp_client.c,v 1.18 2026/12/25 15:45:06 op Exp $	*/
 
 /*
  * Copyright (c) 2018 Eric Faurot <eric@openbsd.org>
@@ -64,7 +64,6 @@ enum {
 #define base64_decode	__b64_pton
 
 #define FLAG_TLS		0x01
-#define FLAG_TLS_VERIFIED	0x02
 
 #define SMTP_EXT_STARTTLS	0x01
 #define SMTP_EXT_PIPELINING	0x02
@@ -157,30 +156,6 @@ smtp_connect(const struct smtp_params *params, void *tag)
 	}
 
 	return proto;
-}
-
-void
-smtp_cert_verified(struct smtp_client *proto, int verified)
-{
-	if (verified == CERT_OK)
-		proto->flags |= FLAG_TLS_VERIFIED;
-
-	else if (proto->params.tls_verify) {
-		errno = EAUTH;
-		smtp_client_abort(proto, FAIL_CONN,
-		    "Invalid server certificate");
-		return;
-	}
-
-	io_resume(proto->io, IO_IN);
-
-	if (proto->state == STATE_INIT)
-		smtp_client_state(proto, STATE_BANNER);
-	else {
-		/* Clear extensions before re-issueing an EHLO command. */
-		proto->ext = 0;
-		smtp_client_state(proto, STATE_EHLO);
-	}
 }
 
 void
