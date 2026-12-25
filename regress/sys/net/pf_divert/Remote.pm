@@ -1,6 +1,6 @@
-#	$OpenBSD: Remote.pm,v 1.10 2017/12/18 17:01:27 bluhm Exp $
+#	$OpenBSD: Remote.pm,v 1.11 2026/12/25 17:35:41 bluhm Exp $
 
-# Copyright (c) 2010-2014 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
 # purpose with or without fee is hereby granted, provided that the above
@@ -116,7 +116,7 @@ sub child {
 
 	print STDERR $self->{up}, "\n";
 	my @sshopts = $ENV{SSH_OPTIONS} ? split(' ', $ENV{SSH_OPTIONS}) : ();
-	my @sudo = $ENV{SUDO} ? ($ENV{SUDO}, "SUDO=$ENV{SUDO}") : ();
+	my @sudo = $ENV{SUDO} ? ($ENV{SUDO}, "env", "SUDO=$ENV{SUDO}") : ();
 	my @ktrace = $ENV{KTRACE} ? "KTRACE=$ENV{KTRACE}" : ();
 	my $dir = dirname($0);
 	$dir = getcwd() if ! $dir || $dir eq ".";

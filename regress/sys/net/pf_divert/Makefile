@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.24 2021/12/12 21:16:53 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.25 2026/12/25 17:35:41 bluhm Exp $
 
 # The following ports must be installed for the regression tests:
 # p5-Socket6		Perl defines relating to AF_INET6 sockets
@@ -87,7 +87,8 @@ TARGETS ?=		\
 	inet-reuse-rip-reply-to-reply inet6-reuse-rip-reply-to-reply \
 	inet-reuse-rip-reply-to-reply-to inet6-reuse-rip-reply-to-reply-to \
 	inet-args-udp-packet-in inet6-args-udp-packet-in \
-	inet-args-udp-packet-out inet6-args-udp-packet-out
+	inet-args-udp-packet-out inet6-args-udp-packet-out \
+	inet-args-tcp-to-keepalive inet6-args-tcp-to-keepalive
 REGRESS_TARGETS =	${TARGETS:S/^/run-/}
 CLEANFILES +=		*.log *.port *.ktrace ktrace.out stamp-*
 
@@ -134,16 +135,24 @@ run-${inet}-reuse-rip-to-reply-to:
 
 .for a in ${ARGS}
 run-${inet}-${a:R}: ${a}
-.if ${@:M*-packet-*}
-	time ${SUDO} SUDO=${SUDO} KTRACE=${KTRACE} \
+.if "${a:M*-keepalive*}" != ""
+	ssh ${REMOTE_SSH} ${SUDO} sysctl \
+	    net.inet.tcp.keepidle=3 net.inet.tcp.keepintvl=1
+.endif
+.if "${a:M*-packet-*}" != ""
+	time ${SUDO} env SUDO=${SUDO} KTRACE=${KTRACE} \
 	    perl ${PERLINC} ${PERLPATH}remote.pl -f ${inet} \
 	    ${LOCAL_${addr}} ${REMOTE_${addr}} ${REMOTE_SSH} \
 	    ${PERLPATH}${a}
 .else
-	time ${SUDO} SUDO=${SUDO} KTRACE=${KTRACE} \
+	time ${SUDO} env SUDO=${SUDO} KTRACE=${KTRACE} \
 	    perl ${PERLINC} ${PERLPATH}remote.pl -f ${inet} \
 	    ${LOCAL_${addr}} ${FAKE_${addr}} ${REMOTE_SSH} \
 	    ${PERLPATH}${a}
+.endif
+.if "${a:M*-keepalive*}" != ""
+	ssh ${REMOTE_SSH} ${SUDO} sysctl \
+	    net.inet.tcp.keepidle=7200 net.inet.tcp.keepintvl=75
 .endif
 .endfor
 
@@ -163,7 +172,7 @@ STATE_EXIST_rip_reply-to =	!
 
 run-${inet}-reuse-${proto}-${first}-${second}:
 	# create state with ${first} divert rule
-	time ${SUDO} SUDO=${SUDO} KTRACE=${KTRACE} \
+	time ${SUDO} env SUDO=${SUDO} KTRACE=${KTRACE} \
 	    perl ${PERLINC} ${PERLPATH}remote.pl -f ${inet} \
 	    ${LOCAL_${addr}} ${FAKE_${addr}} ${REMOTE_SSH} \
 	    ${PERLPATH}args-${proto}-${first}.pl
@@ -211,7 +220,7 @@ run-${inet}-reuse-${proto}-${first}-${second}:
 	ssh ${REMOTE_SSH} ${SUDO} pfctl -ss | ${STATE_EXIST_${proto}_${first}} \
 	    egrep ' (tcp|udp|254) ${FAKE_${addr}}[][0-9:]* .. ${LOCAL_${addr}}[][0-9:]* '
 	# create state again with ${second} divert rule
-	time ${SUDO} SUDO=${SUDO} KTRACE=${KTRACE} \
+	time ${SUDO} env SUDO=${SUDO} KTRACE=${KTRACE} \
 	    perl ${PERLINC} ${PERLPATH}remote.pl ${inet} \
 	    ${LOCAL_${addr}} ${FAKE_${addr}} ${REMOTE_SSH} \
 	    `cat client.port` `cat server.port` \
@@ -241,7 +250,12 @@ run-${inet}-reuse-${proto}-${first}-${second}:
 .endfor
 .endfor
 
-.PHONY: syntax check-setup
+REGRESS_CLEANUP +=	cleanup-keepalive
+cleanup-keepalive:
+	ssh ${REMOTE_SSH} ${SUDO} sysctl \
+	    net.inet.tcp.keepidle=7200 net.inet.tcp.keepintvl=75
+
+.PHONY: syntax check-setup cleanup-keepalive
 
 # make perl syntax check for all args files
 syntax: stamp-syntax

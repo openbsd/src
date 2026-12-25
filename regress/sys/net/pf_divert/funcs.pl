@@ -1,6 +1,6 @@
-#	$OpenBSD: funcs.pl,v 1.6 2017/08/15 04:11:20 bluhm Exp $
+#	$OpenBSD: funcs.pl,v 1.7 2026/12/25 17:35:41 bluhm Exp $
 
-# Copyright (c) 2010-2015 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
 # purpose with or without fee is hereby granted, provided that the above
@@ -33,6 +33,27 @@ sub write_read_stream {
 
 	my $in = <STDIN>;
 	print STDERR "<<< $in";
+}
+
+sub write_read_idle_stream {
+	my $self = shift;
+
+	foreach my $idle (0, $self->{idle}) {
+		if ($idle) {
+			print STDERR "idle $idle seconds\n";
+			sleep($idle);
+		}
+
+		my $out = ref($self). "\n";
+		print $out;
+		IO::Handle::flush(\*STDOUT)
+		    or die ref($self), " write stream failed: $!";
+		print STDERR ">>> $out";
+
+		defined(my $in = <STDIN>)
+		    or die ref($self), " read stream failed: $!";
+		print STDERR "<<< $in";
+	}
 }
 
 sub write_datagram {

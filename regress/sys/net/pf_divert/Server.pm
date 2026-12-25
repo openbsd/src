@@ -1,6 +1,6 @@
-#	$OpenBSD: Server.pm,v 1.6 2021/12/12 21:16:53 bluhm Exp $
+#	$OpenBSD: Server.pm,v 1.7 2026/12/25 17:35:41 bluhm Exp $
 
-# Copyright (c) 2010-2017 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
 # purpose with or without fee is hereby granted, provided that the above
@@ -66,6 +66,10 @@ sub new {
 		setsockopt($ls, SOL_SOCKET, SO_RCVBUF,
 		    pack('i', $self->{rcvbuf}))
 		    or die ref($self), " set rcvbuf listen failed: $!";
+	}
+	if ($self->{keepalive}) {
+		setsockopt($ls, SOL_SOCKET, SO_KEEPALIVE, pack('i', 1))
+		    or die ref($self), " set keepalive listen failed: $!";
 	}
 	if ($self->{protocol} eq "tcp") {
 		setsockopt($ls, IPPROTO_TCP, TCP_NODELAY, pack('i', 1))
