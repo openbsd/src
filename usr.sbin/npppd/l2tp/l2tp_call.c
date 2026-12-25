@@ -1,4 +1,4 @@
-/*	$OpenBSD: l2tp_call.c,v 1.20 2021/03/29 03:54:39 yasuoka Exp $	*/
+/*	$OpenBSD: l2tp_call.c,v 1.21 2026/12/25 15:50:06 denis Exp $	*/
 
 /*-
  * Copyright (c) 2009 Internet Initiative Japan Inc.
@@ -25,7 +25,7 @@
  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
  * SUCH DAMAGE.
  */
-/* $Id: l2tp_call.c,v 1.20 2021/03/29 03:54:39 yasuoka Exp $ */
+/* $Id: l2tp_call.c,v 1.21 2026/12/25 15:50:06 denis Exp $ */
 /**@file L2TP LNS call */
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -183,8 +183,10 @@ l2tp_call_recv_packet(l2tp_ctrl *ctrl, l2tp_call *_this, int mestype,
 		}
 		l2tp_call_init(_this, ctrl);
 
-		if (l2tp_call_recv_ICRQ(_this, pkt, pktlen) != 0)
+		if (l2tp_call_recv_ICRQ(_this, pkt, pktlen) != 0) {
+			l2tp_call_destroy(_this, 0);
 			return 1;
+		}
 
 		len = slist_length(&ctrl->call_list);
 		session_id = _this->id;
