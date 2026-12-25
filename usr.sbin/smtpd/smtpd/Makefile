@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.117 2026/10/09 00:49:50 deraadt Exp $
+#	$OpenBSD: Makefile,v 1.118 2026/12/25 15:08:52 op Exp $
 
 .PATH:		${.CURDIR}/..
 
@@ -7,8 +7,8 @@ RELINK=		"./${PROG} -V > /dev/null"
 BINDIR=		/usr/sbin
 BINMODE?=	511
 
-SRCS=	aliases.c bounce.c ca.c compress_backend.c config.c control.c \
-	crypto.c dict.c dns.c unpack_dns.c envelope.c esc.c expand.c \
+SRCS=	aliases.c bounce.c ca.c ca_engine.c compress_backend.c config.c \
+	control.c crypto.c dict.c dns.c unpack_dns.c envelope.c esc.c expand.c \
 	forward.c iobuf.c ioev.c limit.c lka.c lka_filter.c \
 	lka_session.c log.c mailaddr.c mda.c mda_mbox.c mda_unpriv.c \
 	mda_variables.c mproc.c mta.c mta_session.c parse.y \
