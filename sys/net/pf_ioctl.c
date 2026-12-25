@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf_ioctl.c,v 1.442 2026/12/14 08:04:29 sashan Exp $ */
+/*	$OpenBSD: pf_ioctl.c,v 1.443 2026/12/25 23:41:59 sashan Exp $ */
 
 /*
  * Copyright (c) 2001 Daniel Hartmeier
@@ -2844,7 +2844,7 @@ getrule_unlock:
 		break;
 
 	case DIOCGETSTATUS:
-		error = pf_status_read((struct pf_status *)addr);
+		pf_status_read((struct pf_status *)addr);
 		break;
 
 	case DIOCSETSTATUSIF: {
@@ -4210,11 +4210,8 @@ int
 pf_sysctl(void *oldp, size_t *oldlenp, void *newp, size_t newlen)
 {
 	struct pf_status	pfs;
-	int error;
 
-	error = pf_status_read(&pfs);
-	if (error)
-		return (ENOENT);
+	pf_status_read(&pfs);
 	return sysctl_rdstruct(oldp, oldlenp, newp, &pfs, sizeof(pfs));
 }
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf.c,v 1.1256 2026/11/27 18:39:22 gnezdo Exp $ */
+/*	$OpenBSD: pf.c,v 1.1257 2026/12/25 23:41:58 sashan Exp $ */
 
 /*
  * Copyright (c) 2001 Daniel Hartmeier
@@ -9227,14 +9227,11 @@ pf_status_clear(void)
 	counters_zero(pf_status_fcounters, FCNT_MAX);
 }
 
-int
+void
 pf_status_read(struct pf_status *pfs)
 {
 	uint64_t scratch[FCNT_MAX];
 
-	if (strnlen(pfs->ifname, sizeof(pfs->ifname)) >=
-	    sizeof(pfs->ifname))
-		return ENAMETOOLONG;
 	NET_LOCK();
 	PF_LOCK();
 	PF_FRAG_LOCK();
@@ -9245,5 +9242,4 @@ pf_status_read(struct pf_status *pfs)
 	NET_UNLOCK();
 
 	counters_read(pf_status_fcounters, pfs->fcounters, FCNT_MAX, scratch);
-	return 0;
 }
