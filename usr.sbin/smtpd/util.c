@@ -1,4 +1,4 @@
-/*	$OpenBSD: util.c,v 1.164 2026/12/06 13:56:13 op Exp $	*/
+/*	$OpenBSD: util.c,v 1.165 2026/12/25 15:36:26 op Exp $	*/
 
 /*
  * Copyright (c) 2000,2001 Markus Friedl.  All rights reserved.
@@ -333,28 +333,6 @@ mktmpfile(void)
 }
 
 
-/* Close file, signifying temporary error condition (if any) to the caller. */
-int
-safe_fclose(FILE *fp)
-{
-	if (ferror(fp)) {
-		fclose(fp);
-		return 0;
-	}
-	if (fflush(fp)) {
-		fclose(fp);
-		if (errno == ENOSPC)
-			return 0;
-		fatal("safe_fclose: fflush");
-	}
-	if (fsync(fileno(fp)))
-		fatal("safe_fclose: fsync");
-	if (fclose(fp))
-		fatal("safe_fclose: fclose");
-
-	return 1;
-}
-
 int
 hostname_match(const char *hostname, const char *pattern)
 {
@@ -471,46 +449,6 @@ valid_domainpart(const char *s)
 		return 0;
 
 	return res_hnok(s);
-}
-
-#define LABELCHR(c) ((c) == '-' || (c) == '_' || isalpha((unsigned char)(c)) || isdigit((unsigned char)(c)))
-#define LABELMAX 63
-#define DNAMEMAX 253
-
-int
-valid_domainname(const char *str)
-{
-	const char *label, *s;
-
-	/*
-	 * Expect a sequence of dot-separated labels, possibly with a trailing
-	 * dot. The empty string is rejected, as well a single dot.
-	 */
-	for (s = str; *s; s++) {
-
-		/* Start of a new label. */
-		label = s;
-		while (LABELCHR(*s))
-			s++;
-
-		/* Must have at least one char and at most LABELMAX. */
-		if (s == label || s - label > LABELMAX)
-			return 0;
-
-		/* If last label, stop here. */
-		if (*s == '\0')
-			break;
-
-		/* Expect a dot as label separator or last char. */
-		if (*s != '.')
-			return 0;
-	}
-
-	/* Must have at leat one label and no more than DNAMEMAX chars. */
-	if (s == str || s - str > DNAMEMAX)
-		return 0;
-
-	return 1;
 }
 
 int
@@ -689,19 +627,6 @@ generate_uid(void)
 		;
 
 	return (uid);
-}
-
-int
-session_socket_error(int fd)
-{
-	int		error;
-	socklen_t	len;
-
-	len = sizeof(error);
-	if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &len) == -1)
-		fatal("session_socket_error: getsockopt");
-
-	return (error);
 }
 
 const char *

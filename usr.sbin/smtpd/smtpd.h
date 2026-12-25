@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpd.h,v 1.703 2026/12/25 15:34:20 op Exp $	*/
+/*	$OpenBSD: smtpd.h,v 1.704 2026/12/25 15:36:26 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -1688,12 +1688,10 @@ void addargs(arglist *, char *, ...)
 	__attribute__((format(printf, 2, 3)));
 int bsnprintf(char *, size_t, const char *, ...)
 	__attribute__((format (printf, 3, 4)));
-int safe_fclose(FILE *);
 int hostname_match(const char *, const char *);
 int mailaddr_match(const struct mailaddr *, const struct mailaddr *);
 int valid_localpart(const char *);
 int valid_domainpart(const char *);
-int valid_domainname(const char *);
 int valid_smtp_response(const char *);
 int valid_xtext(const char *);
 int secure_file(int, char *, char *, uid_t, int);
@@ -1716,7 +1714,6 @@ char *strip(char *);
 int io_xprint(struct io *, const char *);
 int io_xprintf(struct io *, const char *, ...)
     __attribute__((__format__ (printf, 2, 3)));
-int session_socket_error(int);
 int getmailname(char *, size_t);
 int base64_encode(unsigned char const *, size_t, char *, size_t);
 int base64_decode(char const *, unsigned char *, size_t);
