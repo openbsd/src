@@ -1,4 +1,4 @@
-/*	$OpenBSD: dict.c,v 1.8 2021/06/14 17:58:15 eric Exp $	*/
+/*	$OpenBSD: dict.c,v 1.9 2026/12/25 15:40:20 op Exp $	*/
 
 /*
  * Copyright (c) 2012 Gilles Chehade <gilles@poolp.org>
@@ -206,54 +206,6 @@ dict_iter(struct dict *d, void **hdl, const char **k, void **data)
 	}
 
 	return (0);
-}
-
-int
-dict_iterfrom(struct dict *d, void **hdl, const char *kfrom, const char **k,
-    void **data)
-{
-	struct dictentry *curr = *hdl, key;
-
-	if (curr == NULL) {
-		if (kfrom == NULL)
-			curr = SPLAY_MIN(_dict, &d->dict);
-		else {
-			key.key = kfrom;
-			curr = SPLAY_FIND(_dict, &d->dict, &key);
-			if (curr == NULL) {
-				SPLAY_INSERT(_dict, &d->dict, &key);
-				curr = SPLAY_NEXT(_dict, &d->dict, &key);
-				SPLAY_REMOVE(_dict, &d->dict, &key);
-			}
-		}
-	} else
-		curr = SPLAY_NEXT(_dict, &d->dict, curr);
-
-	if (curr) {
-		*hdl = curr;
-		if (k)
-			*k = curr->key;
-		if (data)
-			*data = curr->data;
-		return (1);
-	}
-
-	return (0);
-}
-
-void
-dict_merge(struct dict *dst, struct dict *src)
-{
-	struct dictentry	*entry;
-
-	while (!SPLAY_EMPTY(&src->dict)) {
-		entry = SPLAY_ROOT(&src->dict);
-		SPLAY_REMOVE(_dict, &src->dict, entry);
-		if (SPLAY_INSERT(_dict, &dst->dict, entry))
-			fatalx("dict_merge: duplicate");
-	}
-	dst->count += src->count;
-	src->count = 0;
 }
 
 static int

@@ -1,4 +1,4 @@
-/*	$OpenBSD: dict.h,v 1.1 2018/12/23 16:06:24 gilles Exp $	*/
+/*	$OpenBSD: dict.h,v 1.2 2026/12/25 15:40:20 op Exp $	*/
 
 /*
  * Copyright (c) 2013 Eric Faurot <eric@openbsd.org>
@@ -42,7 +42,5 @@ void *dict_xpop(struct dict *, const char *);
 int dict_poproot(struct dict *, void **);
 int dict_root(struct dict *, const char **, void **);
 int dict_iter(struct dict *, void **, const char **, void **);
-int dict_iterfrom(struct dict *, void **, const char *, const char **, void **);
-void dict_merge(struct dict *, struct dict *);
 
 #endif

@@ -1,4 +1,4 @@
-/*	$OpenBSD: tree.c,v 1.8 2021/06/14 17:58:16 eric Exp $	*/
+/*	$OpenBSD: tree.c,v 1.9 2026/12/25 15:40:20 op Exp $	*/
 
 /*
  * Copyright (c) 2012 Eric Faurot <eric@openbsd.org>
@@ -155,21 +155,6 @@ tree_poproot(struct tree *t, uint64_t *id, void **data)
 	free(entry);
 	t->count -= 1;
 
-	return (1);
-}
-
-int
-tree_root(struct tree *t, uint64_t *id, void **data)
-{
-	struct treeentry	*entry;
-
-	entry = SPLAY_ROOT(&t->tree);
-	if (entry == NULL)
-		return (0);
-	if (id)
-		*id = entry->id;
-	if (data)
-		*data = entry->data;
 	return (1);
 }
 
