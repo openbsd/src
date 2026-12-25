@@ -1,4 +1,4 @@
-/*	$OpenBSD: dispatcher.c,v 1.8 2026/12/06 13:56:13 op Exp $	*/
+/*	$OpenBSD: dispatcher.c,v 1.9 2026/12/25 15:16:22 op Exp $	*/
 
 /*
  * Copyright (c) 2014 Gilles Chehade <gilles@poolp.org>
@@ -124,6 +124,14 @@ dispatcher_shutdown(void)
 {
 	log_debug("debug: dispatcher agent exiting");
 	_exit(0);
+}
+
+int
+main(int argc, char *argv[])
+{
+	smtpd_main(argc, argv, PROC_DISPATCHER);
+
+	return dispatcher();
 }
 
 int

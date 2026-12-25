@@ -1,4 +1,4 @@
-/*	$OpenBSD: queue.c,v 1.196 2024/01/20 09:01:03 claudio Exp $	*/
+/*	$OpenBSD: queue.c,v 1.197 2026/12/25 15:16:22 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -35,6 +35,8 @@ static void queue_bounce(struct envelope *, struct delivery_bounce *);
 static void queue_shutdown(void);
 static void queue_log(const struct envelope *, const char *, const char *);
 static void queue_msgid_walk(int, short, void *);
+
+extern const char *backend_queue;
 
 
 static void
@@ -603,6 +605,20 @@ queue_shutdown(void)
 	log_debug("debug: queue agent exiting");
 	queue_close();
 	_exit(0);
+}
+
+int
+main(int argc, char *argv[])
+{
+	smtpd_main(argc, argv, PROC_QUEUE);
+
+	if (env->sc_queue_flags & QUEUE_COMPRESSION)
+		env->sc_comp = compress_backend_lookup("gzip");
+
+	if (!queue_init(backend_queue, 1))
+		fatalx("could not initialize queue backend");
+
+	return queue();
 }
 
 int

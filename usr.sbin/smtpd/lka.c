@@ -1,4 +1,4 @@
-/*	$OpenBSD: lka.c,v 1.255 2026/12/06 13:56:13 op Exp $	*/
+/*	$OpenBSD: lka.c,v 1.256 2026/12/25 15:16:22 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Pierre-Yves Ritschard <pyr@openbsd.org>
@@ -647,6 +647,14 @@ lka_shutdown(void)
 {
 	log_debug("debug: lookup agent exiting");
 	_exit(0);
+}
+
+int
+main(int argc, char *argv[])
+{
+	smtpd_main(argc, argv, PROC_LKA);
+
+	return lka();
 }
 
 int

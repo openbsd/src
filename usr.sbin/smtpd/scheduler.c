@@ -1,4 +1,4 @@
-/*	$OpenBSD: scheduler.c,v 1.62 2021/06/14 17:58:16 eric Exp $	*/
+/*	$OpenBSD: scheduler.c,v 1.63 2026/12/25 15:16:22 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -403,6 +403,23 @@ scheduler_reset_events(void)
 	tv.tv_sec = 0;
 	tv.tv_usec = 0;
 	evtimer_add(&ev, &tv);
+}
+
+int
+main(int argc, char *argv[])
+{
+	int	i;
+
+	smtpd_main(argc, argv, PROC_SCHEDULER);
+
+	for (i = 0; i < MAX_BOUNCE_WARN; i++) {
+		if (env->sc_bounce_warn[i] == 0)
+			break;
+		log_debug("debug: bounce warning after %s",
+		    duration_to_text(env->sc_bounce_warn[i]));
+	}
+
+	return scheduler();
 }
 
 int

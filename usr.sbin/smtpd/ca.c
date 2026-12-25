@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca.c,v 1.52 2026/12/25 15:02:34 op Exp $	*/
+/*	$OpenBSD: ca.c,v 1.53 2026/12/25 15:16:22 op Exp $	*/
 
 /*
  * Copyright (c) 2014 Reyk Floeter <reyk@openbsd.org>
@@ -35,6 +35,14 @@ ca_shutdown(void)
 {
 	log_debug("debug: ca agent exiting");
 	_exit(0);
+}
+
+int
+main(int argc, char *argv[])
+{
+	smtpd_main(argc, argv, PROC_CA);
+
+	return ca();
 }
 
 int
