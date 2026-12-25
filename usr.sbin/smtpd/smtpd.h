@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpd.h,v 1.705 2026/12/25 15:38:26 op Exp $	*/
+/*	$OpenBSD: smtpd.h,v 1.706 2026/12/25 15:42:22 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -923,7 +923,6 @@ struct scheduler_backend {
 enum stat_type {
 	STAT_COUNTER,
 	STAT_TIMESTAMP,
-	STAT_TIMEVAL,
 	STAT_TIMESPEC,
 };
 
@@ -932,7 +931,6 @@ struct stat_value {
 	union stat_v {
 		size_t		counter;
 		time_t		timestamp;
-		struct timeval	tv;
 		struct timespec	ts;
 	} u;
 };
@@ -1336,7 +1334,6 @@ struct expandnode *expand_lookup(struct expand *, struct expandnode *);
 void expand_clear(struct expand *);
 void expand_free(struct expand *);
 int expand_line(struct expand *, const char *, int);
-int expand_to_text(struct expand *, char *, size_t);
 RB_PROTOTYPE(expandtree, expandnode, nodes, expand_cmp);
 
 
@@ -1617,7 +1614,6 @@ void	stat_decrement(const char *, size_t);
 void	stat_set(const char *, const struct stat_value *);
 struct stat_value *stat_counter(size_t);
 struct stat_value *stat_timestamp(time_t);
-struct stat_value *stat_timeval(struct timeval *);
 struct stat_value *stat_timespec(struct timespec *);
 
 
@@ -1655,7 +1651,6 @@ int text_to_netaddr(struct netaddr *, const char *);
 int text_to_mailaddr(struct mailaddr *, const char *);
 int text_to_relayhost(struct relayhost *, const char *);
 int text_to_userinfo(struct userinfo *, const char *);
-int text_to_credentials(struct credentials *, const char *);
 int text_to_expandnode(struct expandnode *, const char *);
 uint64_t text_to_evpid(const char *);
 uint32_t text_to_msgid(const char *);

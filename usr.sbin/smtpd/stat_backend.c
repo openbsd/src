@@ -1,4 +1,4 @@
-/*	$OpenBSD: stat_backend.c,v 1.12 2021/06/14 17:58:16 eric Exp $	*/
+/*	$OpenBSD: stat_backend.c,v 1.13 2026/12/25 15:42:22 op Exp $	*/
 
 /*
  * Copyright (c) 2012 Gilles Chehade <gilles@poolp.org>
@@ -86,16 +86,6 @@ stat_timestamp(time_t timestamp)
 
 	value.type = STAT_TIMESTAMP;
 	value.u.timestamp = timestamp;
-	return &value;
-}
-
-struct stat_value *
-stat_timeval(struct timeval *tv)
-{
-	static struct stat_value value;
-
-	value.type = STAT_TIMEVAL;
-	value.u.tv = *tv;
 	return &value;
 }
 

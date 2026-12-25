@@ -1,4 +1,4 @@
-/*	$OpenBSD: to.c,v 1.52 2026/09/26 15:00:42 deraadt Exp $	*/
+/*	$OpenBSD: to.c,v 1.53 2026/12/25 15:42:22 op Exp $	*/
 
 /*
  * Copyright (c) 2009 Jacek Masiulaniec <jacekm@dobremiasto.net>
@@ -548,40 +548,6 @@ text_to_userinfo(struct userinfo *userinfo, const char *s)
 
 error:
 	return 0;
-}
-
-int
-text_to_credentials(struct credentials *creds, const char *s)
-{
-	char   *p;
-	char	buffer[LINE_MAX];
-	size_t	offset;
-
-	p = strchr(s, ':');
-	if (p == NULL) {
-		creds->username[0] = '\0';
-		if (strlcpy(creds->password, s, sizeof creds->password)
-		    >= sizeof creds->password)
-			return 0;
-		return 1;
-	}
-
-	offset = p - s;
-
-	memset(buffer, 0, sizeof buffer);
-	if (strlcpy(buffer, s, sizeof buffer) >= sizeof buffer)
-		return 0;
-	p = buffer + offset;
-	*p = '\0';
-
-	if (strlcpy(creds->username, buffer, sizeof creds->username)
-	    >= sizeof creds->username)
-		return 0;
-	if (strlcpy(creds->password, p+1, sizeof creds->password)
-	    >= sizeof creds->password)
-		return 0;
-
-	return 1;
 }
 
 int

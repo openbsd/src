@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpctl.c,v 1.179 2026/09/13 19:14:41 op Exp $	*/
+/*	$OpenBSD: smtpctl.c,v 1.180 2026/12/25 15:42:22 op Exp $	*/
 
 /*
  * Copyright (c) 2013 Eric Faurot <eric@openbsd.org>
@@ -847,11 +847,6 @@ do_show_stats(int argc, struct parameter *argv)
 			case STAT_TIMESTAMP:
 				printf("%s=%" PRId64 "\n",
 				    kv.key, (int64_t)kv.val.u.timestamp);
-				break;
-			case STAT_TIMEVAL:
-				printf("%s=%lld.%lld\n",
-				    kv.key, (long long)kv.val.u.tv.tv_sec,
-				    (long long)kv.val.u.tv.tv_usec);
 				break;
 			case STAT_TIMESPEC:
 				printf("%s=%lld.%06ld\n",

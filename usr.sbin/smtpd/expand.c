@@ -1,4 +1,4 @@
-/*	$OpenBSD: expand.c,v 1.32 2021/06/14 17:58:15 eric Exp $	*/
+/*	$OpenBSD: expand.c,v 1.33 2026/12/25 15:42:22 op Exp $	*/
 
 /*
  * Copyright (c) 2009 Gilles Chehade <gilles@poolp.org>
@@ -28,23 +28,6 @@ struct expandnode *
 expand_lookup(struct expand *expand, struct expandnode *key)
 {
 	return RB_FIND(expandtree, &expand->tree, key);
-}
-
-int
-expand_to_text(struct expand *expand, char *buf, size_t sz)
-{
-	struct expandnode *xn;
-
-	buf[0] = '\0';
-
-	RB_FOREACH(xn, expandtree, &expand->tree) {
-		if (buf[0])
-			(void)strlcat(buf, ", ", sz);
-		if (strlcat(buf, expandnode_to_text(xn), sz) >= sz)
-			return 0;
-	}
-
-	return 1;
 }
 
 void
