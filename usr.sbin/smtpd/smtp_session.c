@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_session.c,v 1.457 2026/12/25 15:28:13 op Exp $	*/
+/*	$OpenBSD: smtp_session.c,v 1.458 2026/12/25 15:32:02 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -2358,7 +2358,9 @@ smtp_tx(struct smtp_session *s)
 	(void)strlcpy(tx->evp.smtpname, s->smtpname, sizeof(tx->evp.smtpname));
 	(void)strlcpy(tx->evp.hostname, s->rdns, sizeof tx->evp.hostname);
 	(void)strlcpy(tx->evp.helo, s->helo, sizeof(tx->evp.helo));
-	(void)strlcpy(tx->evp.username, s->username, sizeof(tx->evp.username));
+	if (s->flags & SF_AUTHENTICATED)
+		(void)strlcpy(tx->evp.username, s->username,
+		    sizeof(tx->evp.username));
 
 	if (s->flags & SF_BOUNCE)
 		tx->evp.flags |= EF_BOUNCE;
@@ -2854,9 +2856,11 @@ smtp_message_begin(struct smtp_tx *tx)
 		    (s->flags & SF_VERIFIED) ? "YES" : "NO");
 
 		if (s->listener->flags & F_RECEIVEDAUTH) {
-			m_printf(tx, " auth=%s",
-			    s->username[0] ? "yes" : "no");
-			if (s->username[0])
+			int auth = (s->flags & SF_AUTHENTICATED) &&
+			    s->username[0] != '\0';
+
+			m_printf(tx, " auth=%s", auth ? "yes" : "no");
+			if (auth)
 				m_printf(tx, " user=%s", s->username);
 		}
 	}
