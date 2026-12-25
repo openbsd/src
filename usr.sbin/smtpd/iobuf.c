@@ -1,4 +1,4 @@
-/*	$OpenBSD: iobuf.c,v 1.16 2021/06/14 17:58:15 eric Exp $	*/
+/*	$OpenBSD: iobuf.c,v 1.17 2026/12/25 15:41:11 op Exp $	*/
 /*
  * Copyright (c) 2012 Eric Faurot <eric@openbsd.org>
  *
@@ -283,30 +283,6 @@ iobuf_queue(struct iobuf *io, const void *data, size_t len)
 	memmove(buf, data, len);
 
 	return (len);
-}
-
-int
-iobuf_queuev(struct iobuf *io, const struct iovec *iov, int iovcnt)
-{
-	int	 i;
-	size_t	 len = 0;
-	char	*buf;
-
-	for (i = 0; i < iovcnt; i++)
-		len += iov[i].iov_len;
-
-	if ((buf = iobuf_reserve(io, len)) == NULL)
-		return (-1);
-
-	for (i = 0; i < iovcnt; i++) {
-		if (iov[i].iov_len == 0)
-			continue;
-		memmove(buf, iov[i].iov_base, iov[i].iov_len);
-		buf += iov[i].iov_len;
-	}
-
-	return (0);
-
 }
 
 int

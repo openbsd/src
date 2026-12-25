@@ -1,4 +1,4 @@
-/*	$OpenBSD: ioev.c,v 1.51 2026/10/15 14:15:08 deraadt Exp $	*/
+/*	$OpenBSD: ioev.c,v 1.52 2026/12/25 15:41:11 op Exp $	*/
 /*
  * Copyright (c) 2012 Eric Faurot <eric@openbsd.org>
  *
@@ -403,12 +403,6 @@ io_fileno(struct io *io)
 	return io->sock;
 }
 
-int
-io_paused(struct io *io, int what)
-{
-	return (io->flags & (IO_PAUSE_IN | IO_PAUSE_OUT)) == what;
-}
-
 /*
  * Buffered output functions
  */
@@ -419,18 +413,6 @@ io_write(struct io *io, const void *buf, size_t len)
 	int r;
 
 	r = iobuf_queue(&io->iobuf, buf, len);
-
-	io_reload(io);
-
-	return r;
-}
-
-int
-io_writev(struct io *io, const struct iovec *iov, int iovcount)
-{
-	int r;
-
-	r = iobuf_queuev(&io->iobuf, iov, iovcount);
 
 	io_reload(io);
 

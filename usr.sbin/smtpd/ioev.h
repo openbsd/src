@@ -1,4 +1,4 @@
-/*	$OpenBSD: ioev.h,v 1.20 2021/07/28 19:39:50 benno Exp $	*/
+/*	$OpenBSD: ioev.h,v 1.21 2026/12/25 15:41:11 op Exp $	*/
 /*
  * Copyright (c) 2012 Eric Faurot <eric@openbsd.org>
  *
@@ -53,11 +53,9 @@ const char* io_strevent(int);
 const char* io_error(struct io *);
 struct tls* io_tls(struct io *);
 int io_fileno(struct io *);
-int io_paused(struct io *, int);
 
 /* Buffered output functions */
 int io_write(struct io *, const void *, size_t);
-int io_writev(struct io *, const struct iovec *, int);
 int io_print(struct io *, const char *);
 int io_printf(struct io *, const char *, ...)
     __attribute__((__format__ (printf, 2, 3)));
