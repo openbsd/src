@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_session.c,v 1.458 2026/12/25 15:32:02 op Exp $	*/
+/*	$OpenBSD: smtp_session.c,v 1.459 2026/12/25 21:15:13 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -33,7 +33,7 @@
 #include "log.h"
 #include "rfc5322.h"
 
-#define	SMTP_LINE_MAX			65535
+#define	SMTP_LINE_MAX			32768
 #define	DATA_HIWAT			65535
 #define	APPEND_DOMAIN_BUFFER_SIZE	SMTP_LINE_MAX
 
