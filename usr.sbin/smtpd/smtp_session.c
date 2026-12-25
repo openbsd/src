@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_session.c,v 1.456 2026/12/25 15:25:53 op Exp $	*/
+/*	$OpenBSD: smtp_session.c,v 1.457 2026/12/25 15:28:13 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -164,6 +164,7 @@ struct smtp_session {
 
 
 static int smtp_mailaddr(struct mailaddr *, char *, int, char **, const char *);
+static int smtp_valid_addrtype(const char *, const char *);
 static void smtp_session_init(void);
 static void smtp_lookup_servername(struct smtp_session *);
 static void smtp_getnameinfo_cb(void *, int, const char *, const char *);
@@ -1166,6 +1167,17 @@ smtp_io(struct io *io, int evt, void *arg)
 			io_set_write(io);
 			if (s->tx->filter == NULL)
 				smtp_tx_eom(s->tx);
+			return;
+		}
+
+		/* CR is only allowed as part of the CRLF line terminator. */
+		if (memchr(line, '\r', len) != NULL) {
+			s->flags |= SF_BADINPUT;
+			smtp_reply(s, "500 %s %s: Bare CR not allowed",
+			    esc_code(ESC_STATUS_PERMFAIL, ESC_SYNTAX_ERROR),
+			    esc_description(ESC_SYNTAX_ERROR));
+			smtp_enter_state(s, STATE_QUIT);
+			io_set_write(io);
 			return;
 		}
 
@@ -2244,6 +2256,20 @@ smtp_free(struct smtp_session *s, const char * reason)
 	smtp_collect();
 }
 
+/*
+ * The ORCPT addr-type is relayed as is: only allow printable ASCII.
+ */
+static int
+smtp_valid_addrtype(const char *s, const char *end)
+{
+	if (s == end)
+		return 0;
+	for (; s < end; s++)
+		if (*s < '!' || *s > '~')
+			return 0;
+	return 1;
+}
+
 static int
 smtp_mailaddr(struct mailaddr *maddr, char *line, int mailfrom, char **args,
     const char *domain)
@@ -2411,6 +2437,14 @@ smtp_tx_mail_from(struct smtp_tx *tx, const char *line)
 				tx->evp.dsn_ret = DSN_RETFULL;
 		} else if (ADVERTISE_EXT_DSN(tx->session) && strncasecmp(opt, "ENVID=", 6) == 0) {
 			opt += 6;
+			if (!valid_xtext(opt)) {
+				smtp_reply(tx->session,
+				    "501 %s %s: ENVID syntax error",
+				    esc_code(ESC_STATUS_PERMFAIL, ESC_INVALID_COMMAND_ARGUMENTS),
+				    esc_description(ESC_INVALID_COMMAND_ARGUMENTS));
+				smtp_tx_free(tx);
+				return;
+			}
 			if (strlcpy(tx->evp.dsn_envid, opt, sizeof(tx->evp.dsn_envid))
 			    >= sizeof(tx->evp.dsn_envid)) {
 				smtp_reply(tx->session,
@@ -2511,6 +2545,7 @@ smtp_tx_rcpt_to(struct smtp_tx *tx, const char *line)
 			opt += 6;
 
 			if ((p = strchr(opt, ';')) == NULL ||
+			    !smtp_valid_addrtype(opt, p) ||
 			    !valid_xtext(p + 1) ||
 			    strlcpy(tx->evp.dsn_orcpt, opt, len) >= len) {
 				smtp_reply(tx->session,
