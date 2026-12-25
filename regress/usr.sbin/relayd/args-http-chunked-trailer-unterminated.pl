@@ -10,6 +10,7 @@ our %args = (
 	    errignore();
 	    print "POST /1 HTTP/1.1\r\nHost: foo\r\n",
 	    "Transfer-Encoding: chunked\r\n\r\n";
+	    ${$self->{server}}->up;
 	    print "1;", "x" x 65536;	# no CRLF
 	    IO::Handle::flush(\*STDOUT);
 	    read_char($self);

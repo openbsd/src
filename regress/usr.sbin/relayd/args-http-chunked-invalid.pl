@@ -13,15 +13,15 @@ our %args = (
 	func => sub {
 	    my $self = shift;
 	    my $chunk = shift(@chunks);
-	    $self->{redo} = int(@chunks);
+	    $self->{redo} = scalar @chunks;
 	    print <<"EOF";
 PUT /4/3 HTTP/1.1
 Host: foo.bar
 Transfer-Encoding: chunked
 
-$chunk
-
 EOF
+	    ${$self->{server}}->up;
+	    print "$chunk\n\n";
 	    foreach (@lengths) {
 		print STDERR "LEN: $_\n";
 	    }
@@ -43,7 +43,8 @@ EOF
 	},
     },
     server => {
-	func => \&http_server,
+	down => "Shutdown|Server missing chunk size",
+	func => sub { errignore(@_); http_server(@_); },
 	nocheck => 1,
     },
     lengths => \@lengths,
