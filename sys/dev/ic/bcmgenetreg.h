@@ -1,4 +1,4 @@
-/* $OpenBSD: bcmgenetreg.h,v 1.1 2020/04/14 21:02:39 kettenis Exp $ */
+/* $OpenBSD: bcmgenetreg.h,v 1.2 2026/12/25 18:27:57 mvs Exp $ */
 /* $NetBSD: bcmgenetreg.h,v 1.2 2020/02/22 13:41:41 jmcneill Exp $ */
 
 /*-
@@ -69,8 +69,10 @@
 #define	 GENET_RBUF_64B_EN		__BIT(0)
 #define	GENET_RBUF_TBUF_SIZE_CTRL	0x3b4
 #define	GENET_UMAC_CMD			0x808
+#define	 GENET_UMAC_CMD_TX_PAUSE_IGNORE	__BIT(28)
 #define	 GENET_UMAC_CMD_LCL_LOOP_EN	__BIT(15)
 #define	 GENET_UMAC_CMD_SW_RESET	__BIT(13)
+#define	 GENET_UMAC_CMD_RX_PAUSE_IGNORE	__BIT(8)
 #define	 GENET_UMAC_CMD_PROMISC		__BIT(4)
 #define	 GENET_UMAC_CMD_SPEED		__BITS(3,2)
 #define	  GENET_UMAC_CMD_SPEED_10	0

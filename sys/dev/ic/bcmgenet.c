@@ -1,4 +1,4 @@
-/* $OpenBSD: bcmgenet.c,v 1.15 2026/12/22 16:07:15 mvs Exp $ */
+/* $OpenBSD: bcmgenet.c,v 1.16 2026/12/25 18:27:57 mvs Exp $ */
 /* $NetBSD: bcmgenet.c,v 1.3 2020/02/27 17:30:07 jmcneill Exp $ */
 
 /*-
@@ -177,6 +177,12 @@ genet_update_link(struct genet_softc *sc)
 	val = RD4(sc, GENET_UMAC_CMD);
 	val &= ~GENET_UMAC_CMD_SPEED;
 	val |= __SHIFTIN(speed, GENET_UMAC_CMD_SPEED);
+	val &= ~(GENET_UMAC_CMD_RX_PAUSE_IGNORE |
+	    GENET_UMAC_CMD_TX_PAUSE_IGNORE);
+	if ((mii->mii_media_active & IFM_ETH_RXPAUSE) == 0)
+		val |= GENET_UMAC_CMD_RX_PAUSE_IGNORE;
+	if ((mii->mii_media_active & IFM_ETH_TXPAUSE) == 0)
+		val |= GENET_UMAC_CMD_TX_PAUSE_IGNORE;
 	WR4(sc, GENET_UMAC_CMD, val);
 }
 
