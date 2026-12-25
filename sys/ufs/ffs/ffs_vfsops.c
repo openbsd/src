@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.204 2026/12/25 05:06:40 chris Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.205 2026/12/25 05:08:14 chris Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -229,7 +229,9 @@ ffs_mount(struct mount *mp, const char *path, void *data,
 
 		if (ronly == 0 && (mp->mnt_flag & MNT_RDONLY)) {
 			/* Flush any dirty data */
-			VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			error = VFS_SYNC(mp, MNT_WAIT, 0, p->p_ucred, p);
+			if (error)
+				goto error_1;
 
 			/*
 			 * Get rid of files open for writing.
