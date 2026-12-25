@@ -1,4 +1,4 @@
-/*	$OpenBSD: mproc.c,v 1.55 2026/11/22 16:36:50 op Exp $	*/
+/*	$OpenBSD: mproc.c,v 1.56 2026/12/25 15:38:26 op Exp $	*/
 
 /*
  * Copyright (c) 2012 Eric Faurot <eric@faurot.net>
@@ -25,42 +25,6 @@
 #include "log.h"
 
 static void mproc_dispatch(int, short, void *);
-
-int
-mproc_fork(struct mproc *p, const char *path, char *argv[])
-{
-	int sp[2];
-
-	if (socketpair(AF_UNIX, SOCK_STREAM, PF_UNSPEC, sp) == -1)
-		return (-1);
-
-	io_set_nonblocking(sp[0]);
-	io_set_nonblocking(sp[1]);
-
-	if ((p->pid = fork()) == -1)
-		goto err;
-
-	if (p->pid == 0) {
-		/* child process */
-		dup2(sp[0], STDIN_FILENO);
-		if (closefrom(STDERR_FILENO + 1) == -1)
-			exit(1);
-
-		execv(path, argv);
-		fatal("execv: %s", path);
-	}
-
-	/* parent process */
-	close(sp[0]);
-	mproc_init(p, sp[1]);
-	return (0);
-
-err:
-	log_warn("warn: Failed to start process %s, instance of %s", argv[0], path);
-	close(sp[0]);
-	close(sp[1]);
-	return (-1);
-}
 
 void
 mproc_init(struct mproc *p, int fd)
@@ -238,30 +202,6 @@ m_compose(struct mproc *p, uint32_t type, uint32_t peerid, pid_t pid, int fd,
 }
 
 void
-m_composev(struct mproc *p, uint32_t type, uint32_t peerid, pid_t pid,
-    int fd, const struct iovec *iov, int n)
-{
-	size_t	len;
-	int	i;
-
-	imsg_composev(&p->imsgbuf, type, peerid, pid, fd, iov, n);
-
-	len = 0;
-	for (i = 0; i < n; i++)
-		len += iov[i].iov_len;
-
-	if (type != IMSG_STAT_DECREMENT &&
-	    type != IMSG_STAT_INCREMENT)
-		log_trace(TRACE_MPROC, "mproc: %s -> %s : %zu %s",
-		    proc_name(smtpd_process),
-		    proc_name(p->proc),
-		    len,
-		    imsg_to_str(type));
-
-	mproc_event_add(p);
-}
-
-void
 m_create(struct mproc *p, uint32_t type, uint32_t peerid, pid_t pid, int fd)
 {
 	p->m_pos = 0;
@@ -360,12 +300,6 @@ m_end(struct msg *m)
 {
 	if (m->pos != m->end)
 		m_error("not at msg end");
-}
-
-int
-m_is_eom(struct msg *m)
-{
-	return (m->pos == m->end);
 }
 
 static inline void
@@ -467,25 +401,6 @@ m_add_envelope(struct mproc *m, const struct envelope *evp)
 	envelope_dump_buffer(evp, buf, sizeof(buf));
 	m_add_evpid(m, evp->id);
 	m_add_string(m, buf);
-}
-
-void
-m_add_params(struct mproc *m, struct dict *d)
-{
-	const char *key;
-	char *value;
-	void *iter;
-
-	if (d == NULL) {
-		m_add_size(m, 0);
-		return;
-	}
-	m_add_size(m, dict_count(d));
-	iter = NULL;
-	while (dict_iter(d, &iter, &key, (void **)&value)) {
-		m_add_string(m, key);
-		m_add_string(m, value);
-	}
 }
 
 void
@@ -609,34 +524,4 @@ m_get_envelope(struct msg *m, struct envelope *evp)
 	if (!envelope_load_buffer(evp, buf, strlen(buf)))
 		fatalx("failed to retrieve envelope");
 	evp->id = evpid;
-}
-
-void
-m_get_params(struct msg *m, struct dict *d)
-{
-	size_t	c;
-	const char *key;
-	const char *value;
-	char *tmp;
-
-	dict_init(d);
-
-	m_get_size(m, &c);
-
-	for (; c; c--) {
-		m_get_string(m, &key);
-		m_get_string(m, &value);
-		if ((tmp = strdup(value)) == NULL)
-			fatal("m_get_params");
-		dict_set(d, key, tmp);
-	}
-}
-
-void
-m_clear_params(struct dict *d)
-{
-	char *value;
-
-	while (dict_poproot(d, (void **)&value))
-		free(value);
 }

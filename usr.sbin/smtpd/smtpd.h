@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpd.h,v 1.704 2026/12/25 15:36:26 op Exp $	*/
+/*	$OpenBSD: smtpd.h,v 1.705 2026/12/25 15:38:26 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -1443,15 +1443,12 @@ void maddrmap_free(struct maddrmap *);
 
 
 /* mproc.c */
-int mproc_fork(struct mproc *, const char*, char **);
 void mproc_init(struct mproc *, int);
 void mproc_clear(struct mproc *);
 void mproc_enable(struct mproc *);
 void mproc_disable(struct mproc *);
 void mproc_event_add(struct mproc *);
 void m_compose(struct mproc *, uint32_t, uint32_t, pid_t, int, void *, size_t);
-void m_composev(struct mproc *, uint32_t, uint32_t, pid_t, int,
-    const struct iovec *, int);
 void m_forward(struct mproc *, struct imsg *);
 void m_create(struct mproc *, uint32_t, uint32_t, pid_t, int);
 void m_add(struct mproc *, const void *, size_t);
@@ -1468,12 +1465,10 @@ void m_add_id(struct mproc *, uint64_t);
 void m_add_sockaddr(struct mproc *, const struct sockaddr *);
 void m_add_mailaddr(struct mproc *, const struct mailaddr *);
 void m_add_envelope(struct mproc *, const struct envelope *);
-void m_add_params(struct mproc *, struct dict *);
 void m_close(struct mproc *);
 void m_flush(struct mproc *);
 
 void m_msg(struct msg *, struct imsg *);
-int  m_is_eom(struct msg *);
 void m_end(struct msg *);
 void m_get_int(struct msg *, int *);
 void m_get_size(struct msg *, size_t *);
@@ -1488,8 +1483,6 @@ void m_get_id(struct msg *, uint64_t *);
 void m_get_sockaddr(struct msg *, struct sockaddr_storage *);
 void m_get_mailaddr(struct msg *, struct mailaddr *);
 void m_get_envelope(struct msg *, struct envelope *);
-void m_get_params(struct msg *, struct dict *);
-void m_clear_params(struct dict *);
 
 
 /* mta.c */
