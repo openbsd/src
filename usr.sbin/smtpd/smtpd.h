@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtpd.h,v 1.702 2026/12/25 15:33:17 op Exp $	*/
+/*	$OpenBSD: smtpd.h,v 1.703 2026/12/25 15:34:20 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -1243,7 +1243,6 @@ struct rule {
 	int8_t	flag_smtp_rcpt_to;
 
 	int8_t	flag_smtp_helo_regex;
-	int8_t	flag_smtp_starttls_regex;
 	int8_t	flag_smtp_auth_regex;
 	int8_t	flag_smtp_mail_from_regex;
 	int8_t	flag_smtp_rcpt_to_regex;
