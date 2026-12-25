@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: syspatch.sh,v 1.176 2026/12/24 15:38:17 robert Exp $
+# $OpenBSD: syspatch.sh,v 1.177 2026/12/25 22:47:25 bluhm Exp $
 #
 # Copyright (c) 2016, 2017 Antoine Jacoutot <ajacoutot@openbsd.org>
 #
@@ -180,7 +180,9 @@ install_file()
 		ln -sf $(readlink ${_src}) ${_dst}
 	else
 		eval $(stat -f "_fmode=%OMp%OLp _fown=%Su _fgrp=%Sg" ${_src})
-		install -DFp -m ${_fmode} -o ${_fown} -g ${_fgrp} ${_src} \
+		# do not use install -D, it changes existing directories
+		[[ -d ${_dst%/*}/ ]] || install -d ${_dst%/*}
+		install -Fp -m ${_fmode} -o ${_fown} -g ${_fgrp} ${_src} \
 			${_dst}
 	fi
 }
@@ -284,7 +286,7 @@ trap_handler()
 	set +e # we're trapped
 	rm -rf "${_TMP}"
 
-	# in case a patch added a new directory (install -D)
+	# in case a patch added a new directory (install -d)
 	if [[ -n ${_PATCHES} ]]; then
 		mtree -qdef /etc/mtree/4.4BSD.dist -p / -U >/dev/null
 		[[ -f /var/sysmerge/xetc.tgz ]] &&
