@@ -1,4 +1,4 @@
-/*	$OpenBSD: ses.c,v 1.65 2026/12/25 01:27:31 krw Exp $ */
+/*	$OpenBSD: ses.c,v 1.66 2026/12/25 20:18:12 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2005 David Gwynne <dlg@openbsd.org>
@@ -266,7 +266,7 @@ ses_read_config(struct ses_softc *sc)
 #endif /* SES_DEBUG */
 	struct ses_enc_hdr		*enc;
 	struct scsi_xfer		*xs;
-	u_char				*buf, *p;
+	u_char				*buf, *end, *p;
 	int				 error = 0, i;
 	int				 flags = 0, ntypes = 0, nelems = 0;
 
@@ -312,8 +312,17 @@ ses_read_config(struct ses_softc *sc)
 	    cfg->n_subenc, betoh16(cfg->length));
 
 	p = buf + SES_CFG_HDRLEN;
+	end = buf + SES_BUFLEN;
 	for (i = 0; i <= cfg->n_subenc; i++) {
+		if (end - p < SES_ENC_HDRLEN) {
+			error = 1;
+			goto done;
+		}
 		enc = (struct ses_enc_hdr *)p;
+		if (end - p < SES_ENC_HDRLEN + enc->vendor_len) {
+			error = 1;
+			goto done;
+		}
 #ifdef SES_DEBUG
 		DPRINTF("%s: enclosure %d enc_id: 0x%02x n_types: %d\n",
 		    DEVNAME(sc), i, enc->enc_id, enc->n_types);
@@ -324,6 +333,11 @@ ses_read_config(struct ses_softc *sc)
 		ntypes += enc->n_types;
 
 		p += SES_ENC_HDRLEN + enc->vendor_len;
+	}
+
+	if (ntypes > (end - p) / SES_TYPE_DESCLEN) {
+		error = 1;
+		goto done;
 	}
 
 	tdlist = (struct ses_type_desc *)p; /* Stash this for later. */
