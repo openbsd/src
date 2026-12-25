@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_session.c,v 1.455 2026/12/13 21:59:32 op Exp $	*/
+/*	$OpenBSD: smtp_session.c,v 1.456 2026/12/25 15:25:53 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -962,6 +962,7 @@ smtp_session_imsg(struct mproc *p, struct imsg *imsg)
 			    "result=permfail",
 			    s->id, user);
 			smtp_report_link_auth(s, user, "fail");
+			memset(s->username, 0, sizeof(s->username));
 			smtp_auth_failure_pause(s);
 			return;
 		}
@@ -971,6 +972,7 @@ smtp_session_imsg(struct mproc *p, struct imsg *imsg)
 			    "result=tempfail",
 			    s->id, user);
 			smtp_report_link_auth(s, user, "error");
+			memset(s->username, 0, sizeof(s->username));
 			smtp_reply(s, "421 %s Temporary failure",
 			    esc_code(ESC_STATUS_TEMPFAIL, ESC_OTHER_MAIL_SYSTEM_STATUS));
 		}
@@ -1947,15 +1949,16 @@ smtp_rfc4954_auth_plain(struct smtp_session *s, char *arg)
 		user++; /* skip NUL */
 		if (user[strcspn(user, "\r\n")] != '\0')
 			goto abort;
-		if (strlcpy(s->username, user, sizeof(s->username))
-		    >= sizeof(s->username))
-			goto abort;
 
 		pass = memchr(user, '\0', len - (user - buf));
 		if (pass == NULL || pass >= buf + len - 1)
 			goto abort;
 		pass++; /* skip NUL */
 		if (pass[strcspn(pass, "\r\n")] != '\0')
+			goto abort;
+
+		if (strlcpy(s->username, user, sizeof(s->username))
+		    >= sizeof(s->username))
 			goto abort;
 
 		m_create(p_lka,  IMSG_SMTP_AUTHENTICATE, 0, 0, -1);
@@ -1972,6 +1975,7 @@ smtp_rfc4954_auth_plain(struct smtp_session *s, char *arg)
 	}
 
 abort:
+	memset(s->username, 0, sizeof(s->username));
 	smtp_reply(s, "501 %s %s: Syntax error",
 	    esc_code(ESC_STATUS_PERMFAIL, ESC_SYNTAX_ERROR),
 	    esc_description(ESC_SYNTAX_ERROR));
@@ -1995,11 +1999,17 @@ smtp_rfc4954_auth_login(struct smtp_session *s, char *arg)
 
 	case STATE_AUTH_USERNAME:
 		memset(s->username, 0, sizeof(s->username));
-		if (base64_decode(arg, (unsigned char *)s->username,
-				  sizeof(s->username) - 1) == -1)
+		memset(buf, 0, sizeof(buf));
+		if (base64_decode(arg, (unsigned char *)buf,
+		    sizeof(buf) - 1) == -1)
 			goto abort;
 
-		if (s->username[strcspn(s->username, "\r\n")] != '\0')
+		if (buf[strcspn(buf, "\r\n")] != '\0')
+			goto abort;
+
+		/* Set the username only once it is valid. */
+		if (strlcpy(s->username, buf, sizeof(s->username))
+		    >= sizeof(s->username))
 			goto abort;
 
 		smtp_enter_state(s, STATE_AUTH_PASSWORD);
@@ -2029,6 +2039,7 @@ smtp_rfc4954_auth_login(struct smtp_session *s, char *arg)
 	}
 
 abort:
+	memset(s->username, 0, sizeof(s->username));
 	smtp_reply(s, "501 %s %s: Syntax error",
 	    esc_code(ESC_STATUS_PERMFAIL, ESC_SYNTAX_ERROR),
 	    esc_description(ESC_SYNTAX_ERROR));
