@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_var.h,v 1.197 2026/11/23 14:51:29 bluhm Exp $	*/
+/*	$OpenBSD: tcp_var.h,v 1.198 2026/12/26 17:33:20 bluhm Exp $	*/
 /*	$NetBSD: tcp_var.h,v 1.17 1996/02/13 23:44:24 christos Exp $	*/
 
 /*
@@ -75,18 +75,17 @@ struct tcpcb {
 	int	t_rxtcur;		/* current retransmit value */
 	short	t_dupacks;		/* consecutive dup acks recd */
 	u_short	t_maxseg;		/* maximum segment size */
-	char	t_force;		/* 1 if forcing out a byte */
 	u_int	t_flags;
-#define	TF_ACKNOW	0x0001U		/* ack peer immediately */
-#define	TF_NODELAY	0x0004U		/* don't delay packets to coalesce */
-#define	TF_NOOPT	0x0008U		/* don't use tcp options */
-#define	TF_SENTFIN	0x0010U		/* have sent FIN */
-#define	TF_REQ_SCALE	0x0020U		/* have/will request window scaling */
-#define	TF_RCVD_SCALE	0x0040U		/* other side has requested scaling */
-#define	TF_REQ_TSTMP	0x0080U		/* have/will request timestamps */
-#define	TF_RCVD_TSTMP	0x0100U		/* a timestamp was received in SYN */
-#define	TF_SACK_PERMIT	0x0200U		/* other side said I could SACK */
-#define	TF_SIGNATURE	0x0400U		/* require TCP MD5 signature */
+#define TF_ACKNOW	0x00000001U	/* ack peer immediately */
+#define TF_NODELAY	0x00000004U	/* don't delay packets to coalesce */
+#define TF_NOOPT	0x00000008U	/* don't use tcp options */
+#define TF_SENTFIN	0x00000010U	/* have sent FIN */
+#define TF_REQ_SCALE	0x00000020U	/* have/will request window scaling */
+#define TF_RCVD_SCALE	0x00000040U	/* other side has requested scaling */
+#define TF_REQ_TSTMP	0x00000080U	/* have/will request timestamps */
+#define TF_RCVD_TSTMP	0x00000100U	/* a timestamp was received in SYN */
+#define TF_SACK_PERMIT	0x00000200U	/* other side said I could SACK */
+#define TF_SIGNATURE	0x00000400U	/* require TCP MD5 signature */
 #ifdef TCP_ECN
 #define TF_ECN_PERMIT	0x00008000U	/* other side said I could ECN */
 #define TF_RCVD_CE	0x00010000U	/* send ECE in subsequent segs */
@@ -94,6 +93,7 @@ struct tcpcb {
 #define TF_DISABLE_ECN	0x00040000U	/* disable ECN for this connection */
 #endif
 #define TF_LASTIDLE	0x00100000U	/* no outstanding ACK on last send */
+#define TF_FORCEDATA	0x00200000U	/* forcing out a byte */
 #define TF_PMTUD_PEND	0x00400000U	/* Path MTU Discovery pending */
 #define TF_NEEDOUTPUT	0x00800000U	/* call tcp_output after tcp_input */
 #define TF_NOPUSH	0x02000000U	/* don't push */

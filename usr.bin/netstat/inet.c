@@ -1,4 +1,4 @@
-/*	$OpenBSD: inet.c,v 1.189 2026/11/25 21:01:18 bluhm Exp $	*/
+/*	$OpenBSD: inet.c,v 1.190 2026/12/26 17:33:20 bluhm Exp $	*/
 /*	$NetBSD: inet.c,v 1.14 1995/10/03 21:42:37 thorpej Exp $	*/
 
 /*
@@ -1539,8 +1539,7 @@ tcpcb_dump(u_long off)
 	p("%u", t_maxseg, ", ");
 	p("%u", t_maxopd, ", ");
 	p("%u", t_peermss, "\n ");
-	p("0x%x", t_flags, ", ");
-	p("%u", t_force, "\n ");
+	p("0x%x", t_flags, "\n ");
 	p("%u", iss, "\n ");
 	p("%u", snd_una, ", ");
 	p("%u", snd_nxt, ", ");

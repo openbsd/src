@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_usrreq.c,v 1.257 2026/12/17 17:40:49 mvs Exp $	*/
+/*	$OpenBSD: tcp_usrreq.c,v 1.258 2026/12/26 17:33:20 bluhm Exp $	*/
 /*	$NetBSD: tcp_usrreq.c,v 1.20 1996/02/13 23:44:16 christos Exp $	*/
 
 /*
@@ -988,9 +988,9 @@ tcp_sendoob(struct socket *so, struct mbuf *m, struct mbuf *nam,
 	mtx_leave(&so->so_snd.sb_mtx);
 	m = NULL;
 	tp->snd_up = tp->snd_una + so->so_snd.sb_cc;
-	tp->t_force = 1;
+	SET(tp->t_flags, TF_FORCEDATA);
 	error = tcp_output(tp);
-	tp->t_force = 0;
+	CLR(tp->t_flags, TF_FORCEDATA);
 
 out:
 	if (so->so_options & SO_DEBUG)

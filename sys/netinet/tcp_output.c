@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_output.c,v 1.161 2026/12/23 09:34:23 bluhm Exp $	*/
+/*	$OpenBSD: tcp_output.c,v 1.162 2026/12/26 17:33:20 bluhm Exp $	*/
 /*	$NetBSD: tcp_output.c,v 1.16 1997/06/03 16:17:09 kml Exp $	*/
 
 /*
@@ -279,7 +279,7 @@ again:
 	 * and timer expired, we will send what we can
 	 * and go to transmit state.
 	 */
-	if (tp->t_force) {
+	if (ISSET(tp->t_flags, TF_FORCEDATA)) {
 		if (win == 0) {
 			/*
 			 * If we still have some data to send, then
@@ -384,7 +384,7 @@ again:
 		    len + off >= so->so_snd.sb_cc && !doing_sosend &&
 		    (tp->t_flags & TF_NOPUSH) == 0)
 			goto send;
-		if (tp->t_force)
+		if (ISSET(tp->t_flags, TF_FORCEDATA))
 			goto send;
 		if (len >= tp->max_sndwnd / 2 && tp->max_sndwnd > 0)
 			goto send;
@@ -455,7 +455,7 @@ again:
 	 *
 	 * tp->t_timer[TCPT_PERSIST]
 	 *	is set when we are in persist state.
-	 * tp->t_force
+	 * tp->t_flags TF_FORCEDATA
 	 *	is set when we are called to send a persist packet.
 	 * tp->t_timer[TCPT_REXMT]
 	 *	is set when we are retransmitting
@@ -656,7 +656,7 @@ send:
 	 * the template for sends on this connection.
 	 */
 	if (len) {
-		if (tp->t_force && len == 1)
+		if (ISSET(tp->t_flags, TF_FORCEDATA) && len == 1)
 			tcpstat_inc(tcps_sndprobe);
 		else if (SEQ_LT(tp->snd_nxt, tp->snd_max)) {
 			tcpstat_pkt(tcps_sndrexmitpack, tcps_sndrexmitbyte,
@@ -916,7 +916,8 @@ send:
 	 * In transmit state, time the transmission and arrange for
 	 * the retransmit.  In persist state, just set snd_max.
 	 */
-	if (tp->t_force == 0 || TCP_TIMER_ISARMED(tp, TCPT_PERSIST) == 0) {
+	if (!ISSET(tp->t_flags, TF_FORCEDATA) ||
+	    TCP_TIMER_ISARMED(tp, TCPT_PERSIST) == 0) {
 		tcp_seq startseq = tp->snd_nxt;
 
 		/*
@@ -1027,7 +1028,7 @@ send:
 	needect = 0;
 	if (do_ecn && (tp->t_flags & TF_ECN_PERMIT)) {
 		if (len == 0 || SEQ_LT(tp->snd_nxt, tp->snd_max) ||
-		    (tp->t_force && len == 1)) {
+		    (ISSET(tp->t_flags, TF_FORCEDATA) && len == 1)) {
 			/* don't set ECT */
 		} else {
 			needect = 1;

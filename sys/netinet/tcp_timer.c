@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_timer.c,v 1.89 2026/11/30 20:04:34 bluhm Exp $	*/
+/*	$OpenBSD: tcp_timer.c,v 1.90 2026/12/26 17:33:20 bluhm Exp $	*/
 /*	$NetBSD: tcp_timer.c,v 1.14 1996/02/13 23:44:09 christos Exp $	*/
 
 /*
@@ -439,9 +439,9 @@ tcp_timer_persist(void *arg)
 		goto out;
 	}
 	tcp_setpersist(tp);
-	tp->t_force = 1;
+	SET(tp->t_flags, TF_FORCEDATA);
 	(void) tcp_output(tp);
-	tp->t_force = 0;
+	CLR(tp->t_flags, TF_FORCEDATA);
 	if (otp)
 		tcp_trace(TA_TIMER, ostate, tp, otp, NULL, TCPT_PERSIST, 0);
  out:
