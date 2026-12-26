@@ -1,4 +1,4 @@
-/*	$OpenBSD: flowspec.c,v 1.7 2026/08/30 23:43:22 jsg Exp $ */
+/*	$OpenBSD: flowspec.c,v 1.8 2026/12/26 17:39:51 tb Exp $ */
 
 /*
  * Copyright (c) 2023 Claudio Jeker <claudio@openbsd.org>
@@ -520,21 +520,26 @@ flowspec_fmt_num_op(const uint8_t *comp, int complen, int *off)
 static const char *
 fmt_flags(uint64_t val, const char *bits, char *buf, size_t blen)
 {
-	int i, bi;
+	uint64_t orig = val;
+	size_t i, bi;
 
 	for (i = 0, bi = 0; i < 64 && val != 0; i++) {
+		if (bits[i] == '\0')
+			goto fail;
 		if (val & 1) {
-			if (bits[i] == '\0' || bits[i] == ' ')
+			if (bi >= blen || bits[i] == ' ')
 				goto fail;
 			buf[bi++] = bits[i];
 		}
 		val >>= 1;
 	}
+	if (bi >= blen)
+		goto fail;
 	buf[bi++] = '\0';
 	return buf;
 
 fail:
-	snprintf(buf, blen, "%llx", (unsigned long long)val);
+	snprintf(buf, blen, "%llx", (unsigned long long)orig);
 	return buf;
 }
 
