@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_input.c,v 1.266 2026/12/10 18:09:15 armani Exp $	*/
+/*	$OpenBSD: ieee80211_input.c,v 1.267 2026/12/26 08:20:11 stsp Exp $	*/
 /*	$NetBSD: ieee80211_input.c,v 1.24 2004/05/31 11:12:24 dyoung Exp $	*/
 
 /*-
@@ -3158,6 +3158,11 @@ ieee80211_recv_addba_req(struct ieee80211com *ic, struct mbuf *m,
 	    !(params & IEEE80211_ADDBA_BA_POLICY))
 		goto refuse;
 
+	ba->ba_buf = malloc(IEEE80211_BA_MAX_WINSZ * sizeof(*ba->ba_buf),
+	    M_DEVBUF, M_NOWAIT | M_ZERO);
+	if (ba->ba_buf == NULL)
+		goto refuse;
+
 	/* setup Block Ack agreement */
 	ba->ba_state = IEEE80211_BA_REQUESTED;
 	ba->ba_timeout_val = timeout * IEEE80211_DUR_TU;
@@ -3175,12 +3180,6 @@ ieee80211_recv_addba_req(struct ieee80211com *ic, struct mbuf *m,
 	ba->ba_params |= IEEE80211_ADDBA_AMSDU;
 	ba->ba_winstart = ssn;
 	ba->ba_winend = (ba->ba_winstart + ba->ba_winsize - 1) & 0xfff;
-	/* allocate and setup our reordering buffer */
-	ba->ba_buf = malloc(IEEE80211_BA_MAX_WINSZ * sizeof(*ba->ba_buf),
-	    M_DEVBUF, M_NOWAIT | M_ZERO);
-	if (ba->ba_buf == NULL)
-		goto refuse;
-
 	ba->ba_head = 0;
 
 	/* notify drivers of this new Block Ack agreement */
