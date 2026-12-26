@@ -1,4 +1,4 @@
-/*	$OpenBSD: isl9241.c,v 1.1 2026/12/02 04:41:50 mglocker Exp $ */
+/*	$OpenBSD: isl9241.c,v 1.2 2026/12/26 05:41:15 mglocker Exp $ */
 
 /*
  * Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
@@ -37,7 +37,7 @@
 
 #include <dev/i2c/i2cvar.h>
 
-#define ISLCHG_DEBUG
+//#define ISLCHG_DEBUG
 #ifdef ISLCHG_DEBUG
 int islchg_debug = 1;
 #define DPRINTF(l, x...) do { if ((l) <= islchg_debug) printf(x); } while (0)

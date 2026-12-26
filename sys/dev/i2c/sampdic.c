@@ -1,4 +1,4 @@
-/*	$OpenBSD: sampdic.c,v 1.3 2026/12/13 13:10:40 mglocker Exp $ */
+/*	$OpenBSD: sampdic.c,v 1.4 2026/12/26 05:41:15 mglocker Exp $ */
 
 /*
  * Copyright (c) 2026 Marcus Glocker <mglocker@openbsd.org>
@@ -32,7 +32,7 @@
 
 #include <dev/i2c/i2cvar.h>
 
-#define SAMPDIC_DEBUG
+//#define SAMPDIC_DEBUG
 #ifdef SAMPDIC_DEBUG
 int sampdic_debug = 1;
 #define DPRINTF(l, x...) do { if ((l) <= sampdic_debug) printf(x); } while (0)
