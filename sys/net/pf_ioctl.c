@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf_ioctl.c,v 1.443 2026/12/25 23:41:59 sashan Exp $ */
+/*	$OpenBSD: pf_ioctl.c,v 1.444 2026/12/26 11:14:06 bluhm Exp $ */
 
 /*
  * Copyright (c) 2001 Daniel Hartmeier
@@ -3095,12 +3095,12 @@ getrule_unlock:
 		struct pf_anchor	*anchor;
 		u_int32_t		 nr = 0;
 
-		if (strnlen(pr->path, sizeof(pr->path)) >= sizeof(pr->path) ||
-		    strnlen(pr->name, sizeof(pr->name)) >= sizeof(pr->name)) {
+		if (strnlen(pr->path, sizeof(pr->path)) >= sizeof(pr->path)) {
 			error = ENAMETOOLONG;
 			goto fail;
 		}
 
+		pr->name[0] = '\0';
 		PF_LOCK();
 		if ((ruleset = pf_find_ruleset(pr->path)) == NULL) {
 			error = EINVAL;
