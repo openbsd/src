@@ -1,4 +1,4 @@
-/*	$OpenBSD: ieee80211_node.c,v 1.219 2026/12/06 14:53:06 stsp Exp $	*/
+/*	$OpenBSD: ieee80211_node.c,v 1.220 2026/12/26 08:17:34 stsp Exp $	*/
 /*	$NetBSD: ieee80211_node.c,v 1.14 2004/05/09 09:18:47 dyoung Exp $	*/
 
 /*-
@@ -2220,7 +2220,7 @@ ieee80211_node_tx_ba_clear(struct ieee80211_node *ni, int tid)
 void
 ieee80211_ba_del(struct ieee80211_node *ni)
 {
-	int tid;
+	int tid, i;
 
 	for (tid = 0; tid < nitems(ni->ni_rx_ba); tid++) {
 		struct ieee80211_rx_ba *ba = &ni->ni_rx_ba[tid];
@@ -2229,6 +2229,16 @@ ieee80211_ba_del(struct ieee80211_node *ni)
 				timeout_del(&ba->ba_to);
 			if (timeout_pending(&ba->ba_gap_to))
 				timeout_del(&ba->ba_gap_to);
+
+			if (ba->ba_buf != NULL) {
+				for (i = 0; i < IEEE80211_BA_MAX_WINSZ; i++)
+					m_freem(ba->ba_buf[i].m);
+				free(ba->ba_buf, M_DEVBUF,
+				    IEEE80211_BA_MAX_WINSZ *
+				    sizeof(*ba->ba_buf));
+				ba->ba_buf = NULL;
+			}
+
 			ba->ba_state = IEEE80211_BA_INIT;
 		}
 	}
@@ -3387,23 +3397,7 @@ ieee80211_node_join(struct ieee80211com *ic, struct ieee80211_node *ni,
 void
 ieee80211_node_leave_ht(struct ieee80211com *ic, struct ieee80211_node *ni)
 {
-	struct ieee80211_rx_ba *ba;
-	u_int8_t tid;
-	int i;
-
-	/* free all Block Ack records */
 	ieee80211_ba_del(ni);
-	for (tid = 0; tid < IEEE80211_NUM_TID; tid++) {
-		ba = &ni->ni_rx_ba[tid];
-		if (ba->ba_buf != NULL) {
-			for (i = 0; i < IEEE80211_BA_MAX_WINSZ; i++)
-				m_freem(ba->ba_buf[i].m);
-			free(ba->ba_buf, M_DEVBUF,
-			    IEEE80211_BA_MAX_WINSZ * sizeof(*ba->ba_buf));
-			ba->ba_buf = NULL;
-		}
-	}
-
 	ieee80211_clear_htcaps(ni);
 }
 
