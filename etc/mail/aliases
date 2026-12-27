@@ -1,5 +1,5 @@
 #
-#	$OpenBSD: aliases,v 1.75 2026/10/15 04:20:08 deraadt Exp $
+#	$OpenBSD: aliases,v 1.76 2026/12/27 16:46:06 stsp Exp $
 #
 #  Aliases in this file will NOT be expanded in the header from
 #  Mail, but WILL be visible over networks or from /usr/libexec/mail.local.
@@ -84,6 +84,9 @@ _syspatch: /dev/null
 _slaacd: /dev/null
 _ypbind: /dev/null
 sshd:   /dev/null
+_gotd: /dev/null
+_gotwebd: /dev/null
+_gotsysd: /dev/null
 
 # Well-known aliases -- these should be filled in!
 # root:
