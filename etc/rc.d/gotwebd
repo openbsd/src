@@ -1,0 +1,13 @@
+#!/bin/ksh
+
+daemon="/usr/sbin/gotwebd"
+
+. /etc/rc.d/rc.subr
+
+rc_configtest() {
+	${daemon} -n ${daemon_flags}
+}
+
+rc_reload=NO
+
+rc_cmd $1

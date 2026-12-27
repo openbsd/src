@@ -1,0 +1,18 @@
+#!/bin/ksh
+
+daemon="/usr/sbin/gotd"
+control="/usr/sbin/gotctl"
+
+. /etc/rc.d/rc.subr
+
+pexp="gotd: parent"
+
+rc_configtest() {
+	${daemon} -n ${daemon_flags}
+}
+
+rc_reload() {
+	${control} reload
+}
+
+rc_cmd $1

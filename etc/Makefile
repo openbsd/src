@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.497 2026/12/16 22:18:59 robert Exp $
+#	$OpenBSD: Makefile,v 1.498 2026/12/27 17:13:26 stsp Exp $
 
 .include <bsd.own.mk>
 
@@ -60,7 +60,7 @@ EXAMPLES_600=bgpd.conf doas.conf dvmrpd.conf eigrpd.conf hostapd.conf \
 # -r-xr-xr-x
 RCDAEMONS=amd apmd bgpd bgplgd bootparamd bpflogd cron \
 	dhcpd dhcpleased dhcp6leased dhcrelay dhcrelay6 \
-	dvmrpd eigrpd ftpd ftpproxy ftpproxy6 hostapd \
+	dvmrpd eigrpd ftpd ftpproxy ftpproxy6 gotd gotsysd gotwebd hostapd \
 	hotplugd httpd identd ifstated iked inetd isakmpd iscsid ldapd \
 	ldattach ldomd ldpd lldpd lockd lpd mopd mountd mrouted \
 	nfsd npppd nsd ntpd \
