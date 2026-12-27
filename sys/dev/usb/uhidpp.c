@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhidpp.c,v 1.44 2024/05/23 03:21:09 jsg Exp $	*/
+/*	$OpenBSD: uhidpp.c,v 1.45 2026/12/27 22:39:47 armani Exp $	*/
 
 /*
  * Copyright (c) 2021 Anton Lindqvist <anton@openbsd.org>
@@ -496,6 +496,9 @@ uhidpp_intr(struct uhidev *addr, void *buf, u_int len)
 	repid = ((uint8_t *)buf)[-1];
 
 	DREPORT(__func__, repid, buf, len);
+
+	if (len > sizeof(*rep))
+		return;
 
 	mtx_enter(&sc->sc_mtx);
 	if (uhidpp_is_notification(sc, rep)) {
