@@ -1,4 +1,4 @@
-/*	$OpenBSD: qla.c,v 1.70 2025/03/06 09:56:45 kevlo Exp $ */
+/*	$OpenBSD: qla.c,v 1.71 2026/12/27 22:24:50 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2011 David Gwynne <dlg@openbsd.org>
@@ -51,11 +51,9 @@ int qladebug = QLA_D_PORT;
 #endif
 
 
-#ifndef ISP_NOFIRMWARE
 #include <dev/microcode/isp/asm_2100.h>
 #include <dev/microcode/isp/asm_2200.h>
 #include <dev/microcode/isp/asm_2300.h>
-#endif
 
 struct cfdriver qla_cd = {
 	NULL,
@@ -426,9 +424,7 @@ qla_attach(struct qla_softc *sc)
 {
 	struct scsibus_attach_args saa;
 	struct qla_init_cb *icb;
-#ifndef ISP_NOFIRMWARE
 	int (*loadfirmware)(struct qla_softc *) = NULL;
-#endif
 	u_int16_t firmware_addr = 0;
 	u_int64_t dva;
 	int i, rv;
@@ -442,28 +438,22 @@ qla_attach(struct qla_softc *sc)
 	case QLA_GEN_ISP2100:
 		sc->sc_mbox_base = QLA_MBOX_BASE_2100;
 		sc->sc_regs = &qla_regs_2100;
-#ifndef ISP_NOFIRMWARE
 		loadfirmware = qla_load_firmware_2100;
-#endif
 		firmware_addr = QLA_2100_CODE_ORG;
 		break;
 
 	case QLA_GEN_ISP2200:
 		sc->sc_mbox_base = QLA_MBOX_BASE_2200;
 		sc->sc_regs = &qla_regs_2200;
-#ifndef ISP_NOFIRMWARE
 		loadfirmware = qla_load_firmware_2200;
-#endif
 		firmware_addr = QLA_2200_CODE_ORG;
 		break;
 
 	case QLA_GEN_ISP23XX:
 		sc->sc_mbox_base = QLA_MBOX_BASE_23XX;
 		sc->sc_regs = &qla_regs_23XX;
-#ifndef ISP_NOFIRMWARE
 		if (sc->sc_isp_type != QLA_ISP2322)
 			loadfirmware = qla_load_firmware_2300;
-#endif
 		firmware_addr = QLA_2300_CODE_ORG;
 		break;
 
@@ -497,29 +487,18 @@ qla_attach(struct qla_softc *sc)
 	if (sc->sc_port_name == 0)
 		sc->sc_port_name = QLA_DEFAULT_PORT_NAME;
 
-#ifdef ISP_NOFIRMWARE
-	if (qla_verify_firmware(sc, firmware_addr)) {
-		printf("%s: no firmware loaded\n", DEVNAME(sc));
-		return (ENXIO);
-	}
-#else
 	if (loadfirmware && (loadfirmware)(sc)) {
 		printf("%s: firmware load failed\n", DEVNAME(sc));
 		return (ENXIO);
 	}
-#endif
 
 	/* execute firmware */
 	sc->sc_mbox[0] = QLA_MBOX_EXEC_FIRMWARE;
 	sc->sc_mbox[1] = firmware_addr;
-#ifdef ISP_NOFIRMWARE
-	sc->sc_mbox[2] = 1;
-#else
 	if (loadfirmware)
 		sc->sc_mbox[2] = 0;
 	else
 		sc->sc_mbox[2] = 1;
-#endif
 	if (qla_mbox(sc, 0x0007)) {
 		printf("ISP couldn't exec firmware: %x\n", sc->sc_mbox[0]);
 		return (ENXIO);
@@ -2276,7 +2255,6 @@ qla_verify_firmware(struct qla_softc *sc, u_int16_t addr)
 	return (qla_mbox(sc, 0x0003));
 }
 
-#ifndef ISP_NOFIRMWARE
 int
 qla_load_firmware_words(struct qla_softc *sc, const u_int16_t *src,
     u_int16_t dest)
@@ -2397,8 +2375,6 @@ qla_load_firmware_2322(struct qla_softc *sc)
 #endif
 	return (0);
 }
-
-#endif	/* !ISP_NOFIRMWARE */
 
 int
 qla_read_nvram(struct qla_softc *sc)

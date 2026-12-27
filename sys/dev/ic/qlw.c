@@ -1,4 +1,4 @@
-/*	$OpenBSD: qlw.c,v 1.48 2022/04/16 19:19:59 naddy Exp $ */
+/*	$OpenBSD: qlw.c,v 1.49 2026/12/27 22:24:50 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2011 David Gwynne <dlg@openbsd.org>
@@ -231,12 +231,10 @@ qlw_attach(struct qlw_softc *sc)
 			parse_nvram(sc, bus);
 	}
 
-#ifndef ISP_NOFIRMWARE
 	if (sc->sc_firmware && qlw_load_firmware(sc)) {
 		printf("firmware load failed\n");
 		return (ENXIO);
 	}
-#endif
 
 	/* execute firmware */
 	sc->sc_mbox[0] = QLW_MBOX_EXEC_FIRMWARE;
@@ -1404,7 +1402,6 @@ qlw_put_cont(struct qlw_softc *sc, void *buf, struct scsi_xfer *xs,
 	}
 }
 
-#ifndef ISP_NOFIRMWARE
 int
 qlw_load_firmware_words(struct qlw_softc *sc, const u_int16_t *src,
     u_int16_t dest)
@@ -1437,8 +1434,6 @@ qlw_load_firmware(struct qlw_softc *sc)
 {
 	return qlw_load_firmware_words(sc, sc->sc_firmware, QLW_CODE_ORG);
 }
-
-#endif	/* !ISP_NOFIRMWARE */
 
 int
 qlw_read_nvram(struct qlw_softc *sc)

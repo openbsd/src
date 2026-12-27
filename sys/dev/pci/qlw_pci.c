@@ -1,4 +1,4 @@
-/*	$OpenBSD: qlw_pci.c,v 1.14 2024/09/04 07:54:52 mglocker Exp $ */
+/*	$OpenBSD: qlw_pci.c,v 1.15 2026/12/27 22:24:50 gnezdo Exp $ */
 
 /*
  * Copyright (c) 2011 David Gwynne <dlg@openbsd.org>
@@ -38,11 +38,9 @@
 #include <dev/ic/qlwreg.h>
 #include <dev/ic/qlwvar.h>
 
-#ifndef ISP_NOFIRMWARE
 #include <dev/microcode/isp/asm_1040.h>
 #include <dev/microcode/isp/asm_1080.h>
 #include <dev/microcode/isp/asm_12160.h>
-#endif
 
 #define QLW_PCI_MEM_BAR		0x14
 #define QLW_PCI_IO_BAR		0x10
@@ -232,7 +230,6 @@ qlw_pci_attach(struct device *parent, struct device *self, void *aux)
 		return;
 	}
 
-#ifndef ISP_NOFIRMWARE
 	switch (sc->sc_isp_gen) {
 	case QLW_GEN_ISP1040:
 		sc->sc_firmware = isp_1040_risc_code;
@@ -246,7 +243,6 @@ qlw_pci_attach(struct device *parent, struct device *self, void *aux)
 	default:
 		break;
 	}
-#endif
 
 	/*
 	 * The standard SCSI initiator ID is 7.

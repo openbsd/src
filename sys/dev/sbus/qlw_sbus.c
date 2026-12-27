@@ -1,4 +1,4 @@
-/*	$OpenBSD: qlw_sbus.c,v 1.2 2022/03/13 13:34:54 mpi Exp $	*/
+/*	$OpenBSD: qlw_sbus.c,v 1.3 2026/12/27 22:24:50 gnezdo Exp $	*/
 /*
  * Copyright (c) 2014 Mark Kettenis
  *
@@ -32,9 +32,7 @@
 #include <dev/ic/qlwreg.h>
 #include <dev/ic/qlwvar.h>
 
-#ifndef ISP_NOFIRMWARE
 #include <dev/microcode/isp/asm_sbus.h>
-#endif
 
 int	qlw_sbus_match(struct device *, void *, void *);
 void	qlw_sbus_attach(struct device *, struct device *, void *);
@@ -123,7 +121,6 @@ qlw_sbus_attach(struct device *parent, struct device *self, void *aux)
 	freq = getpropint(sa->sa_node, "clock-frequency", 40000000);
 	sc->sc_clock = (freq + 500000) / 1000000;
 
-#ifndef ISP_NOFIRMWARE
 	/*
 	 * Some early versions of the PTI cards don't support loading
 	 * a new firmware, so only do this in the Sun or QLogic
@@ -132,7 +129,6 @@ qlw_sbus_attach(struct device *parent, struct device *self, void *aux)
 	if (strcmp("SUNW,isp", sa->sa_name) == 0 ||
 	    strcmp("QLGC,isp", sa->sa_name) == 0)
 		sc->sc_firmware = isp_1000_risc_code;
-#endif
 
 	sc->sc_initiator[0] = getpropint(sa->sa_node, "scsi-initiator-id", 6);
 
