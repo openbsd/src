@@ -1,4 +1,4 @@
-#	$OpenBSD: VMBOOT,v 1.2 2026/08/19 08:56:28 hshoexer Exp $
+#	$OpenBSD: VMBOOT,v 1.3 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		amd64
 maxusers	4
@@ -15,8 +15,6 @@ option		MINIROOTSIZE=4480
 option		PCIVERBOSE
 option		SCSITERSE
 
-option		FFS
-option		FFS2
 
 config		bsd root on rd0a swap on rd0b and sd0b
 

@@ -1,4 +1,4 @@
-# $OpenBSD: BOOT,v 1.11 2026/10/19 04:40:41 gnezdo Exp $
+# $OpenBSD: BOOT,v 1.12 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		powerpc64
 maxusers	4
@@ -13,8 +13,6 @@ option		BOOT_CONFIG
 option		RAMDISK_HOOKS
 option		MINIROOTSIZE=16384
 
-option		FFS
-option		FFS2
 option		MSDOSFS
 option		INET6
 option		EXT2FS

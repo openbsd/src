@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISKB,v 1.46 2019/09/04 14:29:41 cheloha Exp $
+#	$OpenBSD: RAMDISKB,v 1.47 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		alpha
 maxusers	4
@@ -12,7 +12,6 @@ option		MINIROOTSIZE=5744
 
 option		SCSITERSE
 
-option		FFS
 
 #option		DEC_3000_500	# Flamingo etc:	3000/[4-9]00*
 #option		DEC_3000_300	# Pelican etc:	3000/300*

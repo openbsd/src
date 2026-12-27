@@ -1,4 +1,4 @@
-#	$OpenBSD: files,v 1.759 2026/12/06 14:53:06 stsp Exp $
+#	$OpenBSD: files,v 1.760 2026/12/27 17:58:06 gnezdo Exp $
 #	$NetBSD: files,v 1.87 1996/05/19 17:17:50 jonathan Exp $
 
 #	@(#)files.newconf	7.5 (Berkeley) 5/10/93
@@ -998,24 +998,24 @@ file nfs/nfs_subs.c			nfsserver | nfsclient
 file nfs/nfs_syscalls.c			nfsserver | nfsclient
 file nfs/nfs_vfsops.c			nfsclient
 file nfs/nfs_vnops.c			nfsclient
-file ufs/ffs/ffs_alloc.c		ffs | mfs
-file ufs/ffs/ffs_balloc.c		ffs | mfs
-file ufs/ffs/ffs_inode.c		ffs | mfs
-file ufs/ffs/ffs_subr.c			ffs | mfs
-file ufs/ffs/ffs_tables.c		ffs | mfs
-file ufs/ffs/ffs_vfsops.c		ffs | mfs
-file ufs/ffs/ffs_vnops.c		ffs | mfs
+file ufs/ffs/ffs_alloc.c
+file ufs/ffs/ffs_balloc.c
+file ufs/ffs/ffs_inode.c
+file ufs/ffs/ffs_subr.c
+file ufs/ffs/ffs_tables.c
+file ufs/ffs/ffs_vfsops.c
+file ufs/ffs/ffs_vnops.c
 file ufs/mfs/mfs_vfsops.c		mfs
 file ufs/mfs/mfs_vnops.c		mfs
-file ufs/ufs/ufs_bmap.c			ffs | mfs | ext2fs
-file ufs/ufs/ufs_dirhash.c		ufs_dirhash & (ffs | mfs)
-file ufs/ufs/ufs_ihash.c		ffs | mfs | ext2fs
-file ufs/ufs/ufs_inode.c		ffs | mfs | ext2fs
-file ufs/ufs/ufs_lookup.c		ffs | mfs | ext2fs
-file ufs/ufs/ufs_quota.c		quota & ( ffs | mfs | ext2fs )
-file ufs/ufs/ufs_quota_stub.c		ffs | mfs
-file ufs/ufs/ufs_vfsops.c		ffs | mfs | ext2fs
-file ufs/ufs/ufs_vnops.c		ffs | mfs | ext2fs
+file ufs/ufs/ufs_bmap.c
+file ufs/ufs/ufs_dirhash.c		ufs_dirhash
+file ufs/ufs/ufs_ihash.c
+file ufs/ufs/ufs_inode.c
+file ufs/ufs/ufs_lookup.c
+file ufs/ufs/ufs_quota.c		quota
+file ufs/ufs/ufs_quota_stub.c
+file ufs/ufs/ufs_vfsops.c
+file ufs/ufs/ufs_vnops.c
 file ufs/ext2fs/ext2fs_alloc.c		ext2fs
 file ufs/ext2fs/ext2fs_balloc.c		ext2fs
 file ufs/ext2fs/ext2fs_bmap.c		ext2fs

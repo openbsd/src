@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISKBIG,v 1.104 2020/05/23 06:28:29 jsg Exp $
+#	$OpenBSD: RAMDISKBIG,v 1.105 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		alpha
 maxusers	4
@@ -14,8 +14,6 @@ option		EISAVERBOSE
 option		PCIVERBOSE
 option		TCVERBOSE
 
-option		FFS
-option		FFS2
 option		CD9660
 option		INET6
 

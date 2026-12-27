@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.48 2026/06/20 11:07:49 kirill Exp $
+#	$OpenBSD: RAMDISK,v 1.49 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		octeon mips64
 maxusers	4
@@ -13,8 +13,6 @@ option		MINIROOTSIZE=10240
 option		PCIVERBOSE
 option		USBVERBOSE
 
-option		FFS
-option		FFS2
 option		CD9660
 option		UDF
 option		EXT2FS

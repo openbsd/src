@@ -1,4 +1,4 @@
-# $OpenBSD: RAMDISK,v 1.245 2026/12/10 20:21:14 mglocker Exp $
+# $OpenBSD: RAMDISK,v 1.246 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		arm64
 maxusers	4
@@ -16,8 +16,6 @@ option		FONT_SPLEEN16x32
 option		RAMDISK_HOOKS
 option		MINIROOTSIZE=24576
 
-option		FFS
-option		FFS2
 option		MSDOSFS
 option		INET6
 option		EXT2FS

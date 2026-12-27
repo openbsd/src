@@ -1,4 +1,4 @@
-# $OpenBSD: RAMDISK,v 1.15 2026/10/19 04:40:41 gnezdo Exp $
+# $OpenBSD: RAMDISK,v 1.16 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		powerpc64
 maxusers	4
@@ -13,8 +13,6 @@ option		MINIROOTSIZE=16384
 option		PCIVERBOSE
 option		USBVERBOSE
 
-option		FFS
-option		FFS2
 option		EXT2FS
 option		NFSCLIENT
 option		CD9660

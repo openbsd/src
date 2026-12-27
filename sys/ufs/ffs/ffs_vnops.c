@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vnops.c,v 1.105 2026/12/20 04:32:54 chris Exp $	*/
+/*	$OpenBSD: ffs_vnops.c,v 1.106 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_vnops.c,v 1.7 1996/05/11 18:27:24 mycroft Exp $	*/
 
 /*
@@ -521,11 +521,9 @@ ffs_reclaim(void *v)
 		return (error);
 
 	if (ip->i_din1 != NULL) {
-#ifdef FFS2
 		if (ip->i_ump->um_fstype == UM_UFS2)
 			pool_put(&ffs_dinode2_pool, ip->i_din2);
 		else
-#endif
 			pool_put(&ffs_dinode1_pool, ip->i_din1);
 	}
 

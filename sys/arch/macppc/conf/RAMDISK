@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.121 2022/03/26 14:25:14 stsp Exp $
+#	$OpenBSD: RAMDISK,v 1.122 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		macppc powerpc
 maxusers	4
@@ -12,8 +12,6 @@ option		RAMDISK_HOOKS
 
 option		PCIVERBOSE
 
-option		FFS
-option		FFS2
 option		NFSCLIENT
 option		CD9660
 option		UDF

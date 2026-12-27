@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.127 2023/04/28 18:27:55 cheloha Exp $
+#	$OpenBSD: RAMDISK,v 1.128 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		sparc64
 maxusers	4
@@ -12,8 +12,6 @@ option		MINIROOTSIZE=6144
 
 option		PCIVERBOSE
 
-option		FFS
-option		FFS2
 option		NFSCLIENT
 option		CD9660
 option		MSDOSFS

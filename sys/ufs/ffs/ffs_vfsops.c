@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.205 2026/12/25 05:08:14 chris Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.206 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -148,9 +148,7 @@ ffs_checkrange(struct mount *mp, uint32_t ino)
 
 struct pool ffs_ino_pool;
 struct pool ffs_dinode1_pool;
-#ifdef FFS2
 struct pool ffs_dinode2_pool;
-#endif
 
 int
 ffs_mountroot(void)
@@ -467,11 +465,9 @@ ffs_reload_vnode(struct vnode *vp, void *args)
 	if (fra->fs->fs_magic == FS_UFS1_MAGIC)
 		*ip->i_din1 = *((struct ufs1_dinode *)bp->b_data +
 		    ino_to_fsbo(fra->fs, ip->i_number));
-#ifdef FFS2
 	else
 		*ip->i_din2 = *((struct ufs2_dinode *)bp->b_data +
 		    ino_to_fsbo(fra->fs, ip->i_number));
-#endif /* FFS2 */
 	ip->i_effnlink = DIP(ip, nlink);
 	brelse(bp);
 	vput(vp);
@@ -590,13 +586,8 @@ ffs_reload(struct mount *mountp, struct ucred *cred, struct proc *p)
 int
 ffs_validate(struct fs *fsp)
 {
-#ifdef FFS2
 	if (fsp->fs_magic != FS_UFS2_MAGIC && fsp->fs_magic != FS_UFS1_MAGIC)
 		return (0); /* Invalid magic */
-#else
-	if (fsp->fs_magic != FS_UFS1_MAGIC)
-		return (0); /* Invalid magic */
-#endif /* FFS2 */
 
 	if ((u_int)fsp->fs_bsize > MAXBSIZE)
 		return (0); /* Invalid block size */
@@ -731,10 +722,8 @@ ffs_mountfs(struct vnode *devvp, struct mount *mp, struct proc *p)
 
 	if (fs->fs_magic == FS_UFS1_MAGIC)
 		ump->um_fstype = UM_UFS1;
-#ifdef FFS2
 	else
 		ump->um_fstype = UM_UFS2;
-#endif
 
 	memcpy(ump->um_fs, bp->b_data, fs->fs_sbsize);
 	if (fs->fs_sbsize < SBSIZE)
@@ -1027,13 +1016,8 @@ ffs_statfs(struct mount *mp, struct statfs *sbp, struct proc *p)
 	ump = VFSTOUFS(mp);
 	fs = ump->um_fs;
 
-#ifdef FFS2
 	if (fs->fs_magic != FS_MAGIC && fs->fs_magic != FS_UFS2_MAGIC)
 		panic("ffs_statfs");
-#else
-	if (fs->fs_magic != FS_MAGIC)
-		panic("ffs_statfs");
-#endif /* FFS2 */
 
 	sbp->f_bsize = fs->fs_fsize;
 	sbp->f_iosize = fs->fs_bsize;
@@ -1205,9 +1189,7 @@ ffs_vget(struct mount *mp, ino_t ino, struct vnode **vpp)
 	struct fs *fs;
 	struct inode *ip;
 	struct ufs1_dinode *dp1;
-#ifdef FFS2
 	struct ufs2_dinode *dp2;
-#endif
 	struct ufsmount *ump;
 	struct buf *bp;
 	struct vnode *vp;
@@ -1281,13 +1263,11 @@ retry:
 		return (error);
 	}
 
-#ifdef FFS2
 	if (ip->i_ump->um_fstype == UM_UFS2) {
 		ip->i_din2 = pool_get(&ffs_dinode2_pool, PR_WAITOK);
 		dp2 = (struct ufs2_dinode *) bp->b_data + ino_to_fsbo(fs, ino);
 		*ip->i_din2 = *dp2;
 	} else
-#endif
 	{
 		ip->i_din1 = pool_get(&ffs_dinode1_pool, PR_WAITOK);
 		dp1 = (struct ufs1_dinode *) bp->b_data + ino_to_fsbo(fs, ino);
@@ -1473,10 +1453,8 @@ ffs_init(struct vfsconf *vfsp)
 	    PR_WAITOK, "ffsino", NULL);
 	pool_init(&ffs_dinode1_pool, sizeof(struct ufs1_dinode), 0, IPL_NONE,
 	    PR_WAITOK, "dino1pl", NULL);
-#ifdef FFS2
 	pool_init(&ffs_dinode2_pool, sizeof(struct ufs2_dinode), 0, IPL_NONE,
 	    PR_WAITOK, "dino2pl", NULL);
-#endif
 
 	return (ufs_init(vfsp));
 }

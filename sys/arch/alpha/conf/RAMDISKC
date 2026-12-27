@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISKC,v 1.10 2019/09/04 14:29:41 cheloha Exp $
+#	$OpenBSD: RAMDISKC,v 1.11 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		alpha
 maxusers	4
@@ -12,7 +12,6 @@ option		MINIROOTSIZE=5744
 
 option		SCSITERSE
 
-option		FFS
 
 option		WSKBD_NO_INTL_LAYOUTS	# no international keyboard layouts
 

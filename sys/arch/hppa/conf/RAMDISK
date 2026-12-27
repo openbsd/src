@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.114 2026/11/30 06:06:45 miod Exp $
+#	$OpenBSD: RAMDISK,v 1.115 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		hppa
 maxusers	4
@@ -13,8 +13,6 @@ option		MINIROOTSIZE=7920
 option		SCSITERSE
 option		PCIVERBOSE
 
-option		FFS
-option		FFS2
 option		NFSCLIENT
 option		CD9660
 option		MSDOSFS

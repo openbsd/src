@@ -1,4 +1,4 @@
-#	$OpenBSD: BOOT,v 1.14 2025/05/18 11:47:35 visa Exp $
+#	$OpenBSD: BOOT,v 1.15 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		octeon mips64
 maxusers	4
@@ -13,8 +13,6 @@ option		NO_RANDOMIZE
 option		RAMDISK_HOOKS
 option		MINIROOTSIZE=2048
 
-option		FFS
-option		FFS2
 
 option		CPU_MIPS64R2
 option		CPU_OCTEON

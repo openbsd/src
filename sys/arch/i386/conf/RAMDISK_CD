@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK_CD,v 1.257 2026/10/07 03:46:12 sthen Exp $
+#	$OpenBSD: RAMDISK_CD,v 1.258 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		i386
 maxusers	4
@@ -13,8 +13,6 @@ option		MINIROOTSIZE=8384
 option		PCIVERBOSE
 option		SCSITERSE
 
-option		FFS
-option		FFS2
 option		EXT2FS
 option		NFSCLIENT
 option		CD9660

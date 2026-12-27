@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_extern.h,v 1.51 2024/10/08 02:58:26 jsg Exp $	*/
+/*	$OpenBSD: ffs_extern.h,v 1.52 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_extern.h,v 1.4 1996/02/09 22:22:22 christos Exp $	*/
 
 /*
@@ -108,9 +108,7 @@ int ffs_inode_free(struct inode *, ufsino_t, mode_t);
 int ffs_freefile(struct inode *, ufsino_t, mode_t);
 
 int32_t ffs1_blkpref(struct inode *, daddr_t, int, int32_t *);
-#ifdef FFS2
 int64_t ffs2_blkpref(struct inode *, daddr_t, int, int64_t *);
-#endif
 void ffs_blkfree(struct inode *, daddr_t, long);
 void ffs_clusteracct(struct fs *, struct cg *, daddr_t, int);
 
@@ -165,6 +163,4 @@ struct vop_fsync_args;
 
 extern struct pool ffs_ino_pool;	/* memory pool for inodes */
 extern struct pool ffs_dinode1_pool;	/* memory pool for UFS1 dinodes */
-#ifdef FFS2
 extern struct pool ffs_dinode2_pool;	/* memory pool for UFS2 dinodes */
-#endif

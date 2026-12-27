@@ -1,4 +1,4 @@
-/*	$OpenBSD: vfs_init.c,v 1.44 2024/05/20 09:11:21 mvs Exp $	*/
+/*	$OpenBSD: vfs_init.c,v 1.45 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: vfs_init.c,v 1.6 1996/02/09 19:00:58 christos Exp $	*/
 
 /*
@@ -51,10 +51,8 @@ struct vnode *rootvnode;
 
 /* Set up the filesystem operations for vnodes. */
 static struct vfsconf vfsconflist[] = {
-#ifdef FFS
         { &ffs_vfsops, MOUNT_FFS, 1, 0, MNT_LOCAL | MNT_SWAPPABLE,
 	    sizeof(struct ufs_args) },
-#endif
 
 #ifdef MFS
         { &mfs_vfsops, MOUNT_MFS, 3, 0, MNT_LOCAL,

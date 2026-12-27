@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.17 2026/07/15 18:44:08 miod Exp $
+#	$OpenBSD: RAMDISK,v 1.18 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		luna88k m88k
 maxusers	4
@@ -12,8 +12,6 @@ option		RAMDISK_HOOKS
 
 option		SCSITERSE
 
-option		FFS
-option		FFS2
 option		NFSCLIENT
 option		INET6
 

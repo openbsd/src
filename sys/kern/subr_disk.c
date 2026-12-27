@@ -1,4 +1,4 @@
-/*	$OpenBSD: subr_disk.c,v 1.295 2026/12/15 21:32:15 chris Exp $	*/
+/*	$OpenBSD: subr_disk.c,v 1.296 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: subr_disk.c,v 1.17 1996/03/16 23:17:08 christos Exp $	*/
 
 /*
@@ -1633,14 +1633,12 @@ dk_mountroot(void)
 		}
 		break;
 #endif
-#ifdef FFS
 	case FS_BSDFFS:
 		{
 		extern int ffs_mountroot(void);
 		mountrootfn = ffs_mountroot;
 		}
 		break;
-#endif
 #ifdef CD9660
 	case FS_ISO9660:
 		{
@@ -1650,7 +1648,6 @@ dk_mountroot(void)
 		break;
 #endif
 	default:
-#ifdef FFS
 		{
 		extern int ffs_mountroot(void);
 
@@ -1658,10 +1655,6 @@ dk_mountroot(void)
 		    dl->d_partitions[part].p_fstype);
 		mountrootfn = ffs_mountroot;
 		}
-#else
-		panic("disk 0x%x filesystem type %d not known",
-		    rootdev, dl->d_partitions[part].p_fstype);
-#endif
 	}
 	free(dl, M_DEVBUF, sizeof(*dl));
 

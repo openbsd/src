@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK,v 1.134 2025/06/13 13:19:19 sf Exp $
+#	$OpenBSD: RAMDISK,v 1.135 2026/12/27 17:58:06 gnezdo Exp $
 
 machine		armv7 arm
 
@@ -14,8 +14,6 @@ option		BOOT_CONFIG
 option		MINIROOTSIZE=22400
 option		RAMDISK_HOOKS
 
-option		FFS
-option		FFS2
 option		MSDOSFS
 option		INET6
 option		EXT2FS

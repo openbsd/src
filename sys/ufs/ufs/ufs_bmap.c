@@ -1,4 +1,4 @@
-/*	$OpenBSD: ufs_bmap.c,v 1.37 2021/12/12 09:14:59 visa Exp $	*/
+/*	$OpenBSD: ufs_bmap.c,v 1.38 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ufs_bmap.c,v 1.3 1996/02/09 22:36:00 christos Exp $	*/
 
 /*
@@ -181,7 +181,6 @@ ufs_bmaparray(struct vnode *vp, daddr_t bn, daddr_t *bnp, struct indir *ap,
 			}
 		}
 
-#ifdef FFS2
 		if (ip->i_ump->um_fstype == UM_UFS2) {
 			daddr = ((int64_t *)bp->b_data)[xap->in_off];
 			if (num == 1 && daddr && runp)
@@ -194,8 +193,6 @@ ufs_bmaparray(struct vnode *vp, daddr_t bn, daddr_t *bnp, struct indir *ap,
 
                         continue;
 		}
-
-#endif /* FFS2 */
 
 		daddr = ((int32_t *)bp->b_data)[xap->in_off];
 		if (num == 1 && daddr && runp)

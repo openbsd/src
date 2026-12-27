@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_balloc.c,v 1.47 2024/04/13 23:44:11 jsg Exp $	*/
+/*	$OpenBSD: ffs_balloc.c,v 1.48 2026/12/27 17:58:06 gnezdo Exp $	*/
 /*	$NetBSD: ffs_balloc.c,v 1.3 1996/02/09 22:22:21 christos Exp $	*/
 
 /*
@@ -57,9 +57,7 @@
 #include <ufs/ffs/ffs_extern.h>
 
 int ffs1_balloc(struct inode *, off_t, int, struct ucred *, int, struct buf **);
-#ifdef FFS2
 int ffs2_balloc(struct inode *, off_t, int, struct ucred *, int, struct buf **);
-#endif
 
 /*
  * Balloc defines the structure of file system storage
@@ -399,7 +397,6 @@ fail:
 	return (error);
 }
 
-#ifdef FFS2
 int
 ffs2_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
     int flags, struct buf **bpp)
@@ -817,7 +814,6 @@ fail:
 	VOP_FSYNC(vp, p->p_ucred, MNT_WAIT, p);
 	return (error);
 }
-#endif /* FFS2 */
 
 /*
  * Balloc defines the structure of file system storage by allocating the
@@ -827,10 +823,8 @@ int
 ffs_balloc(struct inode *ip, off_t off, int size, struct ucred *cred,
     int flags, struct buf **bpp)
 {
-#ifdef FFS2
 	if (ip->i_fs->fs_magic == FS_UFS2_MAGIC)
 		return (ffs2_balloc(ip, off, size, cred, flags, bpp));
 	else
-#endif
 		return (ffs1_balloc(ip, off, size, cred, flags, bpp));
 }
