@@ -67,4 +67,7 @@ _dhcp6leased:*:116:116::0:0:DHCP6Lease Daemon:/var/empty:/sbin/nologin
 _lldpd:*:119:119::0:0:LLDP Daemon:/var/empty:/sbin/nologin
 _rtrd:*:121:121::0:0:RPKI-to-Router Daemon:/var/empty:/sbin/nologin
 _ypbind:*:122:122::0:0:ypbind Daemon:/var/empty:/sbin/nologin
+_gotd:*:140:140::0:0:Game of Trees Daemon:/nonexistent:/sbin/nologin
+_gotwebd:*:141:141::0:0:Game of Trees Web Daemon:/nonexistent:/sbin/nologin
+_gotsysd:*:142:142::0:0:Game of Trees System Daemon:/nonexistent:/sbin/nologin
 nobody:*:32767:32767::0:0:Unprivileged user:/nonexistent:/sbin/nologin

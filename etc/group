@@ -87,6 +87,9 @@ _shutdown:*:118:
 _lldpd:*:119:
 _rtrd:*:121:
 _ypbind:*:122:
+_gotd:*:140:
+_gotwebd:*:141:
+_gotsysd:*:142:
 wscons:*:32765:
 nogroup:*:32766:
 nobody:*:32767:
