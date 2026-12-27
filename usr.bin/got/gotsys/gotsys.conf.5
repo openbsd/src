@@ -1,0 +1,1125 @@
+.\"
+.\" Copyright (c) 2024 Stefan Sperling <stsp@openbsd.org>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.Dd $Mdocdate: December 27 2026 $
+.Dt GOTSYS.CONF 5
+.Os
+.Sh NAME
+.Nm gotsys.conf
+.Nd gotsys configuration file
+.Sh DESCRIPTION
+.Nm
+provides system configuration information to
+.Xr gotsysd 8 .
+.Pp
+.Nm
+allows remote administrators to configure aspects of Git repositories
+hosted by
+.Xr gotd 8
+without having shell access to the Git server's operating system.
+Remote administrators merely need to be granted write access to a
+special-purpose
+.Em system repository
+called
+.Pa gotsys.git
+in order to configure Git repository services.
+.Pp
+The file format is line-based, with one configuration directive per line.
+Any lines beginning with a
+.Sq #
+are treated as comments and ignored.
+.Sh GLOBAL CONFIGURATION
+ The available global configuration directives are as follows:
+.Bl -tag -width Ds
+.It Ic hash algorithm Ar hashing-algorithm
+Configure the default
+.Ar hashing-algorithm
+used for the computation of Git object IDs.
+Possible values are
+.Dq sha256
+.Pq the default
+or
+.Dq sha1 .
+.Pp
+This configuration directive only affects newly created repositories.
+The hashing algorithm of existing repositories cannot be changed.
+.Pp
+The default hash algorithm can be overridden with per-repository
+configuration directives described below.
+.It Ic limit objectsize Ar size
+Reject attempts to send objects larger than
+.Ar size
+to a repository.
+If a pack file sent by a client contains objects which exceeds this limit
+the client's request will be rejected.
+The
+.Ar size
+may be given in bytes or with a suffix of
+.Sq K ,
+.Sq M ,
+.Sq G ,
+or
+.Sq T
+for kilobytes, megabytes, gigabytes, or terabytes, respectively.
+By default, object sizes are not limited, unless size limits have been
+set on the server in
+.Xr gotsysd.conf 5
+by the server administrator.
+.Pp
+Only objects contained in a new pack are checked, with any deltas resolved.
+Objects which already exist in the repository are not affected.
+.Pp
+Global object size limits can be overriden on a per-repository basis.
+Object size limits set on the server in
+.Xr gotsysd.conf 5
+override any larger limits set in
+.Nm
+but setting smaller limits is always allowed.
+.It Ic limit blobsize Ar size
+Like
+.Ic objectsize ,
+but only applies to blob objects.
+.It Ic limit treesize Ar size
+Like
+.Ic objectsize ,
+but only applies to tree objects.
+.It Ic limit commitsize Ar size
+Like
+.Ic objectsize ,
+but only applies to commit objects.
+.It Ic limit tagsize Ar size
+Like
+.Ic objectsize ,
+but only applies to tag objects.
+.It Ic group Ar name
+Declare a group with the given
+.Ar name .
+Users can then be granted membership of this group in order to manage
+repository access rules on a per-group basis.
+.Pp
+Group names may only contain alphabetic ASCII characters (a-z, A-Z),
+non-leading digits (0-9), non-leading hyphens (-),
+non-leading underscores (_), and non-leading periods (.).
+.Pp
+The
+.Ar name
+.Dq anonymous
+is reserved for use with the
+.Ic permit
+directive and cannot be used with the
+.Ic group
+directive.
+.Pp
+User and group names which are used for special purposes by the
+.Ox
+system cannot be used in
+.Nm .
+The current list of reserved names is
+.Dq build ,
+.Dq root ,
+.Dq wheel ,
+.Dq daemon ,
+.Dq kmem ,
+.Dq sys ,
+.Dq tty ,
+.Dq operator ,
+.Dq bin ,
+.Dq wsrc ,
+.Dq users ,
+.Dq auth ,
+.Dq games ,
+.Dq staff ,
+.Dq wobj ,
+.Dq sshd ,
+.Dq guest ,
+.Dq utmp ,
+.Dq crontab ,
+.Dq www ,
+.Dq network ,
+.Dq authpf ,
+.Dq dialer ,
+.Dq nogroup ,
+and
+.Dq nobody .
+.It Ic user Ar name
+Declare a user which can then be granted access to specific repositories.
+.Pp
+A user must be declared with a unique
+.Ar name ,
+followed by user-specific configuration directives inside curly braces:
+.Pp
+.Ic user Ar name Brq ...
+.Pp
+User names may only contain alphabetic ASCII characters (a-z, A-Z),
+non-leading digits (0-9), non-leading hyphens (-),
+non-leading underscores (_), and non-leading periods (.).
+.Pp
+The
+.Ar name
+.Dq anonymous
+is reserved for use with the
+.Ic permit
+directive and cannot be used with the
+.Ic user
+directive.
+.Pp
+User and group names used for special purposes by the
+.Ox
+system cannot be used in
+.Nm .
+The list of reserved user names is the same as documented above for the
+.Ic group
+directive.
+.Pp
+When a user's declaration is removed from
+.Nm
+the server account password will be locked, and any previously installed
+authorized keys will be removed, rendering the account inaccessible.
+The account can be made accessible again by restoring the user's
+.Nm
+entry.
+.Pp
+The available
+.Cm user
+parameters are as follows:
+.Bl -tag -width Ds
+.It Ic group Ar group
+Make the user a member of the given
+.Ar group .
+This directive may be specified multiple times to add the user to
+multiple groups.
+All groups listed here must already have been declared with the
+.Ic group
+directive.
+.It Ic password Ar string
+Set a password for the user.
+The
+.Ar string
+argument must be an encrypted password string, as generated by OpenBSD's
+.Xr encrypt 1
+command.
+If not specified, password-based authentication will be disabled for this user.
+.It Ic authorized Ic key Ar type Ar key Oo Ar comment Oc
+Allow the user to authenticate with an SSH public key.
+.Pp
+The list of arguments consist of the following space-separated fields:
+the key
+.Ar type ,
+the base64-encoded 
+.Ar key ,
+and an optional
+.Ar comment .
+These arguments will usually correspond to the contents of an
+.Pa id_ecdsa.pub ,
+.Pa id_ecdsa_sk.pub ,
+.Pa id_ed25519.pub ,
+.Pa id_ed25519_sk.pub ,
+or
+.Pa id_rsa.pub
+file provided by the user.
+.Pp
+.Pp
+The supported key types are:
+.Pp
+.Bl -item -compact -offset indent
+.It
+sk-ecdsa-sha2-nistp256@openssh.com
+.It
+ecdsa-sha2-nistp256
+.It
+ecdsa-sha2-nistp384
+.It
+ecdsa-sha2-nistp521
+.It
+sk-ssh-ed25519@openssh.com
+.It
+ssh-ed25519
+.It
+ssh-mldsa44-ed25519
+.It
+ssh-mldsa87-p384
+.It
+ssh-rsa
+.El
+.Pp
+The key type must be followed by the base64-encoded public
+.Ar key .
+.Pp
+The optional
+.Ar comment
+is not used for anything, but may be
+convenient for the user to identify the key.
+.Pp
+The
+.Ic authorized Ic key
+directive may be specified multiple times to allow the user to
+authenticate with any of the specified keys.
+.Pp
+Two-factor authentication with FIDO keys can be enforced by only
+adding keys of type
+.Em sk-ssh-ed25519@openssh.com
+or
+.Em sk-ecdsa-sha2-nistp256@openssh.com .
+.El
+.\" Set the path to the unix socket which
+.\" .Xr gotd 8
+.\" should listen on.
+.\" If not specified, the path
+.\" .Pa /var/run/gotd.sock
+.\" will be used.
+.\" .It Ic user Ar user
+.\" Set the
+.\" .Ar user
+.\" which will run
+.\" .Xr gotd 8 .
+.\" Initially,
+.\" .Xr gotd 8
+.\" requires root privileges in order to create its unix socket.
+.\" Afterwards,
+.\" .Xr gotd 8
+.\" drops privileges to the specified
+.\" .Ar user .
+.\" If not specified, the user _gotd will be used.
+.El
+.Sh REPOSITORY CONFIGURATION
+Repositories declared in
+.Nm
+will be created on the server if they do not already exist.
+Each repository must be given a unique
+.Ar name ,
+followed by repository-specific configuration directives inside curly braces:
+.Pp
+.Ic repository Ar name Brq ...
+.Pp
+Repository names may only contain alphabetic ASCII characters (a-z, A-Z),
+non-leading digits (0-9), non-leading hyphens (-),
+non-leading underscores (_), and non-leading periods (.).
+.Pp
+For each repository, access rules must be configured using the
+.Ic permit
+and
+.Ic deny
+configuration directives.
+Multiple access rules can be specified, and the last matching rule
+determines the action taken.
+If no rule matches, access to the repository is denied.
+.Pp
+Reference and branch names specified in
+.Nm
+are non-empty UTF-8 strings with the following disallowed characters:
+.Sq \ \&
+(space, tab, formfeed, newline, carriage return),
+\(a~ (tilde),
+\(a^ (caret),
+: (colon),
+? (question mark),
+* (asterisk),
+[ (opening square bracket),
+\\ (backslash),
+" (double quote),
+\' (single quote),
+{ (opening curly brace),
+} (closing curly brace),
+= (equal sign),
+# (hash),
+$ (dollar sign).
+The name may not be the string
+.Dq @ ,
+may not begin with a / (slash), and may not begin or end
+with a \. (period).
+Additionally, the name may not contain the two-character sequences
+//, .. , and @{.
+.Pp
+The available repository configuration directives are as follows:
+.Bl -tag -width Ds
+.It Ic description Ar string
+Sets the repository description shown on the
+.Xr gotwebd 8
+repository listing page.
+The
+.Ar string
+parameter can only contain one line of text in ASCII encoding,
+or in UTF-8 encoding if
+.Ar string
+is wrapped in quotes.
+.It Ic hash algorithm Ar hashing-algorithm
+Configure the repository's
+.Ar hashing-algorithm
+used for the computation of Git object IDs.
+Possible values are
+.Dq sha256
+or
+.Dq sha1 .
+If not set, the value set in the global configuration context will be used,
+which defaults to
+.Dq sha256 .
+.Pp
+This configuration directive only affects newly created repositories.
+The hashing algorithm of existing repositories cannot be changed.
+.It Ic limit objectsize Ar size
+Reject attempts to send objects larger than
+.Ar size
+to the repository.
+If a pack file sent by a client contains objects which exceeds this limit
+the client's request will be rejected.
+The
+.Ar size
+may be given in bytes or with a suffix of
+.Sq K ,
+.Sq M ,
+.Sq G ,
+or
+.Sq T
+for kilobytes, megabytes, gigabytes, or terabytes, respectively.
+By default, object sizes are not limited, unless size limits have been
+set on the server in
+.Xr gotsysd.conf 5
+by the server administrator.
+.Pp
+Only objects contained in a new pack are checked.
+Objects which already exist in the repository are not affected.
+.Pp
+If not specified, any object size limits set in the global configuration
+section will apply to this repository, as well as any size limits set on
+the server in
+.Xr gotsysd.conf 5
+by the server administrator.
+.It Ic limit blobsize Ar size
+Like
+.Ic objectsize ,
+but only applies to blob objects.
+.It Ic limit treesize Ar size
+Like
+.Ic objectsize ,
+but only applies to tree objects.
+.It Ic limit commitsize Ar size
+Like
+.Ic objectsize ,
+but only applies to commit objects.
+.It Ic limit tagsize Ar size
+Like
+.Ic objectsize ,
+but only applies to tag objects.
+.It Ic head Ar branch
+Point the repository's symbolic
+.Pa HEAD
+reference at the specified
+.Ar branch .
+If not specified,
+.Pa HEAD
+will point at the branch
+.Dq main ,
+regardless of whether this branch actually exists in the repository.
+.Pp
+If
+.Pa HEAD
+points at a non-existent branch then clients may fail to clone the repository
+because they rely on
+.Pa HEAD
+to determine which branch to fetch by default.
+.It Ic deny Ar identity
+Deny repository access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+.It Ic permit Ar mode Ar identity
+Permit repository access to users with the username
+.Ar identity .
+The
+.Ar mode
+argument must be set to either
+.Ic ro
+for read-only access,
+or
+.Ic rw
+for read-write access.
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+.Pp
+The special user
+.Ar identity
+.Dq anonymous
+can be used when public read-only access to repositories over SSH is desired.
+The anonymous user has an empty password, cannot use an SSH public key, and
+can only be granted read-only access.
+.It Ic protect Brq Ar ...
+The
+.Cm protect
+directive may be used to protect branches and tags in a repository
+from being overwritten by potentially destructive client-side commands,
+such as when
+.Cm got send -f
+and
+.Cm git push -f
+are used to change the history of a branch.
+.Pp
+To build a set of protected branches and tags, multiple
+.Ic protect
+directives may be specified per repository and
+multiple
+.Ic protect
+directive parameters may be specified within curly braces.
+.Pp
+The available
+.Cm protect
+parameters are as follows:
+.Bl -tag -width Ds
+.It Ic branch Ar name
+Protect the named branch.
+The branch may be created if it does not exist yet.
+Attempts to delete the branch or change its history will be denied.
+.Pp
+If the
+.Ar name
+does not already begin with
+.Dq refs/heads/
+it will be looked up in the
+.Dq refs/heads/
+reference namespace.
+.It Ic branch Ic namespace Ar namespace
+Protect the given reference namespace, assuming that references in
+this namespace represent branches.
+New branches may be created in the namespace.
+Attempts to change the history of branches or delete them will be denied.
+.Pp
+The
+.Ar namespace
+argument must be absolute, starting with
+.Dq refs/ .
+.It Ic tag Ic namespace Ar namespace
+Protect the given reference namespace, assuming that references in
+this namespace represent tags.
+New tags may be created in the namespace.
+Attempts to change or delete existing tags will be denied.
+.Pp
+The
+.Ar namespace
+argument must be absolute, starting with
+.Dq refs/ .
+.El
+.Pp
+The special reference namespaces
+.Dq refs/got/
+and
+.Dq refs/remotes/
+do not need to be listed in
+.Nm .
+These namespaces are always protected and even attempts to create new
+references in these namespaces will always be denied.
+.It Ic notify Brq Ar ...
+The
+.Ic notify
+directive enables notifications about new commits or tags
+added to the repository.
+.Pp
+The default content of email notifications looks similar to the output of the
+.Cm got log -d
+command.
+.Pp
+Notifications via HTTP require a HTTP or HTTPS server which is accepting
+POST requests with or without HTTP Basic authentication.
+Depending on the use case a custom server-side CGI script may be required
+for the processing of notifications.
+HTTP notifications can achieve functionality
+similar to Git's server-side post-receive hook script
+by triggering arbitrary post-commit actions via the HTTP server.
+.Pp
+The
+.Ic notify
+directive expects parameters which must be enclosed in curly braces.
+The available parameters are as follows:
+.Bl -tag -width Ds
+.It Ic branch Ar name
+Send notifications about commits to the named branch.
+The
+.Ar name
+will be looked up in the
+.Dq refs/heads/
+reference namespace.
+This directive may be specified multiple times to build a list of
+branches to send notifications for.
+If neither a
+.Ic branch
+nor a
+.Ic reference namespace
+are specified then changes to any reference will trigger notifications.
+.It Ic reference Ic namespace Ar namespace
+Send notifications about commits or tags within a reference namespace.
+This directive may be specified multiple times to build a list of
+namespaces to send notifications for.
+If neither a
+.Ic branch
+nor a
+.Ic reference namespace
+are specified then changes to any reference will trigger notifications.
+.It Ic email Ic to Ar recipient Oo Ic reply to Ar responder Oc
+Send notifications via email to the specified
+.Ar recipient .
+This directive may be specified multiple times to build a list of
+recipients to send notifications to.
+.Pp
+The
+.Ar recipient
+must be an email address that accepts mail.
+.Pp
+If a
+.Ar responder
+is specified via the
+.Ic reply to
+directive, the
+.Ar responder
+will be used as the Reply-to address.
+Setting the Reply-to header can be useful if replies should go to a
+mailing list, for example.
+.It Ic url Ar URL Oo Ic user Ar user Ic password Ar password Oo Ic insecure Oc Oc Oo Ic hmac Ar secret Oc
+Send notifications via HTTP.
+This directive may be specified multiple times to build a list of
+HTTP servers to send notifications to.
+.Pp
+The notification will be sent as a POST request to the given
+.Ar URL ,
+which must be a valid HTTP URL and begin with either
+.Dq http://
+or
+.Dq https:// .
+If HTTPS is used, sending of notifications will only succeed if
+no TLS errors occur.
+.Pp
+The optional
+.Ic user
+and
+.Ic password
+directives enable HTTP Basic authentication.
+If used, both a
+.Ar user
+and a
+.Ar password
+must be specified.
+The
+.Ar password
+must not be an empty string.
+Unless the
+.Ic insecure
+option is specified the notification target
+.Ar URL
+must be a
+.Dq https://
+URL to avoid leaking of authentication credentials.
+.Pp
+If a
+.Ic hmac
+.Ar secret
+is provided, the request body will be signed using HMAC, allowing the
+receiver to verify the notification message's authenticity and integrity.
+The signature uses HMAC-SHA256 and will be sent in the HTTP header
+.Dq X-Gotd-Signature .
+Suitable secrets can be generated with
+.Xr openssl 1
+as follows:
+.Pp
+.Dl $ openssl rand -base64 32
+.Pp
+The request body contains a JSON object with a
+.Dq notifications
+property containing an array of notification objects.
+The following notification object properties are always present:
+.Bl -tag -width authenticated_user
+.It Dv repo
+The repository name as a string.
+.It Dv authenticated_user
+The committer's user account as authenticated by
+.Xr gotd 8
+as a string.
+.It Dv type
+The notification object type as a string.
+.El
+.Pp
+Each notification object carries additional type-specific properties.
+The types and their type-specific properties are:
+.Bl -tag -width Ds
+.It Dv commit
+The commit notification object has the following fields.
+Except where noted, all are optional.
+.Bl -tag -width Ds
+.It Dv short
+Boolean, indicates whether the object has all the fields set.
+When several commits are batched in a single send operation, not all of
+the fields are available for each commit object.
+.It Dv id
+The commit ID as string, may be abbreviated.
+.It Dv committer
+An object with the committer information with the following fields:
+.Pp
+.Bl -tag -compact -width Ds
+.It Dv full
+Committer's full name.
+.It Dv name
+Committer's name.
+.It Dv mail
+Committer's mail address.
+.It Dv user
+Committer's username.
+This is the only field guaranteed to be set.
+.El
+.It Dv author
+An object with the author information.
+Has the same fields as the
+.Sq committer
+but may be unset.
+.It Dv date
+Number, representing the number of seconds since the Epoch in UTC.
+.It Dv short_message
+The first line of the commit message.
+This field is always set.
+.It Dv message
+The complete commit message, may be unset.
+.It Dv diffstat
+An object with the summarized changes, may be unset.
+Contains a
+.Sq files
+field with an array of objects describing the changes per-file and a
+.Sq total
+field with the cumulative changes.
+The changes per-file contains the following fields:
+.Pp
+.Bl -tag -compact -width removed
+.It Dv action
+A string describing the action, can be
+.Dq added ,
+.Dq deleted ,
+.Dq modified ,
+.Dq mode changed ,
+or
+.Dq unknown .
+.It Dv file
+The file path.
+.It Dv added
+The number of lines added.
+.It Dv removed
+The number of lines removed.
+.El
+.Pp
+The
+.Sq total
+object contains two fields:
+.Sq added
+and
+.Sq removed
+which are the number of added and removed lines respectively.
+.El
+.It Dv branch-deleted
+The branch deleted notifications has the following fields, all guaranteed
+to be set:
+.Bl -tag -width Ds
+.It Dv ref
+The removed branch reference.
+.It Dv id
+The hash of the commit pointed by the deleted branch.
+.El
+.It Dv tag
+The tag notification has the following fields, all guaranteed to be set:
+.Bl -tag -width Ds
+.It tag
+The tag reference.
+.It tagger
+The user information, with the same format of the
+.Sq committer
+field for the
+.Sq commit
+notification but with all the field guaranteed to be set.
+.It Dv date
+Number, representing the number of seconds since the Epoch in UTC.
+.It Dv object
+The object being tagged.
+It contains the fields
+.Sq type
+with the object type and
+.Sq id
+with the object id being tagged.
+.It Dv message
+The tag message.
+.El
+.El
+.El
+.El
+.Sh WEB SERVER CONFIGURATION
+.Nm
+can set configuration parameters for
+.Xr gotwebd 8 
+to display Git repositories on the web,
+.Pp
+One or more web servers can be declared with the directive:
+.Pp
+.Ic web server Ar hostname Brq ...
+.Pp
+The given
+.Ar hostname
+should be the name which web browsers use to reach the host running the
+web server.
+.Pp
+All web servers share the same underlying repository directory managed by
+.Xr gotsysd 8 .
+However, each web server can be configured to display an arbitrary subset
+of repositories and/or web sites, providing a unique view on the shared data.
+.Pp
+If the given hostname does not exist in
+.Xr gotsysd.conf 5
+on the server then
+.Xr gotsysd 8
+will silently ignore web server parameters.
+The server administrator can use
+.Xr gotsysd.conf 5
+to set global defaults for web server parameters documented here.
+When in doubt, the correct host name to use and the server-side defaults
+should be obtained from the server administrator.
+.Pp
+Parameters for the web server must be given in curly braces and are as follows:
+.Bl -tag -width Ds
+.It Ic css repository Ar name Oo Bro .. Brc Oc
+Load a custom Cascading Style Sheet (CSS) from Git repository
+.Ar name
+to style the pages rendered by
+.Xr gotwebd 8 .
+If this option is not specified then the default style sheet will be used.
+The given
+.Ar name
+must match a Git repository declared in the
+.Sx REPOSITORY CONFIGURATION
+section of
+.Nm .
+.Pp
+Additional parameters may optionally be given in curly braces:
+.Bl -tag -width Ds
+.It Ic path Ar path
+Set the path inside of the Git repository where a file which contains
+custom CSS can be found.
+If this option is not specified then the file
+.Sq gotweb.css
+will be looked up at the root of the repository's tree.
+.It Ic branch Ar name
+Look up the CSS file
+.Ar path
+on the specified branch in the Git repository.
+By default, the branch resolved via the repository's HEAD reference is used.
+.Pp
+If the
+.Ar name
+does not begin with
+.Dq refs/heads
+then the
+.Ar name
+is searched in the
+.Dq refs/heads
+reference namespace.
+.El
+.It Ic logo repository Ar name Oo Bro .. Brc Oc
+Load a custom logo image from Git repository
+.Ar name
+for display above the pages rendered by
+.Xr gotwebd 8 .
+If this option is not specified then the default logo will be used.
+The given
+.Ar name
+must match a Git repository declared in the
+.Sx REPOSITORY CONFIGURATION
+section of
+.Nm .
+.Pp
+Additional parameters may optionally be given in curly braces:
+.Bl -tag -width Ds
+.It Ic path Ar path
+Set the path inside of the Git repository where a file which contains
+the custom logo can be found.
+If this option is not specified then the file
+.Sq got.png
+will be looked up at the root of the repository's tree.
+.It Ic branch Ar name
+Look up the logo file
+.Ar path
+on the specified branch in the Git repository.
+By default, the branch resolved via the repository's HEAD reference is used.
+.Pp
+If the
+.Ar name
+does not begin with
+.Dq refs/heads
+then the
+.Ar name
+is searched in the
+.Dq refs/heads
+reference namespace.
+.It Ic url Ar url
+Set the URL which the browser will visit when clicking on the logo.
+.El
+.It Ic disable authentication
+Disable authentication, allowing any browser to view any web sites and
+any repository not hidden via the
+.Ic hide repositories
+or
+.Ic hide repository
+directives.
+.Pp
+Authentication can also be configured per repository and per web site.
+.It Ic enable authentication
+Enable authentication, requiring browsers to present a login token cookie
+before read-only repository or web site access is granted.
+.Pp
+Browsers presenting a valid login token cookie will be mapped to the
+user account which obtained the login token over SSH from the
+.Cm weblogin
+command of
+.Xr gotsh 1 .
+.Pp
+Authentication can also be configured per repository and per web site.
+.It Ic deny Ar identity
+Deny repository access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+Numeric IDs are also accepted.
+.It Ic permit Ar identity
+Permit repository access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+Numeric IDs are also accepted.
+.It Ic hide repositories Ar on | off
+Controls whether repositories are hidden by default.
+Hidden repositories cannot be browsed via
+.Xr gotwebd 8 .
+However, web sites can be served out of a repository even if the
+repository is hidden.
+.It Ic site owner Ar name
+Set the displayed site owner.
+If not set then no site owner will be displayed by
+.Xr gotwebd 8 .
+The
+.Ar name
+parameter can only contain one line of text in ASCII encoding,
+or in UTF-8 encoding if
+.Ar name
+is wrapped in quotes.
+.It Ic repositories url path Ar url-path
+Sets the URL path under which Git repositories will be displayed by
+.Xr gotwebd 8 .
+This allows for displaying a web site at the root URL path, while still
+displaying the default
+.Xr gotwebd 8
+repository browser view at another URL path.
+.It Ic repository Ar name Brq ...
+Set repository-specific parameters for
+.Xr gotwebd 8 .
+The given
+.Ar name
+must match a Git repository declared in the
+.Sx REPOSITORY CONFIGURATION
+section of
+.Nm .
+.Pp
+The available parameters are as follows:
+.Bl -tag -width Ds
+.It Ic hide repository Ar on | off
+Controls whether the repository is hidden.
+Hidden repositories cannot be browsed via
+.Xr gotwebd 8 .
+If not set, the web server context's
+.Ic hide repositories
+parameter determines whether
+.Xr gotwebd 8
+will display the repository.
+.Pp
+Web sites can be served out of a repository even if the
+repository is hidden.
+.It Ic disable authentication
+Disable authentication, allowing any browser to view this repository
+unless it is hidden via the
+.Ic hide repositories
+or
+.Ic hide repository
+directives.
+.It Ic enable authentication
+Enable authentication, requiring browsers to present a login token cookie
+before read-only access to this repository is granted.
+.Pp
+Browsers presenting a valid login token cookie will be mapped to the
+user account which obtained the login token over SSH from the
+.Cm weblogin
+command of
+.Xr gotsh 1 .
+.It Ic deny Ar identity
+Deny repository access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+Numeric IDs are also accepted.
+.It Ic permit Ar identity
+Permit repository access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+Numeric IDs are also accepted.
+.El
+.It Ic website Ar url-path Brq ...
+Declare a web site to be served by
+.Xr gotwebd 8
+when the browser visits the given
+.Ar url-path .
+.Pp
+The available web site configuration parameters are as follows:
+.Bl -tag -width Ds
+.It Ic repository Ar name
+Serve web site content from the specified Git repository.
+The given
+.Ar name
+must match a Git repository declared in the
+.Sx REPOSITORY CONFIGURATION
+section of
+.Nm .
+.It Ic path Ar path
+Look up files to serve as web site content at the specified path
+in the repository.
+Defaults to the root directory, 
+.Dq / .
+.It Ic branch Ar name
+Look up files to serve as web site content on the specified branch
+in the repository.
+By default, the branch resolved via the repository's HEAD reference is used.
+.Pp
+If the
+.Ar name
+does not begin with
+.Dq refs/heads
+then the
+.Ar name
+is searched in the
+.Dq refs/heads
+reference namespace.
+.It Ic disable authentication
+Disable authentication, allowing any browser to view this web site.
+.It Ic enable authentication
+Enable authentication, requiring browsers to present a login token cookie
+before web site access is granted.
+.Pp
+Browsers presenting a valid login token cookie will be mapped to the
+user account which obtained the login token over SSH from the
+.Cm weblogin
+command of
+.Xr gotsh 1 .
+.It Ic deny Ar identity
+Deny web site access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+Numeric IDs are also accepted.
+.It Ic permit Ar identity
+Permit web site access to users with the username
+.Ar identity .
+Group names may be matched by prepending a colon
+.Pq Sq \&:
+to
+.Ar identity .
+Numeric IDs are also accepted.
+.El
+\".It Ic media types Brq ...
+.El
+.Sh EXAMPLES
+.Bd -literal -offset indent
+group admins
+group developers
+group porters
+
+user flan_hacker {
+	password "$2b$08$CFWp/ZC.DQi34.iHBgRzBerTzEGB9WY9tDN1CLCbPUpGC.fmNi4Ea"
+	group developers
+	group admins
+}
+
+user flan_squee {
+	group porters
+	authorized key ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAQ2ZWscmMeCYLwm07gDSf0jApFJ58bMNxiErDqUrFz4
+	authorized key ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBBVqRHzWh20u49JoZPc34pBFo7w+0KGRCnkuNbeR7ufJUbXceDwzgssQHDVILD1QK0Mmku2jLo1MG/BtwTVpsWc= flan_squee@localhost
+}
+
+repository "gotsys" {
+	hash algorithm sha256
+
+	permit rw :admins
+}
+
+repository "src" {
+	hash algorithm "sha1"
+
+	permit rw :developers
+	permit ro anonymous
+.\"
+	protect branch "main"
+	protect tag namespace "refs/tags/"
+}
+
+repository "openbsd-ports" {
+	hash algorithm "sha1"
+
+	permit rw :porters
+	permit ro anonymous
+	deny flan_hacker
+
+	protect {
+		branch "main"
+		tag namespace "refs/tags/"
+	}
+
+	notify {
+		branch "main"
+		reference namespace "refs/tags/"
+		email to openbsd-ports-changes@example.com
+	}
+}
+
+repository "secret" {
+	hash algorithm "sha256"
+
+	permit rw flan_hacker
+	head "refs/heads/private"
+
+	protect branch "private"
+	protect tag namespace "refs/tags/"
+}
+.Ed
+.Sh SEE ALSO
+.Xr got 1 ,
+.Xr gotsys 1 ,
+.Xr gotd 8 ,
+.Xr gotsysd 8 ,
+.Xr gotwebd 8
+.Sh CAVEATS
+There is no way to rename or delete repositories via
+.Nm .
+Existing repositories that are no longer mentioned in
+.Nm
+will be inaccessible, as if they had been declared without any access rules.
