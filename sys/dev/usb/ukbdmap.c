@@ -1,4 +1,4 @@
-/*	$OpenBSD: ukbdmap.c,v 1.51 2026/01/06 18:52:40 helg Exp $	*/
+/*	$OpenBSD: ukbdmap.c,v 1.52 2026/12/27 22:25:04 gnezdo Exp $	*/
 
 /*
  * THIS FILE IS AUTOMAGICALLY GENERATED.  DO NOT EDIT.
@@ -191,8 +191,6 @@ static const keysym_t ukbd_keydesc_us[] = {
     KC(235),	KS_Cmd_KbdBacklightUp,
     KC(236),	KS_Cmd_KbdBacklightDown,
 };
-
-#if !defined(WSKBD_NO_INTL_LAYOUTS)
 
 static const keysym_t ukbd_keydesc_de[] = {
 /*  pos      normal		shifted		altgr		shift-altgr */
@@ -1177,14 +1175,11 @@ static const keysym_t ukbd_keydesc_ee_nodead[] = {
     KC(53),	KS_L2_caron,	KS_asciitilde,
 };
 
-#endif	/* WSKBD_NO_INTL_LAYOUTS */
-
 #define KBD_MAP(name, base, map) \
 			{ name, base, sizeof(map)/sizeof(keysym_t), map }
 
 const struct wscons_keydesc ukbd_keydesctab[] = {
 	KBD_MAP(KB_US,			0,	ukbd_keydesc_us),
-#if !defined(WSKBD_NO_INTL_LAYOUTS)
 	KBD_MAP(KB_DE,			KB_US,	ukbd_keydesc_de),
 	KBD_MAP(KB_DE | KB_APPLE,	KB_DE,	ukbd_keydesc_de_apple),
 	KBD_MAP(KB_DE | KB_NODEAD,	KB_DE,	ukbd_keydesc_de_nodead),
@@ -1244,7 +1239,6 @@ const struct wscons_keydesc ukbd_keydesctab[] = {
 	KBD_MAP(KB_IS | KB_NODEAD,	KB_IS, 	ukbd_keydesc_is_nodead),
 	KBD_MAP(KB_EE,			KB_US,	ukbd_keydesc_ee),
 	KBD_MAP(KB_EE | KB_NODEAD,	KB_EE,	ukbd_keydesc_ee_nodead),
-#endif	/* WSKBD_NO_INTL_LAYOUTS */
 	{0, 0, 0, 0}
 };
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: wskbdmap_mfii.c,v 1.50 2026/11/26 18:58:54 miod Exp $ */
+/*	$OpenBSD: wskbdmap_mfii.c,v 1.51 2026/12/27 22:25:04 gnezdo Exp $ */
 /*	$NetBSD: wskbdmap_mfii.c,v 1.15 2000/05/19 16:40:04 drochner Exp $	*/
 
 /*
@@ -166,8 +166,6 @@ static const keysym_t pckbd_keydesc_us[] = {
     KC(220),			KS_Meta_R,
     KC(221),			KS_Menu,
 };
-
-#if !defined(WSKBD_NO_INTL_LAYOUTS)
 
 static const keysym_t pckbd_keydesc_de[] = {
 /*  pos      normal		shifted		altgr		shift-altgr */
@@ -1107,14 +1105,11 @@ static const keysym_t pckbd_keydesc_ee_nodead[] = {
     KC(41),  KS_L2_caron,	KS_asciitilde,
 };
 
-#endif	/* WSKBD_NO_INTL_LAYOUTS */
-
 #define KBD_MAP(name, base, map) \
 			{ name, base, sizeof(map)/sizeof(keysym_t), map }
 
 const struct wscons_keydesc pckbd_keydesctab[] = {
 	KBD_MAP(KB_US,			0,	pckbd_keydesc_us),
-#if !defined(WSKBD_NO_INTL_LAYOUTS)
 	KBD_MAP(KB_DE,			KB_US,	pckbd_keydesc_de),
 	KBD_MAP(KB_DE | KB_NODEAD,	KB_DE,	pckbd_keydesc_de_nodead),
 	KBD_MAP(KB_FR,			KB_US,	pckbd_keydesc_fr),
@@ -1168,7 +1163,6 @@ const struct wscons_keydesc pckbd_keydesctab[] = {
 	KBD_MAP(KB_IS | KB_NODEAD,	KB_IS, 	pckbd_keydesc_is_nodead),
 	KBD_MAP(KB_EE,			KB_US,	pckbd_keydesc_ee),
 	KBD_MAP(KB_EE | KB_NODEAD,	KB_EE,	pckbd_keydesc_ee_nodead),
-#endif	/* WSKBD_NO_INTL_LAYOUTS */
 	{0, 0, 0, 0}
 };
 
