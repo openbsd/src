@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf.c,v 1.1257 2026/12/25 23:41:58 sashan Exp $ */
+/*	$OpenBSD: pf.c,v 1.1258 2026/12/27 14:29:06 sashan Exp $ */
 
 /*
  * Copyright (c) 2001 Daniel Hartmeier
@@ -509,8 +509,8 @@ pf_source_used(struct pf_source *sr)
 
 		pf_source_pfr_addr(&p, sr);
 		
-		pfr_insert_kentry(t, &p, gettime());
-		sr->pfsr_intable = 1;
+		if (pfr_insert_kentry(t, &p, gettime()) == 0)
+			sr->pfsr_intable = 1;
 	}
 }
 

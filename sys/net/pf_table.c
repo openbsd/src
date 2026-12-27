@@ -1,4 +1,4 @@
-/*	$OpenBSD: pf_table.c,v 1.152 2026/11/22 07:46:48 sashan Exp $	*/
+/*	$OpenBSD: pf_table.c,v 1.153 2026/12/27 14:29:06 sashan Exp $	*/
 
 /*
  * Copyright (c) 2002 Cedric Berger
@@ -1149,7 +1149,7 @@ pfr_insert_kentry(struct pfr_ktable *kt, struct pfr_addr *ad, time_t tzero)
 
 	p = pfr_lookup_addr(kt, ad, 1);
 	if (p != NULL)
-		return (0);
+		return (EEXIST);
 	p = pfr_create_kentry(ad);
 	if (p == NULL)
 		return (EINVAL);
