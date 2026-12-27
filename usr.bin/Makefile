@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.171 2026/07/05 21:23:53 naddy Exp $
+#	$OpenBSD: Makefile,v 1.172 2026/12/27 16:43:25 stsp Exp $
 
 .include <bsd.own.mk>
 
@@ -9,7 +9,7 @@ SUBDIR= apply arch at aucat audioctl awk banner \
 	cu cut cvs \
 	dc deroff diff diff3 dig dirname doas du encrypt env expand false file \
 	find fgen finger fmt fold from fstat ftp gencat getcap \
-	getconf getent getopt gprof grep head hexdump htpasswd id indent \
+	getconf getent getopt got gprof grep head hexdump htpasswd id indent \
 	infocmp ipcrm ipcs \
 	join jot kdump keynote kstat ktrace \
 	lam last lastcomm ldap leave less lex \
