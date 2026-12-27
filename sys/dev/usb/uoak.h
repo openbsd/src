@@ -1,4 +1,4 @@
-/*	$OpenBSD: uoak.h,v 1.5 2022/04/09 20:09:03 naddy Exp $   */
+/*	$OpenBSD: uoak.h,v 1.6 2026/12/27 22:44:44 armani Exp $   */
 
 /*
  * Copyright (c) 2012 Yojiro UO <yuo@nui.org>
@@ -96,7 +96,7 @@ struct uoak_rcmd {
 	uint8_t target;
 	uint8_t datasize;
 	uint16_t cmd;
-	uint8_t val[26];
+	uint8_t val[27];
 } __packed;
 
 struct uoak_config {

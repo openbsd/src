@@ -1,4 +1,4 @@
-/*	$OpenBSD: uoaklux.c,v 1.19 2026/12/12 14:53:53 armani Exp $   */
+/*	$OpenBSD: uoaklux.c,v 1.20 2026/12/27 22:44:44 armani Exp $   */
 
 /*
  * Copyright (c) 2012 Yojiro UO <yuo@nui.org>
@@ -140,7 +140,8 @@ uoaklux_attach(struct device *parent, struct device *self, void *aux)
 	repid = uha->reportid;
 	scc->sc_ilen = hid_report_size(desc, size, hid_input, repid);
 	scc->sc_olen = hid_report_size(desc, size, hid_output, repid);
-	scc->sc_flen = hid_report_size(desc, size, hid_feature, repid);
+	scc->sc_flen = MIN(hid_report_size(desc, size, hid_feature, repid),
+	    sizeof(scc->sc_buf));
 
 	/*device initialize */
 	(void)uoak_led_ctrl(scc, OAK_TARGET_RAM, OAK_LED_ON);
