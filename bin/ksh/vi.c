@@ -1,4 +1,4 @@
-/*	$OpenBSD: vi.c,v 1.73 2026/12/09 15:37:22 kirill Exp $	*/
+/*	$OpenBSD: vi.c,v 1.74 2026/12/27 23:57:55 kirill Exp $	*/
 
 /*
  *	vi command editing
@@ -304,6 +304,7 @@ vi_hook(int ch)
 				state = nextstate(ch);
 				if (state == VSEARCH) {
 					save_cbuf();
+					srchlen = 0;
 					es->cursor = 0;
 					es->linelen = 0;
 					if (ch == '/') {

@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# $OpenBSD: vi.sh,v 1.16 2026/12/09 15:37:22 kirill Exp $
+# $OpenBSD: vi.sh,v 1.17 2026/12/27 23:57:55 kirill Exp $
 #
 # Copyright (c) 2016 Ingo Schwarze <schwarze@openbsd.org>
 # Copyright (c) 2017 Anton Lindqvist <anton@openbsd.org>
@@ -42,6 +42,14 @@ testseq "echo a\nb" " # echo a\r\r\na\r\n # b"
 testseq "echo a\rb" " # echo a\r\r\na\r\n # b"
 testseq "echo a\0033\nb" " # echo a\b\r\r\na\r\n # b"
 testseq "echo a\0033\rb" " # echo a\b\r\r\na\r\n # b"
+
+# ^C: Discard an unfinished history search.
+testseq ": hitword\n\0033/missword\0003\0033/hitword\n" \
+	" # : hitword\r\r\n # /missword^C\r\n # /hitword\r # : hitword\r # "
+
+# ?: Repeat the last submitted pattern after an interrupt.
+testseq ": hitword\n\0033/hit\n\n\0033/missword\0003\0033?\n" \
+	" # : hitword\r\r\n # /hit\b\b\b\b: hitword\r # \r\r\n # /missword^C\r\n # ?\b: hitword\r # "
 
 # ^U: Kill.
 testseq "ab\0033ic\0025d" " # ab\bcb\b\b\bb  \b\b\bdb\b"
