@@ -1,4 +1,4 @@
-/*	$OpenBSD: upd.c,v 1.34 2025/03/02 08:18:12 landry Exp $ */
+/*	$OpenBSD: upd.c,v 1.35 2026/12/27 22:42:16 armani Exp $ */
 
 /*
  * Copyright (c) 2015 David Higgs <higgsd@gmail.com>
@@ -243,6 +243,9 @@ upd_attach_sensor_tree(struct upd_softc *sc, void *desc, int size,
 		    entry->usage_name, item.report_ID));
 		if (item.report_ID < 0 ||
 		    item.report_ID >= sc->sc_max_repid)
+			continue;
+		if (hid_report_size(desc, size, item.kind, item.report_ID) >
+		    sizeof(sc->sc_buf))
 			continue;
 
 		sensor = &sc->sc_sensors[sc->sc_num_sensors];
