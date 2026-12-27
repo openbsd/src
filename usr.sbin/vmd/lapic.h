@@ -1,4 +1,4 @@
-/*	$OpenBSD: lapic.h,v 1.5 2026/09/23 15:35:43 mlarkin Exp $ */
+/*	$OpenBSD: lapic.h,v 1.6 2026/12/27 15:36:45 mlarkin Exp $ */
 
 /*
  * Copyright (c) 2025 Mike Larkin <mlarkin@openbsd.org>
@@ -28,6 +28,12 @@ int lapic_set_apicbase(uint32_t, uint64_t);
 int lapic_mmio(uint32_t, int, paddr_t, uint8_t, uint64_t *);
 int lapic_x2apic(uint32_t, int, uint32_t, uint64_t *);
 int lapic_vector_irq(uint32_t, int, uint8_t, int);
+int lapic_accel_write(uint32_t, uint16_t, uint32_t, uint32_t);
+void lapic_accel_ipi(uint32_t, uint32_t, uint32_t, uint8_t, uint8_t,
+    uint8_t);
+int lapic_accel_activate(uint32_t, uint8_t, uint8_t, uint32_t *);
+int lapic_accel_deactivate(uint32_t, uint8_t, uint32_t *);
+uint8_t lapic_accel_mode(int);
 int lapic_is_pending(int);
 int lapic_ack(int);
 int lapic_enabled(int);

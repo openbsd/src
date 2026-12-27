@@ -1,4 +1,4 @@
-/*	$OpenBSD: x86_vm.c,v 1.30 2026/11/11 17:32:23 hshoexer Exp $	*/
+/*	$OpenBSD: x86_vm.c,v 1.31 2026/12/27 15:36:45 mlarkin Exp $	*/
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -23,6 +23,7 @@
 #include <dev/ic/i8253reg.h>
 #include <dev/isa/isareg.h>
 
+#include <machine/i82489reg.h>
 #include <machine/pte.h>
 #include <machine/psl.h>
 #include <machine/specialreg.h>
@@ -63,7 +64,8 @@ static int	loadfile_bios(gzFile, off_t, struct vcpu_reg_state *);
 static int	vcpu_exit_reset(struct vm_run_params *);
 static int	vcpu_exit_eptviolation(struct vm_run_params *);
 static int	vcpu_exit_apicbase(struct vm_run_params *);
-static int	vcpu_exit_x2apic(struct vm_run_params *);
+static int	vcpu_exit_lapic_accel(struct vm_run_params *);
+static int	vcpu_exit_lapic(struct vm_run_params *);
 static void	vcpu_exit_inout(struct vm_run_params *);
 static int	unassigned_mmio(uint32_t, int, paddr_t, uint8_t, uint64_t *);
 
@@ -618,14 +620,60 @@ vcpu_exit_apicbase(struct vm_run_params *vrp)
 }
 
 static int
-vcpu_exit_x2apic(struct vm_run_params *vrp)
+vcpu_exit_lapic_accel(struct vm_run_params *vrp)
 {
-	struct vm_exit_x2apic *vex = &vrp->vrp_exit->vex;
+	struct vm_exit_lapic_accel *vla = &vrp->vrp_exit->vla;
+
+	switch (vla->vla_op) {
+	case VMM_LAPIC_ACCEL_EXIT_IPI:
+		lapic_accel_ipi(vrp->vrp_vcpu_id, vla->vla_icrhi,
+		    vla->vla_icrlo, vla->vla_ipi_status, vla->vla_index,
+		    vla->vla_mode);
+		return (0);
+	case VMM_LAPIC_ACCEL_EXIT_MMIO:
+		return (vcpu_exit_eptviolation(vrp));
+	case VMM_LAPIC_ACCEL_EXIT_WRITE:
+		if (!vla->vla_write) {
+			log_warnx("%s: unexpected accelerated read trap at "
+			    "offset 0x%x", __func__, vla->vla_offset);
+			return (EINVAL);
+		}
+
+		/* vmm completed the LAPIC EOI; finish IOAPIC side effects. */
+		if (vla->vla_offset == LAPIC_EOI) {
+			i82093aa_eoi(vla->vla_vector);
+			return (0);
+		}
+
+		return (lapic_accel_write(vrp->vrp_vcpu_id, vla->vla_offset,
+		    vla->vla_value, vla->vla_icrhi));
+	default:
+		return (EINVAL);
+	}
+}
+
+static int
+vcpu_exit_lapic(struct vm_run_params *vrp)
+{
+	struct vm_exit_lapic *vl = &vrp->vrp_exit->vl;
 	int dir;
 
-	dir = vex->vex_write ? MMIO_DIR_WRITE : MMIO_DIR_READ;
-	return (lapic_x2apic(vrp->vrp_vcpu_id, dir, vex->vex_msr,
-	    &vex->vex_data));
+	switch (vl->vl_op) {
+	case VMM_LAPIC_ACCEL_ACTIVATE:
+		return (lapic_accel_activate(vrp->vrp_vcpu_id,
+		    vl->vl_mode, vl->vl_old_mode, vl->vl_lapic));
+	case VMM_LAPIC_ACCEL_DEACTIVATE:
+		return (lapic_accel_deactivate(vrp->vrp_vcpu_id,
+		    vl->vl_old_mode, vl->vl_lapic));
+	case VMM_LAPIC_ACCESS:
+		break;
+	default:
+		return (EINVAL);
+	}
+
+	dir = vl->vl_write ? MMIO_DIR_WRITE : MMIO_DIR_READ;
+	return (lapic_x2apic(vrp->vrp_vcpu_id, dir, vl->vl_msr,
+	    &vl->vl_data));
 }
 
 /*
@@ -679,8 +727,13 @@ vcpu_exit(struct vm_run_params *vrp)
 		if (ret)
 			return (ret);
 		break;
-	case VM_EXIT_X2APIC:
-		ret = vcpu_exit_x2apic(vrp);
+	case VM_EXIT_LAPIC_ACCEL:
+		ret = vcpu_exit_lapic_accel(vrp);
+		if (ret)
+			return (ret);
+		break;
+	case VM_EXIT_LAPIC:
+		ret = vcpu_exit_lapic(vrp);
 		if (ret)
 			return (ret);
 		break;
@@ -1191,7 +1244,7 @@ get_input_data(struct vm_exit *vei, uint32_t *data)
 int
 intr_pending(int vcpu_id)
 {
-	if (lapic_is_pending(vcpu_id))
+	if (!lapic_accel_mode(vcpu_id) && lapic_is_pending(vcpu_id))
 		return 1;
 	if (!i8259_is_pending())
 		return 0;
@@ -1209,9 +1262,11 @@ intr_ack(int vcpu_id)
 {
 	int vec;
 
-	vec = lapic_ack(vcpu_id);
-	if (vec != 0xffff)
-		return vec;
+	if (!lapic_accel_mode(vcpu_id)) {
+		vec = lapic_ack(vcpu_id);
+		if (vec != 0xffff)
+			return vec;
+	}
 
 	if (lapic_enabled(vcpu_id) && !lapic_extint_enabled(vcpu_id))
 		return 0xffff;

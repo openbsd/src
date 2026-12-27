@@ -1,4 +1,4 @@
-/*	$OpenBSD: vmmvar.h,v 1.124 2026/11/09 10:02:38 hshoexer Exp $	*/
+/*	$OpenBSD: vmmvar.h,v 1.125 2026/12/27 15:36:45 mlarkin Exp $	*/
 /*
  * Copyright (c) 2014 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -90,9 +90,18 @@ struct vm;
 #define VMX_EXIT_XRSTORS			64
 
 #define VM_EXIT_APICBASE			0xFFFC
-#define VM_EXIT_X2APIC				0xFFFD
+#define VM_EXIT_LAPIC				0xFFFD
+#define VM_EXIT_LAPIC_ACCEL			0xFFFB
 #define VM_EXIT_TERMINATED			0xFFFE
 #define VM_EXIT_NONE				0xFFFF
+
+/* Hardware LAPIC acceleration capabilities and active modes. */
+#define VMM_LAPIC_ACCEL_NONE			0x00
+#define VMM_LAPIC_ACCEL_XAPIC			0x01
+#define VMM_LAPIC_ACCEL_X2APIC			0x02
+
+/* Hardware backend implementing the LAPIC acceleration contract. */
+#define VMM_LAPIC_BACKEND_NONE			0
 
 /*
  * VMX: Misc defines
@@ -361,12 +370,50 @@ struct vm_exit_eptviolation {
 	uint64_t	vee_gpa;		/* GPA that caused the fault */
 };
 
-/* Userspace-assisted x2APIC MSR access. */
-struct vm_exit_x2apic {
-	uint32_t	vex_msr;
-	uint8_t		vex_write;
-	uint8_t		vex_pad[3];
-	uint64_t	vex_data;
+/*
+ * vm_exit_lapic_accel		: exit for lapic accleration requests to vmd
+ */
+struct vm_exit_lapic_accel {
+	uint8_t		vla_fault_type;
+	uint8_t		vla_insn_info;
+	uint8_t		vla_insn_len;
+	uint8_t		vla_insn_bytes[15];
+	uint64_t	vla_gpa;
+	uint8_t		vla_op;
+#define VMM_LAPIC_ACCEL_EXIT_IPI	0
+#define VMM_LAPIC_ACCEL_EXIT_WRITE	1
+#define VMM_LAPIC_ACCEL_EXIT_MMIO	2
+	uint8_t		vla_write;
+	uint8_t		vla_ipi_status;
+#define VMM_LAPIC_IPI_EMULATE		0
+#define VMM_LAPIC_IPI_TARGET_NOT_RUNNING 1
+#define VMM_LAPIC_IPI_INVALID_TARGET	2
+#define VMM_LAPIC_IPI_INVALID_STATE	3
+#define VMM_LAPIC_IPI_INVALID_VECTOR	4
+	uint8_t		vla_mode;
+	uint16_t	vla_offset;
+	uint8_t		vla_vector;
+	uint8_t		vla_index;
+	uint32_t	vla_value;
+	uint32_t	vla_icrlo;
+	uint32_t	vla_icrhi;
+};
+
+/*
+ * LAPIC access or software/hardware ownership transition
+ */
+struct vm_exit_lapic {
+	uint32_t	vl_msr;
+	uint8_t		vl_write;
+	uint8_t		vl_op;
+#define VMM_LAPIC_ACCESS		0
+#define VMM_LAPIC_ACCEL_ACTIVATE	1
+#define VMM_LAPIC_ACCEL_DEACTIVATE	2
+	uint8_t		vl_mode;
+	uint8_t		vl_old_mode;
+	uint64_t	vl_data;
+#define VMM_LAPIC_NREGS		64
+	uint32_t	vl_lapic[VMM_LAPIC_NREGS];
 };
 
 /* Guest-visible IA32_APIC_BASE mode change. */
@@ -490,7 +537,8 @@ struct vm_exit {
 		struct vm_exit_inout		vei;	/* IN/OUT exit */
 		struct vm_exit_eptviolation	vee;	/* EPT VIOLATION exit*/
 		struct vm_exit_apicbase		vea;	/* APICBASE mode exit */
-		struct vm_exit_x2apic		vex;	/* x2APIC MSR exit */
+		struct vm_exit_lapic_accel	vla;	/* acceleration assist */
+		struct vm_exit_lapic		vl;	/* access/state transfer */
 	};
 
 	struct vcpu_reg_state		vrs;
@@ -501,6 +549,11 @@ struct vm_intr_params {
 	/* Input parameters to VMM_IOC_INTR */
 	uint32_t		vip_vcpu_id;
 	uint16_t		vip_intr;
+	uint8_t			vip_type;
+#define VMM_INTR_PENDING	0
+#define VMM_INTR_VECTOR		1	/* active LAPIC accelerator */
+	uint8_t			vip_vector;
+	uint8_t			vip_level;
 };
 
 #define VM_RWREGS_GPRS	0x1	/* read/write GPRs */

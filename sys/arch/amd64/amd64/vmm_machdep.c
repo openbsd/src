@@ -1,4 +1,4 @@
-/* $OpenBSD: vmm_machdep.c,v 1.92 2026/09/30 17:34:33 mlarkin Exp $ */
+/* $OpenBSD: vmm_machdep.c,v 1.93 2026/12/27 15:36:45 mlarkin Exp $ */
 /*
  * Copyright (c) 2014 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -467,6 +467,18 @@ vm_intr_pending(struct vm *vm, struct vm_intr_params *vip)
 
 	if (vcpu == NULL) {
 		ret = ENOENT;
+		goto out;
+	}
+
+	switch (vip->vip_type) {
+	case VMM_INTR_PENDING:
+		break;
+	case VMM_INTR_VECTOR:
+		/* No hardware LAPIC acceleration backend is installed yet. */
+		ret = EOPNOTSUPP;
+		goto out;
+	default:
+		ret = EINVAL;
 		goto out;
 	}
 
@@ -3691,12 +3703,14 @@ vcpu_run_vmx(struct vcpu *vcpu, struct vm_run_params *vrp)
 		if (vcpu->vc_gueststate.vg_rflags & PSL_T)
 			vmm_inject_db(vcpu);
 		break;
-	case VM_EXIT_X2APIC:
-		if (!vcpu->vc_exit.vex.vex_write) {
+	case VM_EXIT_LAPIC:
+		if (vcpu->vc_exit.vl.vl_op != VMM_LAPIC_ACCESS)
+			return (EINVAL);
+		if (!vcpu->vc_exit.vl.vl_write) {
 			vcpu->vc_gueststate.vg_rax =
-			    (uint32_t)vcpu->vc_exit.vex.vex_data;
+			    (uint32_t)vcpu->vc_exit.vl.vl_data;
 			vcpu->vc_gueststate.vg_rdx =
-			    vcpu->vc_exit.vex.vex_data >> 32;
+			    vcpu->vc_exit.vl.vl_data >> 32;
 		}
 		if (vmx_advance_rip(vcpu))
 			return (EINVAL);
@@ -5258,7 +5272,7 @@ vmx_fault_page(struct vcpu *vcpu, paddr_t gpa)
 enum vmm_action
 vmx_handle_np_fault(struct vcpu *vcpu)
 {
-	uint64_t insn_len = 0, gpa;
+	uint64_t gpa, insn_len = 0;
 	enum vmm_action action;
 	int gpa_memtype;
 	struct vm_exit_eptviolation *vee = &vcpu->vc_exit.vee;
@@ -6008,7 +6022,7 @@ vmm_x2apic_write_valid(uint32_t msr, uint64_t data)
 static enum vmm_action
 vmm_x2apic_msr(struct vcpu *vcpu, uint32_t msr, int write, uint64_t data)
 {
-	struct vm_exit_x2apic *vex = &vcpu->vc_exit.vex;
+	struct vm_exit_lapic *vl = &vcpu->vc_exit.vl;
 	int readable = 0, writable = 0, wide = 0;
 
 	if ((vcpu->vc_apicbase & (APICBASE_ENABLE_X2APIC |
@@ -6062,11 +6076,12 @@ vmm_x2apic_msr(struct vcpu *vcpu, uint32_t msr, int write, uint64_t data)
 	    (write && !vmm_x2apic_write_valid(msr, data)))
 		goto fault;
 
-	memset(vex, 0, sizeof(*vex));
-	vex->vex_msr = msr;
-	vex->vex_write = (write != 0);
-	vex->vex_data = data;
-	vcpu->vc_gueststate.vg_exit_reason = VM_EXIT_X2APIC;
+	memset(vl, 0, sizeof(*vl));
+	vl->vl_msr = msr;
+	vl->vl_write = (write != 0);
+	vl->vl_op = VMM_LAPIC_ACCESS;
+	vl->vl_data = data;
+	vcpu->vc_gueststate.vg_exit_reason = VM_EXIT_LAPIC;
 	return (VMM_ACTION_ASSIST);
 
 fault:
@@ -6971,12 +6986,14 @@ vcpu_run_svm(struct vcpu *vcpu, struct vm_run_params *vrp)
 		if (vcpu->vc_gueststate.vg_rflags & PSL_T)
 			vmm_inject_db(vcpu);
 		break;
-	case VM_EXIT_X2APIC:
-		if (!vcpu->vc_exit.vex.vex_write) {
+	case VM_EXIT_LAPIC:
+		if (vcpu->vc_exit.vl.vl_op != VMM_LAPIC_ACCESS)
+			return (EINVAL);
+		if (!vcpu->vc_exit.vl.vl_write) {
 			vcpu->vc_gueststate.vg_rax = vmcb->v_rax =
-			    (uint32_t)vcpu->vc_exit.vex.vex_data;
+			    (uint32_t)vcpu->vc_exit.vl.vl_data;
 			vcpu->vc_gueststate.vg_rdx =
-			    vcpu->vc_exit.vex.vex_data >> 32;
+			    vcpu->vc_exit.vl.vl_data >> 32;
 		}
 		if (svm_advance_rip(vcpu))
 			return (EINVAL);

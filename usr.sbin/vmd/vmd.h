@@ -1,4 +1,4 @@
-/*	$OpenBSD: vmd.h,v 1.156 2026/12/15 00:50:43 mlarkin Exp $	*/
+/*	$OpenBSD: vmd.h,v 1.157 2026/12/27 15:36:45 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
@@ -314,6 +314,8 @@ struct vmd_vm {
 	uint32_t		 vm_vmid;	/* vmd(8) identifier */
 	int			 vm_fd;		/* vmm(4) vm file descriptor */
 	uint32_t		 vm_peerid;
+	uint8_t			 vm_lapic_backend;
+	uint8_t			 vm_lapic_caps;
 
 	/* AMD SEV features */
 	uint32_t		 vm_sev_handle;
@@ -563,6 +565,9 @@ void	 vcpu_assert_vector(int, uint32_t, uint8_t);
 void	 vcpu_assert_init(uint32_t);
 void	 vcpu_start_sipi(uint32_t, uint8_t);
 int 	 vcpu_intr(int, uint32_t, uint8_t);
+#ifdef __amd64__
+int 	 vcpu_intr_vector(int, uint32_t, uint8_t, int);
+#endif
 void	 vm_main(int, int);
 void	 mutex_lock(pthread_mutex_t *);
 void	 mutex_unlock(pthread_mutex_t *);

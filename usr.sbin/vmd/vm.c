@@ -1,4 +1,4 @@
-/*	$OpenBSD: vm.c,v 1.136 2026/12/15 00:50:43 mlarkin Exp $	*/
+/*	$OpenBSD: vm.c,v 1.137 2026/12/27 15:36:45 mlarkin Exp $	*/
 
 /*
  * Copyright (c) 2015 Mike Larkin <mlarkin@openbsd.org>
@@ -612,6 +612,10 @@ vmm_create_vm(struct vmd_vm *vm)
 	env->vmd_vmm_fd = -1;
 
 	vm->vm_fd = vcp.vcp_fd;
+#ifdef __amd64__
+	vm->vm_lapic_backend = vcp.vcp_lapic_backend;
+	vm->vm_lapic_caps = vcp.vcp_lapic_caps;
+#endif
 	for (i = 0; i < vcp.vcp_ncpus; i++)
 		vm->vm_sev_asid[i] = vcp.vcp_asid[i];
 	for (i = 0; i < vmc->vmc_nmemranges; i++)
@@ -1189,12 +1193,34 @@ vcpu_intr(int fd, uint32_t vcpu_id, uint8_t intr)
 
 	vip.vip_vcpu_id = vcpu_id; /* XXX always 0? */
 	vip.vip_intr = intr;
+#ifdef __amd64__
+	vip.vip_type = VMM_INTR_PENDING;
+#endif
 
 	if (ioctl(fd, VMM_IOC_INTR, &vip) == -1)
 		return (errno);
 
 	return (0);
 }
+
+#ifdef __amd64__
+int
+vcpu_intr_vector(int fd, uint32_t vcpu_id, uint8_t vector, int level)
+{
+	struct vm_intr_params vip;
+
+	memset(&vip, 0, sizeof(vip));
+	vip.vip_vcpu_id = vcpu_id;
+	vip.vip_type = VMM_INTR_VECTOR;
+	vip.vip_vector = vector;
+	vip.vip_level = level != 0;
+
+	if (ioctl(fd, VMM_IOC_INTR, &vip) == -1)
+		return (errno);
+
+	return (0);
+}
+#endif
 
 /*
  * fd_hasdata

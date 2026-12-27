@@ -1,4 +1,4 @@
-/* $OpenBSD: vmm.h,v 1.16 2026/09/19 17:21:52 dv Exp $ */
+/* $OpenBSD: vmm.h,v 1.17 2026/12/27 15:36:45 mlarkin Exp $ */
 /*
  * Copyright (c) 2014-2023 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -68,6 +68,8 @@ struct vm_create_params {
 	int			vcp_sev;
 	int			vcp_seves;
 	/* Output parameters from VMM_IOC_CREATE */
+	uint8_t			vcp_lapic_backend;
+	uint8_t			vcp_lapic_caps;
 	uint32_t		vcp_poscbit;
 	uint32_t		vcp_asid[VMM_MAX_VCPUS];
 	int			vcp_fd;

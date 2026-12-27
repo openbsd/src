@@ -1,4 +1,4 @@
-/*	$OpenBSD: lapic.c,v 1.7 2026/09/23 15:35:43 mlarkin Exp $ */
+/*	$OpenBSD: lapic.c,v 1.8 2026/12/27 15:36:45 mlarkin Exp $ */
 
 /*
  * Copyright (c) 2025 Mike Larkin <mlarkin@openbsd.org>
@@ -85,6 +85,7 @@ struct lapic {
 	int		timer_periodic;
 
 	uint32_t	curvec;
+	uint8_t		accel_mode;	/* VMM_LAPIC_ACCEL_* or NONE */
 };
 
 /*
@@ -319,6 +320,21 @@ lapic_extint_enabled(int vcpu_id)
 	pthread_mutex_unlock(&lapic->mtx);
 
 	return enabled;
+}
+
+uint8_t
+lapic_accel_mode(int vcpu_id)
+{
+	uint8_t mode;
+
+	if (vcpu_id < 0 || vcpu_id >= lapic_ncpus)
+		return (VMM_LAPIC_ACCEL_NONE);
+
+	pthread_mutex_lock(&lapics[vcpu_id].mtx);
+	mode = lapics[vcpu_id].accel_mode;
+	pthread_mutex_unlock(&lapics[vcpu_id].mtx);
+
+	return (mode);
 }
 
 int
@@ -842,6 +858,137 @@ lapic_x2apic(uint32_t vcpu_id, int dir, uint32_t msr, uint64_t *data)
 }
 
 /*
+ * LAPIC acceleration : export software state (vmm <-> vmd)
+ *
+ * caller must hold lapic->mtx.
+ */
+static void
+lapic_accel_export_locked(struct lapic *lapic, uint32_t vcpu_id,
+    uint8_t mode, uint32_t *regs)
+{
+	int i;
+
+	memset(regs, 0, VMM_LAPIC_NREGS * sizeof(*regs));
+	regs[LAPIC_ID >> 4] = mode == VMM_LAPIC_ACCEL_X2APIC ?
+	    vcpu_id : vcpu_id << LAPIC_ID_SHIFT;
+	regs[LAPIC_VERS >> 4] = lapic->ver;
+	regs[LAPIC_TPRI >> 4] = lapic->tpr;
+	regs[LAPIC_PPRI >> 4] = lapic_ppr(lapic);
+	regs[LAPIC_LDR >> 4] = mode == VMM_LAPIC_ACCEL_X2APIC ?
+	    ((vcpu_id >> 4) << 16) | (1U << (vcpu_id & 0xf)) : lapic->ldr;
+	regs[LAPIC_DFR >> 4] = lapic->dfr;
+	regs[LAPIC_SVR >> 4] = lapic->svr;
+	for (i = 0; i < 8; i++) {
+		regs[(LAPIC_ISR >> 4) + i] = lapic->isr[i];
+		regs[(LAPIC_TMR >> 4) + i] = lapic->tmr[i];
+		regs[(LAPIC_IRR >> 4) + i] = lapic->irr[i];
+	}
+	regs[LAPIC_ESR >> 4] = lapic->esr;
+	regs[LAPIC_ICRLO >> 4] = lapic->icrlo;
+	regs[LAPIC_ICRHI >> 4] = mode == VMM_LAPIC_ACCEL_X2APIC ?
+	    lapic->x2_icr_dest : lapic->icrhi;
+	regs[LAPIC_LVTT >> 4] = lapic->lvt[LVT_TIMER];
+	regs[LAPIC_LVT_CMCI >> 4] = lapic->lvt[LVT_CMCI];
+	regs[LAPIC_LVT_THERM >> 4] = lapic->lvt[LVT_THERMAL];
+	regs[LAPIC_PCINT >> 4] = lapic->lvt[LVT_PCINT];
+	regs[LAPIC_LVINT0 >> 4] = lapic->lvt[LVT_LINT0];
+	regs[LAPIC_LVINT1 >> 4] = lapic->lvt[LVT_LINT1];
+	regs[LAPIC_LVERR >> 4] = lapic->lvt[LVT_ERROR];
+	regs[LAPIC_ICR_TIMER >> 4] = lapic->icr_timer;
+	regs[LAPIC_CCR_TIMER >> 4] = lapic_timer_ccr(lapic);
+	regs[LAPIC_DCR_TIMER >> 4] = lapic->dcr_timer;
+}
+
+static void
+lapic_accel_import_locked(struct lapic *lapic, uint32_t vcpu_id,
+    uint8_t mode, const uint32_t *regs, int import_maps)
+{
+	int i;
+
+	lapic->id = vcpu_id << LAPIC_ID_SHIFT;
+	lapic->ver = regs[LAPIC_VERS >> 4];
+	lapic->tpr = regs[LAPIC_TPRI >> 4] & LAPIC_TPRI_MASK;
+	lapic->ldr = mode == VMM_LAPIC_ACCEL_X2APIC ?
+	    0 : regs[LAPIC_LDR >> 4];
+	lapic->dfr = mode == VMM_LAPIC_ACCEL_X2APIC ?
+	    0xffffffff : regs[LAPIC_DFR >> 4];
+	lapic->svr = regs[LAPIC_SVR >> 4];
+	lapic->esr = regs[LAPIC_ESR >> 4];
+	lapic->icrlo = regs[LAPIC_ICRLO >> 4];
+	if (mode == VMM_LAPIC_ACCEL_X2APIC) {
+		lapic->x2_icr_dest = regs[LAPIC_ICRHI >> 4];
+		lapic->icrhi = (lapic->x2_icr_dest & 0xff) <<
+		    LAPIC_ID_SHIFT;
+	} else {
+		lapic->icrhi = regs[LAPIC_ICRHI >> 4];
+		lapic->x2_icr_dest = lapic->icrhi >> LAPIC_ID_SHIFT;
+	}
+	lapic->lvt[LVT_TIMER] = regs[LAPIC_LVTT >> 4];
+	lapic->lvt[LVT_CMCI] = regs[LAPIC_LVT_CMCI >> 4];
+	lapic->lvt[LVT_THERMAL] = regs[LAPIC_LVT_THERM >> 4];
+	lapic->lvt[LVT_PCINT] = regs[LAPIC_PCINT >> 4];
+	lapic->lvt[LVT_LINT0] = regs[LAPIC_LVINT0 >> 4];
+	lapic->lvt[LVT_LINT1] = regs[LAPIC_LVINT1 >> 4];
+	lapic->lvt[LVT_ERROR] = regs[LAPIC_LVERR >> 4];
+
+	if (!import_maps) {
+		memset(lapic->isr, 0, sizeof(lapic->isr));
+		memset(lapic->irr, 0, sizeof(lapic->irr));
+		memset(lapic->tmr, 0, sizeof(lapic->tmr));
+		return;
+	}
+
+	for (i = 0; i < 8; i++) {
+		lapic->isr[i] = regs[(LAPIC_ISR >> 4) + i];
+		/* Preserve software vectors queued during mode teardown. */
+		lapic->irr[i] |= regs[(LAPIC_IRR >> 4) + i];
+		lapic->tmr[i] |= regs[(LAPIC_TMR >> 4) + i];
+	}
+}
+
+int
+lapic_accel_activate(uint32_t vcpu_id, uint8_t mode, uint8_t old_mode,
+    uint32_t *regs)
+{
+	struct lapic *lapic;
+
+	if (vcpu_id >= (uint32_t)lapic_ncpus ||
+	    (mode != VMM_LAPIC_ACCEL_XAPIC &&
+	    mode != VMM_LAPIC_ACCEL_X2APIC))
+		return (EINVAL);
+
+	lapic = &lapics[vcpu_id];
+	pthread_mutex_lock(&lapic->mtx);
+	if (old_mode == VMM_LAPIC_ACCEL_NONE)
+		lapic_accel_export_locked(lapic, vcpu_id, mode, regs);
+	else
+		lapic_accel_import_locked(lapic, vcpu_id, old_mode, regs, 0);
+	lapic->accel_mode = mode;
+	pthread_mutex_unlock(&lapic->mtx);
+
+	return (0);
+}
+
+int
+lapic_accel_deactivate(uint32_t vcpu_id, uint8_t old_mode, uint32_t *regs)
+{
+	struct lapic *lapic;
+
+	if (vcpu_id >= (uint32_t)lapic_ncpus ||
+	    (old_mode != VMM_LAPIC_ACCEL_XAPIC &&
+	    old_mode != VMM_LAPIC_ACCEL_X2APIC))
+		return (EINVAL);
+
+	lapic = &lapics[vcpu_id];
+	pthread_mutex_lock(&lapic->mtx);
+	lapic_accel_import_locked(lapic, vcpu_id, old_mode, regs, 1);
+	lapic->accel_mode = VMM_LAPIC_ACCEL_NONE;
+	pthread_mutex_unlock(&lapic->mtx);
+
+	return (0);
+}
+
+/*
  * Return highest priority pending vector within a class-scan order.
  * Within a priority class, higher vectors are delivered first, so scan
  * bits from MSB downward. Returns 0xFFFF if nothing pending in the map.
@@ -973,7 +1120,7 @@ lapic_vector_irq(uint32_t dest_vcpu, int destmode, uint8_t vector,
     int level)
 {
 	struct lapic *lapic;
-	int error;
+	int accelerated, error;
 
 	if (dest_vcpu >= LAPIC_MAX_VCPUS ||
 	    dest_vcpu >= (uint32_t)lapic_ncpus) {
@@ -999,12 +1146,37 @@ lapic_vector_irq(uint32_t dest_vcpu, int destmode, uint8_t vector,
 	DPRINTF("%s: delivering vec=%d level=%d to vcpu %u (%s dest)",
 	    __func__, vector, level, dest_vcpu,
 	    destmode ? "logical" : "physical");
-	lapic_set_map(lapic->irr, vector);
-	if (level)
-		lapic_set_map(lapic->tmr, vector);
-	else
-		lapic_clear_map(lapic->tmr, vector);
+	accelerated = lapic->accel_mode != VMM_LAPIC_ACCEL_NONE;
+	if (!accelerated) {
+		lapic_set_map(lapic->irr, vector);
+		if (level)
+			lapic_set_map(lapic->tmr, vector);
+		else
+			lapic_clear_map(lapic->tmr, vector);
+	}
 	pthread_mutex_unlock(&lapic->mtx);
+
+	if (accelerated) {
+		error = vcpu_intr_vector(current_vm->vm_fd, dest_vcpu,
+		    vector, level);
+		if (error != 0 && error != EINVAL && error != EOPNOTSUPP)
+			fatalx("%s: can't inject accelerated vector %u on "
+			    "vcpu %u: %s", __func__, vector, dest_vcpu,
+			    strerror(error));
+		if (error == 0) {
+			vcpu_unhalt(dest_vcpu);
+			vcpu_signal_run(dest_vcpu);
+			return (1);
+		}
+
+		pthread_mutex_lock(&lapic->mtx);
+		lapic_set_map(lapic->irr, vector);
+		if (level)
+			lapic_set_map(lapic->tmr, vector);
+		else
+			lapic_clear_map(lapic->tmr, vector);
+		pthread_mutex_unlock(&lapic->mtx);
+	}
 
 	/*
 	 * Wake the LAPIC destination, rather than relying on the device which
@@ -1026,6 +1198,93 @@ lapic_vector_irq(uint32_t dest_vcpu, int destmode, uint8_t vector,
 	vcpu_signal_run(dest_vcpu);
 
 	return (1);
+}
+
+int
+lapic_accel_write(uint32_t vcpu_id, uint16_t offset, uint32_t value,
+    uint32_t icrhi)
+{
+	struct lapic *lapic;
+	uint64_t data;
+	int error, x2apic;
+
+	if (vcpu_id >= (uint32_t)lapic_ncpus)
+		return (EINVAL);
+
+	lapic = &lapics[vcpu_id];
+	pthread_mutex_lock(&lapic->mtx);
+	x2apic = lapic->accel_mode == VMM_LAPIC_ACCEL_X2APIC;
+	pthread_mutex_unlock(&lapic->mtx);
+
+	if (offset == LAPIC_ICRLO && !x2apic) {
+		/*
+		 * An accelerated xAPIC implementation may not trap ICRHI writes.
+		 * Synchronize the backend-provided destination before replaying
+		 * ICRLO into the architectural software model.
+		 */
+		data = icrhi;
+		error = lapic_reg_access(vcpu_id, MMIO_DIR_WRITE,
+		    LAPIC_BASE + LAPIC_ICRHI, sizeof(uint32_t), &data, 0);
+		if (error != 0)
+			return (error);
+	}
+
+	data = value;
+	return (lapic_reg_access(vcpu_id, MMIO_DIR_WRITE,
+	    LAPIC_BASE + offset, sizeof(uint32_t), &data, x2apic));
+}
+
+void
+lapic_accel_ipi(uint32_t source, uint32_t hi, uint32_t lo,
+    uint8_t status, uint8_t index, uint8_t mode)
+{
+	uint64_t icr, targets;
+	int error, i;
+
+	switch (status) {
+	case VMM_LAPIC_IPI_EMULATE:
+		/* INIT/SIPI and other unaccelerated delivery modes. */
+		if (mode == VMM_LAPIC_ACCEL_X2APIC) {
+			icr = ((uint64_t)hi << 32) | lo;
+			error = lapic_x2apic(source, MMIO_DIR_WRITE,
+			    MSR_X2APIC_ICR, &icr);
+		} else
+			error = lapic_accel_write(source, LAPIC_ICRLO, lo, hi);
+		if (error != 0)
+			log_warnx("%s: failed to emulate ICR write: %s",
+			    __func__, strerror(error));
+		break;
+	case VMM_LAPIC_IPI_TARGET_NOT_RUNNING:
+		/* Hardware queued the vector; wake every matching target. */
+		if (mode == VMM_LAPIC_ACCEL_X2APIC)
+			targets = lapic_x2apic_targets(source,
+			    ((uint64_t)hi << 32) | lo);
+		else
+			targets = lapic_icr_targets(source, hi, lo);
+		for (i = 0; i < lapic_ncpus; i++) {
+			if (targets & (1ULL << i)) {
+				vcpu_unhalt(i);
+				vcpu_signal_run(i);
+			}
+		}
+		break;
+	case VMM_LAPIC_IPI_INVALID_TARGET:
+		log_debug("%s: invalid accelerated target index %u", __func__,
+		    index);
+		break;
+	case VMM_LAPIC_IPI_INVALID_STATE:
+		log_warnx("%s: invalid accelerator state for target %u",
+		    __func__, index);
+		break;
+	case VMM_LAPIC_IPI_INVALID_VECTOR:
+		log_debug("%s: invalid accelerated IPI vector 0x%x", __func__,
+		    lo & LAPIC_LVTT_VEC_MASK);
+		break;
+	default:
+		log_warnx("%s: unknown accelerated IPI status %u", __func__,
+		    status);
+		break;
+	}
 }
 
 int

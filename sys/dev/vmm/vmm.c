@@ -1,4 +1,4 @@
-/* $OpenBSD: vmm.c,v 1.13 2026/09/19 17:21:52 dv Exp $ */
+/* $OpenBSD: vmm.c,v 1.14 2026/12/27 15:36:45 mlarkin Exp $ */
 /*
  * Copyright (c) 2014-2023 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -362,6 +362,10 @@ vm_create(struct vm_create_params *vcp, struct proc *p)
 	if (vcp->vcp_ncpus == 0 ||
 	    vcp->vcp_ncpus > VMM_MAX_VCPUS_PER_VM)
 		return (EINVAL);
+#ifdef __amd64__
+	vcp->vcp_lapic_backend = VMM_LAPIC_BACKEND_NONE;
+	vcp->vcp_lapic_caps = VMM_LAPIC_ACCEL_NONE;
+#endif
 
 	/*
 	 * Increment global counts early to see if the capacity limits
