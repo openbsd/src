@@ -1,4 +1,4 @@
-/*	$OpenBSD: apldart.c,v 1.24 2026/10/17 16:12:45 deraadt Exp $	*/
+/*	$OpenBSD: apldart.c,v 1.25 2026/12/27 20:59:52 armani Exp $	*/
 /*
  * Copyright (c) 2021 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -434,7 +434,6 @@ apldart_resume(struct apldart_softc *sc)
 {
 	paddr_t pa;
 	int ntte, nl1, nl2;
-	uint32_t params2;
 	uint32_t mask;
 	int sid, idx;
 
@@ -442,13 +441,6 @@ apldart_resume(struct apldart_softc *sc)
 		return;
 
 	power_domain_enable(sc->sc_node);
-
-	params2 = HREAD4(sc, DART_PARAMS2);
-	if (params2 & DART_PARAMS2_BYPASS_SUPPORT) {
-		for (sid = 0; sid < sc->sc_nsid; sid++)
-			HWRITE4(sc, DART_TCR(sc, sid), sc->sc_tcr_bypass);
-		return;
-	}
 
 	ntte = howmany((sc->sc_dvaend & sc->sc_dvamask), DART_PAGE_SIZE);
 	nl2 = howmany(ntte, DART_PAGE_SIZE / sizeof(uint64_t));
@@ -458,7 +450,10 @@ apldart_resume(struct apldart_softc *sc)
 	for (sid = 0; sid < sc->sc_nsid; sid++) {
 		if (sc->sc_as[sid] == NULL)
 			continue;
-		pa = APLDART_DMA_DVA(sc->sc_as[sid]->as_l1);
+		if (sc->sc_as[sid]->as_mirror)
+			pa = APLDART_DMA_DVA(sc->sc_as[sid]->as_mirror->as_l1);
+		else
+			pa = APLDART_DMA_DVA(sc->sc_as[sid]->as_l1);
 		for (idx = 0; idx < nl1; idx++) {
 			HWRITE4(sc, DART_TTBR(sc, sid, idx),
 			    (pa >> DART_TTBR_SHIFT) | sc->sc_ttbr_valid);
