@@ -1,4 +1,4 @@
-/* $OpenBSD: mainbus.c,v 1.37 2026/06/22 12:20:52 deraadt Exp $ */
+/* $OpenBSD: mainbus.c,v 1.38 2026/12/27 16:52:53 mglocker Exp $ */
 /*
  * Copyright (c) 2016 Patrick Wildt <patrick@blueri.se>
  * Copyright (c) 2017 Mark Kettenis <kettenis@openbsd.org>
@@ -120,6 +120,15 @@ mainbus_attach(struct device *parent, struct device *self, void *aux)
 			strlcpy(hw_prod, prop, len);
 	} else
 		printf(": unknown model\n");
+
+	/* Report which device tree the bootloader (tried to) load. */
+	node = OF_finddevice("/chosen");
+	if (node > 0) {
+		len = OF_getprop(node, "openbsd,dtb-status", prop,
+		    sizeof(prop));
+		if (len > 0)
+			printf("%s: %s\n", self->dv_xname, prop);
+	}
 
 	len = OF_getprop(sc->sc_node, "serial-number", prop, sizeof(prop));
 	if (len > 0) {
