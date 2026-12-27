@@ -1,4 +1,4 @@
-/*	$OpenBSD: conf.c,v 1.7 2026/07/13 17:49:21 jca Exp $	*/
+/*	$OpenBSD: conf.c,v 1.8 2026/12/27 19:02:52 mglocker Exp $	*/
 
 /*
  * Copyright (c) 1996 Michael Shalayeff
@@ -46,7 +46,7 @@
 #include "efipxe.h"
 #include "softraid_riscv64.h"
 
-const char version[] = "1.10";
+const char version[] = "1.11";
 int	debug = 0;
 
 struct fs_ops file_system[] = {

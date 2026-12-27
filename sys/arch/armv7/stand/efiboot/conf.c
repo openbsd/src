@@ -1,4 +1,4 @@
-/*	$OpenBSD: conf.c,v 1.36 2024/06/17 09:12:45 kettenis Exp $	*/
+/*	$OpenBSD: conf.c,v 1.37 2026/12/27 19:02:52 mglocker Exp $	*/
 
 /*
  * Copyright (c) 1996 Michael Shalayeff
@@ -42,7 +42,7 @@
 #include "efidev.h"
 #include "efipxe.h"
 
-const char version[] = "1.23";
+const char version[] = "1.24";
 int	debug = 0;
 
 struct fs_ops file_system[] = {

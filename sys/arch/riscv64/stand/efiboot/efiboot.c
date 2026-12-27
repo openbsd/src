@@ -1,4 +1,4 @@
-/*	$OpenBSD: efiboot.c,v 1.16 2026/07/19 12:04:08 kettenis Exp $	*/
+/*	$OpenBSD: efiboot.c,v 1.17 2026/12/27 19:02:52 mglocker Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -1043,10 +1043,12 @@ fdt_load_override(char *file)
 	UINTN sz;
 	int fd;
 
-	if (file == NULL && fdt_override) {
-		BS->FreePages((uint64_t)fdt_override,
-		    EFI_SIZE_TO_PAGES(fdt_override_size));
-		fdt_override = NULL;
+	if (file == NULL) {
+		if (fdt_override) {
+			BS->FreePages((uint64_t)fdt_override,
+			    EFI_SIZE_TO_PAGES(fdt_override_size));
+			fdt_override = NULL;
+		}
 		fdt_init(fdt_sys);
 		return 0;
 	}
