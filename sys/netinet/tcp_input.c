@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_input.c,v 1.474 2026/11/27 10:21:30 bluhm Exp $	*/
+/*	$OpenBSD: tcp_input.c,v 1.475 2026/12/27 12:13:07 bluhm Exp $	*/
 /*	$NetBSD: tcp_input.c,v 1.23 1996/02/13 23:43:44 christos Exp $	*/
 
 /*
@@ -406,7 +406,7 @@ tcp_input_solocked(struct mbuf **mp, int *offp, int proto, int af,
 	struct tcpcb *otp = NULL, *tp = NULL;
 	int tiflags;
 	struct socket *so = NULL;
-	int todrop, acked, ourfinisacked;
+	int todrop, acked, ourfinisacked, needoutput = 0;
 	int hdroptlen = 0;
 	short ostate;
 	union {
@@ -1021,8 +1021,7 @@ findpcb:
 				tcp_update_sndspace(tp);
 				if (sb_notify(&so->so_snd))
 					sowwakeup(so);
-				if (so->so_snd.sb_cc ||
-				    tp->t_flags & TF_NEEDOUTPUT)
+				if (so->so_snd.sb_cc)
 					(void) tcp_output(tp);
 				if (solocked != NULL)
 					*solocked = so;
@@ -1073,7 +1072,7 @@ findpcb:
 				mtx_leave(&so->so_rcv.sb_mtx);
 			}
 			sorwakeup(so);
-			if (tp->t_flags & (TF_ACKNOW|TF_NEEDOUTPUT))
+			if (tp->t_flags & TF_ACKNOW)
 				(void) tcp_output(tp);
 			if (solocked != NULL)
 				*solocked = so;
@@ -1676,9 +1675,10 @@ trimthenstep6:
 		if (tp->t_dupacks >= tcprexmtthresh) {
 			/* Check for a partial ACK */
 			if (SEQ_LT(th->th_ack, tp->snd_last)) {
-				if (tp->sack_enable)
+				if (tp->sack_enable) {
 					tcp_sack_partialack(tp, th);
-				else
+					needoutput = 1;
+				} else
 					tcp_newreno_partialack(tp, th);
 			} else {
 				/* Out of fast recovery */
@@ -1727,7 +1727,7 @@ trimthenstep6:
 		 */
 		if (th->th_ack == tp->snd_max) {
 			TCP_TIMER_DISARM(tp, TCPT_REXMT);
-			tp->t_flags |= TF_NEEDOUTPUT;
+			needoutput = 1;
 		} else if (TCP_TIMER_ISARMED(tp, TCPT_PERSIST) == 0)
 			TCP_TIMER_ARM(tp, TCPT_REXMT, tp->t_rxtcur);
 		/*
@@ -1881,7 +1881,7 @@ step6:
 		tp->snd_wl2 = th->th_ack;
 		if (tp->snd_wnd > tp->max_sndwnd)
 			tp->max_sndwnd = tp->snd_wnd;
-		tp->t_flags |= TF_NEEDOUTPUT;
+		needoutput = 1;
 	}
 
 	/*
@@ -2062,7 +2062,7 @@ dodata:							/* XXX */
 	/*
 	 * Return any desired output.
 	 */
-	if (tp->t_flags & (TF_ACKNOW|TF_NEEDOUTPUT))
+	if (needoutput || (tp->t_flags & TF_ACKNOW))
 		(void) tcp_output(tp);
 	if (solocked != NULL)
 		*solocked = so;
@@ -2686,7 +2686,6 @@ tcp_sack_partialack(struct tcpcb *tp, struct tcphdr *th)
 	} else
 		tp->snd_cwnd = tp->t_maxseg;
 	tp->snd_cwnd += tp->t_maxseg;
-	tp->t_flags |= TF_NEEDOUTPUT;
 }
 
 /*
