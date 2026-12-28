@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_wg.c,v 1.50 2026/09/20 21:18:09 mvs Exp $ */
+/*	$OpenBSD: if_wg.c,v 1.51 2026/12/28 18:34:36 mvs Exp $ */
 
 /*
  * Copyright (C) 2015-2020 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
@@ -2095,7 +2095,6 @@ wg_input(void *_sc, struct mbuf *m, struct ip *ip, struct ip6_hdr *ip6,
 	struct wg_tag		*t;
 	struct wg_softc		*sc = _sc;
 	struct udphdr		*uh = _uh;
-	char			 ipaddr[INET6_ADDRSTRLEN];
 
 	NET_ASSERT_LOCKED();
 
@@ -2144,9 +2143,7 @@ wg_input(void *_sc, struct mbuf *m, struct ip *ip, struct ip6_hdr *ip6,
 
 		if (mq_enqueue(&sc->sc_handshake_queue, m) != 0)
 			WGPRINTF(LOG_DEBUG, sc, NULL, "Dropping handshake"
-			    "packet from %s\n",
-			    sockaddr_ntop(&t->t_endpoint.e_remote.r_sa, ipaddr,
-			        sizeof(ipaddr)));
+			    " packet\n");
 		task_add(wg_handshake_taskq, &sc->sc_handshake);
 
 	} else if (m->m_pkthdr.len >= sizeof(struct wg_pkt_data) +
