@@ -11,10 +11,10 @@ our %args = (
 	    my $self = shift;
 	    my @request_stream = split("\n", <<"EOF", -1);
 GET http://foo.bar/$payload_len HTTP/1.1
+Host: foo.bar
 Content-Length: $payload_len
 
 foo=bar
-
 EOF
 	    pop @request_stream;
 	    print map { "$_\r\n" } @request_stream;

@@ -7,6 +7,7 @@ our %args = (
 	    my $self = shift;
 	    print <<'EOF';
 GET http://www.foo.com/1 HTTP/1.1
+Host: www.foo.com
 
 EOF
 	    http_response($self, 1);

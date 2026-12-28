@@ -8,6 +8,7 @@ our %args = (
 	    my $self = shift;
 	    my @request_stream = split("\n", <<"EOF", -1);
 HEAD http://foo.bar/$payload_len HTTP/1.1
+Host: foo.bar
 
 EOF
 	    pop @request_stream;
@@ -17,6 +18,7 @@ EOF
 	    http_response($self, $payload_len);
 	    @request_stream = split("\n", <<"EOF", -1);
 GET http://foo.bar/$payload_len HTTP/1.1
+Host: foo.bar
 
 EOF
 	    pop @request_stream;
