@@ -1,7 +1,7 @@
 #!/usr/bin/perl
-#	$OpenBSD: httpd.pl,v 1.3 2026/12/28 13:20:54 bluhm Exp $
+#	$OpenBSD: httpd.pl,v 1.4 2026/12/28 14:00:32 bluhm Exp $
 
-# Copyright (c) 2010-2015 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
@@ -22,6 +22,7 @@ use Socket;
 use Socket6;
 
 use Client;
+use FastCGI;
 use Httpd;
 require 'funcs.pl';
 
@@ -41,7 +42,7 @@ if (@ARGV and -f $ARGV[-1]) {
 my $redo = $args{lengths} && @{$args{lengths}};
 $redo = 0 if $args{client}{http_vers};  # run only one persistent connection
 my($sport, $rport) = find_ports(num => 2);
-my($d, $c);
+my($d, $c, $f);
 $d = Httpd->new(
     listendomain        => AF_INET,
     listenaddr          => "127.0.0.1",
@@ -49,6 +50,7 @@ $d = Httpd->new(
     connectdomain       => AF_INET,
     connectaddr         => "127.0.0.1",
     connectport         => $sport,
+    fastcgi             => $args{fastcgi},
     %{$args{httpd}},
     testfile            => $testfile,
 );
@@ -61,6 +63,14 @@ $c = Client->new(
     testfile            => $testfile,
 ) unless $args{client}{noclient};
 
+$f = FastCGI->new(
+    func                => \&fcgi_server,
+    listenaddr          => "127.0.0.1",
+    listenport          => $sport,
+    %{$args{fastcgi}},
+) if $args{fastcgi};
+
+$f->run->up if $f;
 $d->run;
 $d->up;
 $c->run->up unless $args{client}{noclient};
@@ -68,5 +78,6 @@ $c->run->up unless $args{client}{noclient};
 $c->down unless $args{client}{noclient};
 $d->kill_child;
 $d->down;
+$f->kill_child->down if $f;
 
-check_logs($c, $d, %args);
+check_logs($c, $d, $f, %args);

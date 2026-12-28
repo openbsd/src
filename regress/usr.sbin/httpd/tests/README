@@ -1,5 +1,6 @@
 Run httpd regression tests.  The framework runs a client and an httpd.
 Each test creates a special httpd.conf and starts those two processes.
+If the test has fastcgi arguments, a FastCGI server is started, too.
 All processes write log files that are checked for certain messages.
 The test arguments are kept in the args-*.pl files.
 

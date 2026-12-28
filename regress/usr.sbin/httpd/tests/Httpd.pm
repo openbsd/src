@@ -1,6 +1,6 @@
-#	$OpenBSD: Httpd.pm,v 1.5 2026/12/28 13:20:54 bluhm Exp $
+#	$OpenBSD: Httpd.pm,v 1.6 2026/12/28 14:00:32 bluhm Exp $
 
-# Copyright (c) 2010-2015 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
@@ -67,6 +67,13 @@ sub new {
 		s/(\$[a-z]+)/$1/eeg;
 	}
 	print $fh  map { "\n\t$_" } @http;
+	if ($self->{fastcgi}) {
+		print $fh "\n\tfastcgi {";
+		print $fh "\n\t\tsocket tcp $connectaddr $connectport";
+		print $fh map { "\n\t\t$_" }
+		    @{$self->{fastcgi}{options} || []};
+		print $fh "\n\t}";
+	}
 	if ($self->{listentls}) {
 	    print $fh "\n";
 	    print $fh "\ttls certificate \"server.crt\"\n";

@@ -1,6 +1,6 @@
-#	$OpenBSD: funcs.pl,v 1.10 2024/06/14 15:12:57 bluhm Exp $
+#	$OpenBSD: funcs.pl,v 1.11 2026/12/28 14:00:32 bluhm Exp $
 
-# Copyright (c) 2010-2021 Alexander Bluhm <bluhm@openbsd.org>
+# Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 #
 # Permission to use, copy, modify, and distribute this software for any
 # purpose with or without fee is hereby granted, provided that the above
@@ -324,6 +324,54 @@ sub errignore {
 }
 
 ########################################################################
+# FastCGI funcs
+########################################################################
+
+# answer every request with 512 bytes
+sub fcgi_server {
+	my $self = shift;
+
+	while (my $fs = $self->{ls}->accept()) {
+		fcgi_request($self, $fs);
+		fcgi_response($self, $fs, 512);
+	}
+	die ref($self), " accept failed: $!";
+}
+
+# read a request up to the end of stdin
+sub fcgi_request {
+	my ($self, $fs) = @_;
+
+	my $len = 0;
+	for (;;) {
+		defined(my $n = read($fs, my $header, 8))
+		    or die ref($self), " read fcgi header failed: $!";
+		$n == 8
+		    or die ref($self), " fcgi header too short: $n";
+		my ($type, $clen) = unpack("xCx2n", $header);
+		defined($n = read($fs, my $content, $clen))
+		    or die ref($self), " read fcgi content failed: $!";
+		$n == $clen
+		    or die ref($self), " fcgi content too short: $n";
+		next unless $type == 5;  # FCGI_STDIN
+		last unless $clen;
+		$len += $clen;
+	}
+	print STDERR "FCGI STDIN: $len\n";
+}
+
+# write FCGI_STDOUT and FCGI_END_REQUEST, then close
+sub fcgi_response {
+	my ($self, $fs, $len) = @_;
+
+	my $out = "Content-Type: text/plain\r\n\r\n". "x" x $len;
+	print $fs pack("CCnnx2", 1, 6, 1, length($out)), $out,
+	    pack("CCnnx2x8", 1, 3, 1, 8);
+	close($fs)
+	    or die ref($self), " fcgi response failed: $!";
+}
+
+########################################################################
 # Common funcs
 ########################################################################
 
@@ -388,13 +436,13 @@ sub write_chunked {
 ########################################################################
 
 sub check_logs {
-	my ($c, $r, %args) = @_;
+	my ($c, $r, $f, %args) = @_;
 
 	return if $args{nocheck};
 
 	check_len($c, $r, %args);
 	check_md5($c, $r, %args);
-	check_loggrep($c, $r, %args);
+	check_loggrep($c, $r, $f, %args);
 	$r->loggrep("lost child")
 	    and die "httpd lost child";
 }
@@ -442,10 +490,10 @@ sub check_md5 {
 }
 
 sub check_loggrep {
-	my ($c, $r, %args) = @_;
+	my ($c, $r, $f, %args) = @_;
 
-	my %name2proc = (client => $c, httpd => $r);
-	foreach my $name (qw(client httpd)) {
+	my %name2proc = (client => $c, httpd => $r, fastcgi => $f);
+	foreach my $name (qw(client httpd fastcgi)) {
 		my $p = $name2proc{$name} or next;
 		my $pattern = $args{$name}{loggrep} or next;
 		$pattern = [ $pattern ] unless ref($pattern) eq 'ARRAY';
