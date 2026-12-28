@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.189 2026/12/17 11:14:45 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.190 2026/12/28 11:46:57 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -841,9 +841,12 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 			if (clt->clt_toread == TOREAD_HTTP_CHUNK_TRAILER) {
 				clt->clt_toread = TOREAD_HTTP_CHUNK_LENGTH;
 			} else {
+				/* Next request waits for the answer */
 				clt->clt_toread = TOREAD_HTTP_HEADER;
 				bufferevent_disable(bev, EV_READ);
 				bev->readcb = server_read_http;
+				free(line);
+				return;
 			}
 		}
 		free(line);

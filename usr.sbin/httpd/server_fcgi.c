@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.113 2026/12/15 06:42:38 rsadowski Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.114 2026/12/28 11:46:57 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -396,7 +396,9 @@ server_fcgi(struct httpd *env, struct server_request *req)
 			errstr = req->req_fcgi_error;
 			goto fail;
 		}
-		bufferevent_enable(clt->clt_bev, EV_READ);
+		/* Read the next request after this one has been answered */
+		if (clt->clt_bev->readcb != server_read_http)
+			bufferevent_enable(clt->clt_bev, EV_READ);
 	} else {
 		bufferevent_disable(clt->clt_bev, EV_READ);
 		fcgi_add_stdin(req, NULL, 0);
