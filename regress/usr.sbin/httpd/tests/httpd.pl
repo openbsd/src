@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-#	$OpenBSD: httpd.pl,v 1.2 2016/05/03 19:13:04 bluhm Exp $
+#	$OpenBSD: httpd.pl,v 1.3 2026/12/28 13:20:54 bluhm Exp $
 
 # Copyright (c) 2010-2015 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -26,7 +26,7 @@ use Httpd;
 require 'funcs.pl';
 
 sub usage {
-	die "usage: httpd.pl chroot [test-args.pl]\n";
+	die "usage: httpd.pl [test-args.pl]\n";
 }
 
 my $testfile;
@@ -36,14 +36,13 @@ if (@ARGV and -f $ARGV[-1]) {
 	do $testfile
 	    or die "Do test file $testfile failed: ", $@ || $!;
 }
-@ARGV == 1 or usage();
+@ARGV == 0 or usage();
 
 my $redo = $args{lengths} && @{$args{lengths}};
 $redo = 0 if $args{client}{http_vers};  # run only one persistent connection
 my($sport, $rport) = find_ports(num => 2);
 my($d, $c);
 $d = Httpd->new(
-    chroot              => $ARGV[0],
     listendomain        => AF_INET,
     listenaddr          => "127.0.0.1",
     listenport          => $rport,
@@ -54,7 +53,6 @@ $d = Httpd->new(
     testfile            => $testfile,
 );
 $c = Client->new(
-    chroot              => $ARGV[0],
     func                => \&http_client,
     connectdomain       => AF_INET,
     connectaddr         => "127.0.0.1",

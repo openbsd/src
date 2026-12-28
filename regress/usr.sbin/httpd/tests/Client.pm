@@ -1,4 +1,4 @@
-#	$OpenBSD: Client.pm,v 1.3 2021/12/22 15:54:01 bluhm Exp $
+#	$OpenBSD: Client.pm,v 1.4 2026/12/28 13:20:54 bluhm Exp $
 
 # Copyright (c) 2010-2021 Alexander Bluhm <bluhm@openbsd.org>
 # Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -29,8 +29,7 @@ use IO::Socket::SSL;
 sub new {
 	my $class = shift;
 	my %args = @_;
-	$args{chroot} ||= ".";
-	$args{logfile} ||= $args{chroot}."/client.log";
+	$args{logfile} ||= "client.log";
 	$args{up} ||= "Connected";
 	$args{timefile} //= "time.log";
 	my $self = Proc::new($class, %args);
@@ -59,10 +58,8 @@ sub child {
 	    PeerPort		=> $self->{connectport},
 	    SSL_verify_mode	=> SSL_VERIFY_NONE,
 	    SSL_use_cert	=> $self->{offertlscert} ? 1 : 0,
-	    SSL_cert_file	=> $self->{offertlscert} ?
-					$self->{chroot}."/client.crt" : "",
-	    SSL_key_file	=> $self->{offertlscert} ?
-					$self->{chroot}."/client.key" : "",
+	    SSL_cert_file	=> $self->{offertlscert} ? "client.crt" : "",
+	    SSL_key_file	=> $self->{offertlscert} ? "client.key" : "",
 	) or die ref($self), " $iosocket socket connect failed: $!,$SSL_ERROR";
 	print STDERR "connect sock: ",$cs->sockhost()," ",$cs->sockport(),"\n";
 	print STDERR "connect peer: ",$cs->peerhost()," ",$cs->peerport(),"\n";

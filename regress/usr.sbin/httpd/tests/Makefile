@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.17 2026/12/17 20:27:31 rsadowski Exp $
+#	$OpenBSD: Makefile,v 1.18 2026/12/28 13:20:54 bluhm Exp $
 
 # The following ports must be installed for the regression tests:
 # p5-Socket6		Perl defines relating to AF_INET6 sockets
@@ -47,7 +47,7 @@ PERLPATH =	${.CURDIR}/
 REGRESS_TARGETS +=	run-$a
 REGRESS_ROOT_TARGETS +=	run-$a
 run-$a: $a ${HTDOCS_MD5}
-	time SUDO="${SUDO}" KTRACE=${KTRACE} HTTPD=${HTTPD} perl ${PERLINC} ${PERLPATH}httpd.pl ${.OBJDIR} ${PERLPATH}$a
+	time SUDO="${SUDO}" KTRACE=${KTRACE} HTTPD=${HTTPD} perl ${PERLINC} ${PERLPATH}httpd.pl ${PERLPATH}$a
 .endfor
 
 # populate htdocs
