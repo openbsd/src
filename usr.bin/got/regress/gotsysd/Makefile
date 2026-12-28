@@ -1,5 +1,3 @@
-.include "../../got-version.mk"
-
 REGRESS_TARGETS=test_gotsysd test_gotwebd test_gotwebd_www \
 	test_gotwebd_repos_www
 
@@ -82,13 +80,8 @@ GOTSYSD_SSH_OPTIONS= -i ${GOTSYSD_SSH_KEY} -o StrictHostKeyChecking=accept-new
 GOTSYSD_SSH_CMD= ssh ${GOTSYSD_SSH_OPTIONS}
 GOTSYSD_SCP_CMD= scp ${GOTSYSD_SSH_OPTIONS} -B -C -q
 
-.if "${GOT_RELEASE}" == "Yes"
 PREFIX ?= /usr
 BINDIR ?= ${PREFIX}/sbin
-.else
-PREFIX ?= ${GOTSYSD_TEST_USER_HOME}
-BINDIR ?= ${PREFIX}/bin
-.endif
 
 ensure_root:
 	@if [[ `id -u` -ne 0 ]]; then \
@@ -262,7 +255,7 @@ build_got:
 	${UNPRIV} "${GOTSYSD_SSH_CMD} ${GOTSYSD_TEST_USER}@$${VMIP} \
 		./bin/build-got.sh"; \
 	${UNPRIV} "${GOTSYSD_SSH_CMD} root@$${VMIP} \
-		make -C /home/${GOTSYSD_TEST_USER}/src/got -- GOT_RELEASE=Yes \
+		make -C /home/${GOTSYSD_TEST_USER}/src/got -- \
 		DEBUG=\\'-Oo -g\\' sysd-install server-install webd-install install"; \
 	${UNPRIV} "${GOTSYSD_SSH_CMD} -- root@$${VMIP} \
 		ln -f -s /usr/bin/gitwrapper /usr/local/bin/git-upload-pack"; \

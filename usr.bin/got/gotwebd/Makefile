@@ -1,22 +1,13 @@
 .PATH:${.CURDIR}/../lib
 .PATH:${.CURDIR}/../template
 
-.include "../got-version.mk"
-
 LDADD +=	-lz -lutil
-.if ${GOT_RELEASE} == "Yes"
 BINDIR ?=	${PREFIX}/sbin
 LIBEXECDIR ?=	${PREFIX}/libexec
 CHROOT_DIR ?=	/var/www
 HTTPD_DIR =	${CHROOT_DIR}/htdocs
 WWWUSR ?=	www
 WWWGRP ?=	www
-.else
-CHROOT_DIR ?=	${PREFIX}/www
-HTTPD_DIR =	${CHROOT_DIR}/htdocs
-WWWUSR ?=	${BINOWN}
-WWWGRP ?=	${BINGRP}
-.endif
 
 PROG =		gotwebd
 SRCS =		config.c sockets.c auth.c login.c gotwebd.c parse.y \
@@ -57,10 +48,6 @@ DPADD =		${LIBEVENT} ${LIBUTIL} ${LIBM} ${LIBCRYPTO}
 #CFLAGS +=	-DGOT_NO_OBJ_CACHE
 
 .include <bsd.prog.mk>
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
 
 .if defined(PROFILE)
 CPPFLAGS += -DPROFILE

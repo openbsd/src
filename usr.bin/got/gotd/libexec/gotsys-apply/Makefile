@@ -1,8 +1,6 @@
 .PATH:${.CURDIR}/../../../lib ${.CURDIR}/../../../gotsys \
 	${.CURDIR}/../../../include
 
-.include "../../..//got-version.mk"
-
 PROG=	gotsys-apply
 SRCS=	gotsys-apply.c bloom.c buf.c date.c deflate.c delta.c delta_cache.c \
 	error.c gitconfig.c gotconfig.c gotd_imsg.c gotsys_conf.c hash.c \

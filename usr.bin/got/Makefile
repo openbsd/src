@@ -17,9 +17,7 @@ SUBDIR += gotsysd gotsys gotsysctl
 SUBDIR += lib
 .endif
 
-.include "got-version.mk"
-
-.if "${GOT_RELEASE}" != "Yes" || make(clean) || make(obj)
+.if make(clean) || make(obj)
 SUBDIR += cvg
 .endif
 

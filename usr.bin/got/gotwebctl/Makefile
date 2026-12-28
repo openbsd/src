@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib ${.CURDIR}/../gotwebd
 
-.include "../got-version.mk"
-
 PROG=		gotwebctl
 SRCS=		gotwebctl.c error.c hash.c
 
@@ -16,12 +14,8 @@ LDADD = -lutil -levent
 .endif
 DPADD = ${LIBUTIL} ${LIBEVENT}
 
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.else
 PREFIX ?= /usr
 BINDIR = ${PREFIX}/sbin
-.endif
 
 .include <bsd.prog.mk>
 

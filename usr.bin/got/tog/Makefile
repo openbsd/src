@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib
 
-.include "../got-version.mk"
-
 PROG=		tog
 SRCS=		tog.c blame.c commit_graph.c delta.c diff.c \
 		diffreg.c error.c fileindex.c object.c object_cache.c \
@@ -26,10 +24,6 @@ LDADD = -lpanel_p -lncursesw_p -lutil_p -lz_p -lpthread_p -lm_p -lc_p
 LDADD = -lpanel -lncursesw -lutil -lz -lpthread -lm
 .endif
 DPADD = ${LIBZ} ${LIBUTIL} ${LIBM}
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
 
 .if defined(TOG_REGRESS)
 CPPFLAGS += -DTOG_REGRESS

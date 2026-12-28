@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../../lib
 
-.include "../../got-version.mk"
-
 PROG=		got-send-pack
 SRCS=		got-send-pack.c error.c inflate.c object_parse.c \
 		path.c privsep.c hash.c pkt.c gitproto.c ratelimit.c \

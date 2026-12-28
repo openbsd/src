@@ -1,7 +1,5 @@
 .PATH: ${.CURDIR}/../../../gotsys ${.CURDIR}/../.. ${.CURDIR}/../../../lib
 
-.include "../../../got-version.mk"
-
 PROG=		gotsys-apply-webconf
 SRCS=		gotsys-apply-webconf.c error.c path.c hash.c pollfd.c \
 		log.c imsg.c

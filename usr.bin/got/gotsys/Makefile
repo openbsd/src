@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib ${.CURDIR}
 
-.include "../got-version.mk"
-
 PROG=	gotsys
 SRCS=	gotsys.c gotsys_conf.c bloom.c buf.c date.c deflate.c delta.c \
 	delta_cache.c error.c gitconfig.c gotconfig.c hash.c inflate.c \
@@ -22,10 +20,6 @@ LDADD = -lutil_p -lm_p -lz_p -lc_p
 LDADD = -lutil -lm -lz
 .endif
 DPADD = ${LIBZ} ${LIBUTIL} ${LiBM} ${LIBZ}
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
 
 .include <bsd.prog.mk>
 

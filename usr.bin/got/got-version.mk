@@ -1,1 +1,0 @@
-GOT_RELEASE	= Yes

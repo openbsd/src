@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../../lib
 
-.include "../../got-version.mk"
-
 PROG=		got-read-gitconfig
 SRCS=		got-read-gitconfig.c error.c inflate.c object_parse.c \
 		path.c privsep.c hash.c gitconfig.c pollfd.c object_qid.c \

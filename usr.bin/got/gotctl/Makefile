@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib ${.CURDIR}/../gotd
 
-.include "../got-version.mk"
-
 PROG=		gotctl
 SRCS=		gotctl.c error.c imsg.c gotd_imsg.c object_qid.c path.c \
 		pollfd.c hash.c parse.y log.c secrets.c reference_parse.c
@@ -19,11 +17,7 @@ LDADD = -lutil -levent
 .endif
 DPADD = ${LIBUTIL} ${LIBEVENT}
 
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.else
 BINDIR = ${PREFIX}/sbin
-.endif
 
 .include <bsd.prog.mk>
 

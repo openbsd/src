@@ -15,4 +15,4 @@ for d in got* git* lib* template tog; do
 done
 
 echo "Building gotsysd, gotd, gotwebd, and got:"
-make -s GOT_RELEASE=Yes DEBUG="-O0 -g" sysd server webd all
+make -s DEBUG="-O0 -g" sysd server webd all

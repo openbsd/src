@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib
 
-.include "../got-version.mk"
-
 PROG=		gotadmin
 SRCS=		gotadmin.c \
 		deflate.c delta.c delta_cache.c deltify.c error.c gotconfig.c \
@@ -23,10 +21,6 @@ LDADD = -lutil_p -lz_p -lm_p -lc_p
 LDADD = -lutil -lz -lm
 .endif
 DPADD = ${LIBZ} ${LIBUTIL}
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
 
 .include <bsd.prog.mk>
 

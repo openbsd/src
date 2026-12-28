@@ -1,5 +1,3 @@
-.include "../../got-version.mk"
-
 REGRESS_TARGETS=test_repo_read test_repo_read_group \
 	test_repo_read_denied_user test_repo_read_denied_group \
 	test_repo_read_bad_user test_repo_read_bad_group \
@@ -41,13 +39,8 @@ GOTD_USER?=got
 GOTD_SOCK=${GOTD_DEVUSER_HOME}/gotd.sock
 GOTD_HOSTNAME!=hostname
 
-.if "${GOT_RELEASE}" == "Yes"
 PREFIX ?= /usr
 BINDIR ?= ${PREFIX}/sbin
-.else
-PREFIX ?= ${GOTD_TEST_USER_HOME}
-BINDIR ?= ${PREFIX}/bin
-.endif
 
 GOTD_START_CMD?=env ${GOTD_ENV} $(BINDIR)/gotd -vv -f $(PWD)/gotd.conf
 GOTD_STOP_CMD?=$(BINDIR)/gotctl -f $(GOTD_SOCK) stop

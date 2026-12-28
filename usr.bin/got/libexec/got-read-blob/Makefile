@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../../lib
 
-.include "../../got-version.mk"
-
 PROG=		got-read-blob
 SRCS=		got-read-blob.c error.c inflate.c object_parse.c \
 		object_qid.c path.c privsep.c hash.c pollfd.c \

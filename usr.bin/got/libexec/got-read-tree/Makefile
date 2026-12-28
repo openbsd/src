@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../../lib
 
-.include "../../got-version.mk"
-
 PROG=		got-read-tree
 SRCS=		got-read-tree.c error.c inflate.c object_parse.c \
 		object_qid.c path.c privsep.c hash.c pollfd.c murmurhash2.c

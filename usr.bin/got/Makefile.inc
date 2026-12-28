@@ -6,30 +6,8 @@ CPPFLAGS += -DGOT_LIBEXECDIR=${LIBEXECDIR} -DGOT_SBINDIR=${SBINDIR}
 #CFLAGS += -DGOT_DELTA_CACHE_DEBUG
 #CFLAGS += -DGOT_DIFF_NO_MMAP
 
-.if "${GOT_RELEASE}" == "Yes"
 PREFIX ?= /usr
 BINDIR ?= ${PREFIX}/bin
 SBINDIR ?= ${PREFIX}/sbin
 LIBEXECDIR ?= ${PREFIX}/libexec
 MANDIR ?= ${PREFIX}/share/man/man
-.else
-CFLAGS += -Werror -Wall -Wstrict-prototypes -Wmissing-prototypes
-CFLAGS += -Wwrite-strings -Wunused-variable
-PREFIX ?= ${HOME}
-BINDIR ?= ${PREFIX}/bin
-LIBEXECDIR ?= ${BINDIR}
-SBINDIR ?= ${BINDIR}
-
-BINOWN ?= ${USER}
-.if !defined(BINGRP)
-BINGRP != id -g -n
-.endif
-
-.if defined(PROFILE)
-CPPFLAGS += -DPROFILE
-DEBUG = -O0 -pg -g -static
-.else
-DEBUG = -O0 -g
-.endif
-
-.endif

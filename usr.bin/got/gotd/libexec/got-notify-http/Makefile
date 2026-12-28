@@ -1,8 +1,6 @@
 .PATH:${.CURDIR}/../..
 .PATH:${.CURDIR}/../../../lib
 
-.include "../../../got-version.mk"
-
 PROG=	got-notify-http
 SRCS=	got-notify-http.c bufio.c opentemp.c pollfd.c error.c hash.c log.c
 

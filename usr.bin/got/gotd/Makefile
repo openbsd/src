@@ -2,11 +2,7 @@
 
 SUBDIR = libexec
 
-.include "../got-version.mk"
-
-.if ${GOT_RELEASE} == "Yes"
 BINDIR ?=	${PREFIX}/sbin
-.endif
 
 PROG=		gotd
 SRCS=		gotd.c auth.c repo_read.c repo_write.c log.c privsep_stub.c \
@@ -37,10 +33,6 @@ LDADD = -lutil_p -lz_p -lm_p -lc_p -levent_p
 LDADD = -lutil -lz -lm -levent
 .endif
 DPADD = ${LIBZ} ${LIBUTIL} ${LIBM} ${LIBEVENT}
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
 
 .include <bsd.prog.mk>
 

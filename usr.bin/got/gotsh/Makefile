@@ -1,7 +1,5 @@
 .PATH:${.CURDIR}/../lib ${.CURDIR}/../gotd
 
-.include "../got-version.mk"
-
 PROG=		gotsh
 SRCS=		gotsh.c error.c pkt.c hash.c serve.c path.c gitproto.c \
 		imsg.c pollfd.c dial.c reference_parse.c object_qid.c \
@@ -18,10 +16,6 @@ LDADD = -lutil_p -lc_p -levent_p
 LDADD = -lutil -levent
 .endif
 DPADD = ${LIBEVENT} ${LIBUTIL}
-
-.if ${GOT_RELEASE} != "Yes"
-NOMAN = Yes
-.endif
 
 .include <bsd.prog.mk>
 
