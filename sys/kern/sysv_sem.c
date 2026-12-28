@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_sem.c,v 1.73 2026/11/08 08:42:55 miod Exp $	*/
+/*	$OpenBSD: sysv_sem.c,v 1.74 2026/12/28 18:38:43 mvs Exp $	*/
 /*	$NetBSD: sysv_sem.c,v 1.26 1996/02/09 19:00:25 christos Exp $	*/
 
 /*
@@ -382,7 +382,7 @@ again:
 			return (error);
 		if (semnum < 0 || semnum >= semaptr->sem_nsems)
 			return (EINVAL);
-		if (arg.val > seminfo.semvmx)
+		if (arg.val < 0 || arg.val > seminfo.semvmx)
 			return (ERANGE);
 		semaptr->sem_base[semnum].semval = arg.val;
 		semundo_clear(ix, semnum);
