@@ -1,4 +1,4 @@
-/*	$OpenBSD: locore.s,v 1.235 2026/10/21 18:06:40 miod Exp $	*/
+/*	$OpenBSD: locore.s,v 1.236 2026/12/28 00:04:10 kirill Exp $	*/
 /*	$NetBSD: locore.s,v 1.137 2001/08/13 06:10:10 jdolecek Exp $	*/
 
 /*
@@ -5649,183 +5649,157 @@ ENTRY(kcopy)
 	stx	%o3, [%o5 + PCB_ONFAULT]
 	membar	#StoreStore|#StoreLoad
 
-	cmp	%o2, BCOPY_SMALL
-Lkcopy_start:
-	bge,a	Lkcopy_fancy	! if >= this many, go be fancy.
-	 btst	7, %o0		! (part of being fancy)
+	brz,pn	%o2, Lkcopy_done
+	 nop
 
-	/*
-	 * Not much to copy, just do it a byte at a time.
-	 */
-	deccc	%o2		! while (--len >= 0)
-	bl	1f
-!	 XXX check no delay slot
-0:
-	ldsb	[%o0], %o4	!	*dst++ = *src++;
+	xor	%o0, %o1, %o3
+	btst	1, %o3
+	bnz,pn	%icc, Lcopy_bytes
+	 nop
+
+	! both have the same parity
+	btst	1, %o0
+	be,pn	%icc, Lcopy_even
+	 nop
+	ldsb	[%o0], %o4
 	inc	%o0
 	stb	%o4, [%o1]
-	deccc	%o2
-	bge	0b
-	 inc	%o1
-1:
-	membar	#Sync		! Make sure all faults are processed
-	stx	%g1, [%o5 + PCB_ONFAULT]! restore fault handler
-	membar	#StoreStore|#StoreLoad
-	retl
-	 clr	%o0
-	NOTREACHED
+	dec	1, %o2
+	inc	1, %o1
+	brz,pn	%o2, Lkcopy_done
+	 nop
 
-	/*
-	 * Plenty of data to copy, so try to do it optimally.
-	 */
-Lkcopy_fancy:
-	! check for common case first: everything lines up.
-!	btst	7, %o0		! done already
-	bne	1f
-!	 XXX check no delay slot
-	btst	7, %o1
-	be,a	Lkcopy_doubles
-	 dec	8, %o2		! if all lined up, len -= 8, goto kcopy_doubes
-
-	! If the low bits match, we can make these line up.
-1:
-	xor	%o0, %o1, %o3	! t = src ^ dst;
-	btst	1, %o3		! if (t & 1) {
-	be,a	1f
-	 btst	1, %o0		! [delay slot: if (src & 1)]
-
-	! low bits do not match, must copy by bytes.
-0:
-	ldsb	[%o0], %o4	!	do {
-	inc	%o0		!		*dst++ = *src++;
-	stb	%o4, [%o1]
-	deccc	%o2
-	bnz	0b		!	} while (--len != 0);
-	 inc	%o1
-	membar	#Sync		! Make sure all traps are taken
-	stx	%g1, [%o5 + PCB_ONFAULT]! restore fault handler
-	membar	#StoreStore|#StoreLoad
-	retl
-	 clr	%o0
-	NOTREACHED
-
-	! lowest bit matches, so we can copy by words, if nothing else
-1:
-	be,a	1f		! if (src & 1) {
-	 btst	2, %o3		! [delay slot: if (t & 2)]
-
-	! although low bits match, both are 1: must copy 1 byte to align
-	ldsb	[%o0], %o4	!	*dst++ = *src++;
-	inc	%o0
-	stb	%o4, [%o1]
-	dec	%o2		!	len--;
-	inc	%o1
-	btst	2, %o3		! } [if (t & 2)]
-1:
-	be,a	1f		! if (t & 2) {
-	 btst	2, %o0		! [delay slot: if (src & 2)]
-	dec	2, %o2		!	len -= 2;
-0:
-	ldsh	[%o0], %o4	!	do {
-	inc	2, %o0		!		dst += 2, src += 2;
-	sth	%o4, [%o1]	!		*(short *)dst = *(short *)src;
-	deccc	2, %o2		!	} while ((len -= 2) >= 0);
-	bge	0b
-	 inc	2, %o1
-	b	Lkcopy_mopb	!	goto mop_up_byte;
-	 btst	1, %o2		! } [delay slot: if (len & 1)]
-	NOTREACHED
-
-	! low two bits match, so we can copy by longwords
-1:
-	be,a	1f		! if (src & 2) {
-	 btst	4, %o3		! [delay slot: if (t & 4)]
-
-	! although low 2 bits match, they are 10: must copy one short to align
-	ldsh	[%o0], %o4	!	(*short *)dst = *(short *)src;
-	inc	2, %o0		!	dst += 2;
+Lcopy_even:
+	btst	2, %o3
+	bnz,pn	%icc, Lcopy_shorts
+	 nop
+	btst	2, %o0
+	be,pn	%icc, Lcopy_quad
+	 nop
+	cmp	%o2, 2
+	bl,pn	%xcc, Lcopy_tail1
+	 nop
+	ldsh	[%o0], %o4
+	inc	2, %o0
 	sth	%o4, [%o1]
-	dec	2, %o2		!	len -= 2;
-	inc	2, %o1		!	src += 2;
-	btst	4, %o3		! } [if (t & 4)]
-1:
-	be,a	1f		! if (t & 4) {
-	 btst	4, %o0		! [delay slot: if (src & 4)]
-	dec	4, %o2		!	len -= 4;
-0:
-	ld	[%o0], %o4	!	do {
-	inc	4, %o0		!		dst += 4, src += 4;
-	st	%o4, [%o1]	!		*(int *)dst = *(int *)src;
-	deccc	4, %o2		!	} while ((len -= 4) >= 0);
-	bge	0b
-	 inc	4, %o1
-	b	Lkcopy_mopw	!	goto mop_up_word_and_byte;
-	 btst	2, %o2		! } [delay slot: if (len & 2)]
-	NOTREACHED
+	dec	2, %o2
+	inc	2, %o1
+	brz,pn	%o2, Lkcopy_done
+	 nop
 
-	! low three bits match, so we can copy by doublewords
-1:
-	be	1f		! if (src & 4) {
-	 dec	8, %o2		! [delay slot: len -= 8]
-	ld	[%o0], %o4	!	*(int *)dst = *(int *)src;
-	inc	4, %o0		!	dst += 4, src += 4, len -= 4;
+Lcopy_quad:
+	btst	4, %o3
+	bnz,pn	%icc, Lcopy_words
+	 nop
+	btst	4, %o0
+	be,pn	%icc, Lcopy_oct
+	 nop
+	cmp	%o2, 4
+	bl,pn	%xcc, Lcopy_tail2
+	 nop
+	ld	[%o0], %o4
+	inc	4, %o0
 	st	%o4, [%o1]
-	dec	4, %o2		! }
+	dec	4, %o2
 	inc	4, %o1
-1:
-Lkcopy_doubles:
-	ldx	[%o0], %g5	! do {
-	inc	8, %o0		!	dst += 8, src += 8;
-	stx	%g5, [%o1]	!	*(double *)dst = *(double *)src;
-	deccc	8, %o2		! } while ((len -= 8) >= 0);
-	bge	Lkcopy_doubles
-	 inc	8, %o1
+	brz,pn	%o2, Lkcopy_done
+	 nop
 
-	! check for a usual case again (save work)
-	btst	7, %o2		! if ((len & 7) == 0)
-	be	Lkcopy_done	!	goto kcopy_done;
+Lcopy_oct:
+	cmp	%o2, 8
+	bl,pn	%xcc, Lcopy_tail4
+	 nop
+0:
+	ldx	[%o0], %o4
+	inc	8, %o0
+	stx	%o4, [%o1]
+	dec	8, %o2
+	inc	8, %o1
+	cmp	%o2, 8
+	bge,pn	%xcc, 0b
+	 nop
+	ba	Lcopy_tail4
+	 nop
 
-	 btst	4, %o2		! if ((len & 4) == 0)
-	be,a	Lkcopy_mopw	!	goto mop_up_word_and_byte;
-	 btst	2, %o2		! [delay slot: if (len & 2)]
-	ld	[%o0], %o4	!	*(int *)dst = *(int *)src;
-	inc	4, %o0		!	dst += 4;
+Lcopy_tail4:
+	cmp	%o2, 4
+	bl,pn	%xcc, Lcopy_tail2
+	 nop
+	ld	[%o0], %o4
+	inc	4, %o0
 	st	%o4, [%o1]
-	inc	4, %o1		!	src += 4;
-	btst	2, %o2		! } [if (len & 2)]
+	dec	4, %o2
+	inc	4, %o1
 
-1:
-	! mop up trailing word (if present) and byte (if present).
-Lkcopy_mopw:
-	be	Lkcopy_mopb	! no word, go mop up byte
-	 btst	1, %o2		! [delay slot: if (len & 1)]
-	ldsh	[%o0], %o4	! *(short *)dst = *(short *)src;
-	be	Lkcopy_done	! if ((len & 1) == 0) goto done;
-	 sth	%o4, [%o1]
-	ldsb	[%o0 + 2], %o4	! dst[2] = src[2];
-	stb	%o4, [%o1 + 2]
-	membar	#Sync		! Make sure all traps are taken
-	stx	%g1, [%o5 + PCB_ONFAULT]! restore fault handler
-	membar	#StoreStore|#StoreLoad
-	retl
-	 clr	%o0
-	NOTREACHED
+Lcopy_tail2:
+	cmp	%o2, 2
+	bl,pn	%xcc, Lcopy_tail1
+	 nop
+	ldsh	[%o0], %o4
+	inc	2, %o0
+	sth	%o4, [%o1]
+	dec	2, %o2
+	inc	2, %o1
 
-	! mop up trailing byte (if present).
-Lkcopy_mopb:
-	bne,a	1f
-	 ldsb	[%o0], %o4
+Lcopy_tail1:
+	brz,pn	%o2, Lkcopy_done
+	 nop
+0:
+	ldsb	[%o0], %o4
+	inc	%o0
+	stb	%o4, [%o1]
+	dec	1, %o2
+	inc	1, %o1
+	brnz,pn	%o2, 0b
+	 nop
+	ba	Lkcopy_done
+	 nop
+
+Lcopy_shorts:
+	cmp	%o2, 2
+	bl,pn	%xcc, Lcopy_tail1
+	 nop
+0:
+	ldsh	[%o0], %o4
+	inc	2, %o0
+	sth	%o4, [%o1]
+	dec	2, %o2
+	inc	2, %o1
+	cmp	%o2, 2
+	bge,pn	%xcc, 0b
+	 nop
+	ba	Lcopy_tail1
+	 nop
+
+Lcopy_words:
+	cmp	%o2, 4
+	bl,pn	%xcc, Lcopy_tail2
+	 nop
+0:
+	ld	[%o0], %o4
+	inc	4, %o0
+	st	%o4, [%o1]
+	dec	4, %o2
+	inc	4, %o1
+	cmp	%o2, 4
+	bge,pn	%xcc, 0b
+	 nop
+	ba	Lcopy_tail2
+	 nop
+
+Lcopy_bytes:
+0:
+	ldsb	[%o0], %o4
+	inc	%o0
+	stb	%o4, [%o1]
+	dec	1, %o2
+	inc	1, %o1
+	brnz,pn	%o2, 0b
+	 nop
+	ba	Lkcopy_done
+	 nop
 
 Lkcopy_done:
-	membar	#Sync		! Make sure all traps are taken
-	stx	%g1, [%o5 + PCB_ONFAULT]! restore fault handler
-	membar	#StoreStore|#StoreLoad
-	retl
-	 clr	%o0
-	NOTREACHED
-
-1:
-	stb	%o4, [%o1]
 	membar	#Sync		! Make sure all traps are taken
 	stx	%g1, [%o5 + PCB_ONFAULT]! restore fault handler
 	membar	#StoreStore|#StoreLoad
