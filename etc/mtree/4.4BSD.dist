@@ -1,4 +1,4 @@
-#	$OpenBSD: 4.4BSD.dist,v 1.330 2026/12/28 21:32:16 stsp Exp $
+#	$OpenBSD: 4.4BSD.dist,v 1.331 2026/12/28 21:33:19 stsp Exp $
 
 /set type=dir uname=root gname=wheel mode=0755
 
@@ -682,6 +682,8 @@ var
         ..
         htdocs			type=dir uname=root gname=daemon mode=755
 		bgplg		type=dir uname=root gname=wheel mode=755
+		..
+		gotwebd		type=dir uname=root gname=wheel mode=755
 		..
         ..
         acme			type=dir uname=root gname=daemon mode=755

@@ -17,7 +17,6 @@ HTTPD_DIR =	${CHROOT_DIR}/htdocs
 WWWUSR ?=	${BINOWN}
 WWWGRP ?=	${BINGRP}
 .endif
-PROG_DIR =	${HTTPD_DIR}/${PROG}
 
 PROG =		gotwebd
 SRCS =		config.c sockets.c auth.c login.c gotwebd.c parse.y \
@@ -70,13 +69,6 @@ DEBUG = -O0 -pg -g -static
 DEBUG = -O0 -g
 .endif
 
-realinstall:
-	if [ ! -d ${DESTDIR}${PROG_DIR}/. ]; then \
-		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${PROG_DIR}; \
-	fi
-	${INSTALL} -c -o ${WWWUSR} -g ${WWWGRP} -m 0644 \
-	    ${.CURDIR}/files/htdocs/${PROG}/* ${DESTDIR}${PROG_DIR}
-
 WWWDIR=		${DESTDIR}/var/www/htdocs/gotwebd
 WWWFILES=	android-chrome-192x192.png android-chrome-384x384.png \
 		apple-touch-icon.png browserconfig.xml favicon-16x16.png \
@@ -84,7 +76,6 @@ WWWFILES=	android-chrome-192x192.png android-chrome-384x384.png \
 		gotweb.css mstile-150x150.png safari-pinned-tab.svg \
 		site.webmanifest
 distribution:
-	${INSTALL} -d -o root -g wheel -m 0755 ${WWWDIR}
 	for i in ${WWWFILES}; do \
 		${INSTALL} -C -o root -g wheel -m 0644 \
 			${.CURDIR}/files/htdocs/gotwebd/$$i ${WWWDIR}; \
