@@ -15,7 +15,7 @@
  */
 
 #ifndef GOT_VERSION
-#error "GOT_VERSION is undefined"
+#define GOT_VERSION 0.133
 #endif
 
 #define GOT_STRINGIFY_VERSION(x) #x
