@@ -29,8 +29,8 @@ CPPFLAGS = -I${.CURDIR}/../include -I${.CURDIR}/../lib -I${.CURDIR}/../gotd
 NOMAN = Yes
 .endif
 
+.include <bsd.prog.mk>
+
 realinstall:
 	${INSTALL} ${INSTALL_COPY} -o ${BINOWN} -g ${BINGRP} \
 	-m ${BINMODE} ${PROG} ${DESTDIR}${BINDIR}/${PROG}
-
-.include <bsd.prog.mk>

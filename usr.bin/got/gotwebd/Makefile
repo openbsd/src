@@ -57,6 +57,8 @@ YFLAGS =
 DPADD =		${LIBEVENT} ${LIBUTIL} ${LIBM} ${LIBCRYPTO}
 #CFLAGS +=	-DGOT_NO_OBJ_CACHE
 
+.include <bsd.prog.mk>
+
 .if ${GOT_RELEASE} != "Yes"
 NOMAN = Yes
 .endif
@@ -69,17 +71,8 @@ DEBUG = -O0 -g
 .endif
 
 realinstall:
-	if [ ! -d ${DESTDIR}${PUB_REPOS_DIR}/. ]; then \
-		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${PUB_REPOS_DIR}; \
-	fi
-	${INSTALL} -c -o ${BINOWN} -g ${BINGRP} -m 0755 ${PROG} ${DESTDIR}${BINDIR}/${PROG}
-	if [ ! -d ${DESTDIR}${HTTPD_DIR}/. ]; then \
-		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${HTTPD_DIR}; \
-	fi
 	if [ ! -d ${DESTDIR}${PROG_DIR}/. ]; then \
 		${INSTALL} -d -o ${BINOWN} -g ${BINGRP} -m 755 ${DESTDIR}${PROG_DIR}; \
 	fi
 	${INSTALL} -c -o ${WWWUSR} -g ${WWWGRP} -m 0644 \
 	    ${.CURDIR}/files/htdocs/${PROG}/* ${DESTDIR}${PROG_DIR}
-
-.include <bsd.prog.mk>
