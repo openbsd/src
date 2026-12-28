@@ -1,4 +1,4 @@
-/*	$OpenBSD: tcp_subr.c,v 1.217 2026/11/23 14:51:29 bluhm Exp $	*/
+/*	$OpenBSD: tcp_subr.c,v 1.218 2026/12/28 13:04:43 bluhm Exp $	*/
 /*	$NetBSD: tcp_subr.c,v 1.22 1996/02/13 23:44:00 christos Exp $	*/
 
 /*
@@ -68,6 +68,8 @@
  * Research Laboratory (NRL).
  */
 
+#include "pf.h"
+
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/mbuf.h>
@@ -76,7 +78,12 @@
 #include <sys/protosw.h>
 #include <sys/pool.h>
 
+#include <net/if.h>
+#include <net/if_var.h>
 #include <net/route.h>
+#if NPF > 0
+#include <net/pfvar.h>
+#endif
 
 #include <netinet/in.h>
 #include <netinet/ip.h>
@@ -384,9 +391,12 @@ tcp_respond(struct tcpcb *tp, caddr_t template, struct tcphdr *th0,
 	m->m_pkthdr.csum_flags |= M_TCP_CSUM_OUT;
 
 	/* force routing table */
-	if (tp)
+	if (tp) {
 		m->m_pkthdr.ph_rtableid = tp->t_inpcb->inp_rtableid;
-	else
+#if NPF > 0
+		pf_mbuf_link_inpcb(m, tp->t_inpcb);
+#endif
+	} else
 		m->m_pkthdr.ph_rtableid = rtableid;
 
 	switch (af) {
