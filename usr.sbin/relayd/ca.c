@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca.c,v 1.61 2026/12/28 14:43:16 rsadowski Exp $	*/
+/*	$OpenBSD: ca.c,v 1.62 2026/12/28 19:45:12 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2014 Reyk Floeter <reyk@openbsd.org>
@@ -578,7 +578,7 @@ ecdsae_send_enc_imsg(const unsigned char *dgst, int dgst_len,
 	struct imsgev	*iev;
 	struct imsg	 imsg;
 	int		 n, done = 0, cnt = 0;
-	const u_char	*toptr;
+	const u_char	*toptr, *p;
 	static u_int	 seq = 0;
 
 	char		*hash;
@@ -683,7 +683,14 @@ ecdsae_send_enc_imsg(const unsigned char *dgst, int dgst_len,
 				if (ibuf_size(&ibuf) != (size_t)cko.cko_tlen)
 					fatalx("data size");
 				toptr = ibuf_data(&ibuf);
-				d2i_ECDSA_SIG(&sig, &toptr, cko.cko_tlen);
+				p = toptr;
+				sig = d2i_ECDSA_SIG(NULL, &p, cko.cko_tlen);
+				if (sig == NULL || p != toptr + cko.cko_tlen) {
+					log_warnx("%s: invalid signature",
+					    __func__);
+					ECDSA_SIG_free(sig);
+					sig = NULL;
+				}
 			}
 			done = 1;
 
