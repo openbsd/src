@@ -1,4 +1,4 @@
-/*	$OpenBSD: mount.h,v 1.155 2026/10/18 13:24:28 kettenis Exp $	*/
+/*	$OpenBSD: mount.h,v 1.156 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: mount.h,v 1.48 1996/02/18 11:55:47 fvdl Exp $	*/
 
 /*
@@ -41,6 +41,12 @@
 #endif
 #include <sys/queue.h>
 #include <sys/rwlock.h>
+
+/*
+ * Locks used to protect data:
+ *	I	immutable after creation
+ *	a	atomic
+ */
 
 typedef struct { int32_t val[2]; } fsid_t;	/* file system id type */
 
@@ -458,12 +464,13 @@ typedef struct fhandle	fhandle_t;
  * mount time to identify the requested filesystem.
  */
 struct vfsconf {
-	const struct vfsops *vfc_vfsops; /* filesystem operations vector */
-	char	vfc_name[MFSNAMELEN];	/* filesystem type name */
-	int	vfc_typenum;		/* historic filesystem type number */
-	u_int	vfc_refcount;		/* number mounted of this type */
-	int	vfc_flags;		/* permanent flags */
-	size_t	vfc_datasize;		/* size of data args */
+	const struct vfsops *vfc_vfsops; /* [I] filesystem operations vector */
+	char	vfc_name[MFSNAMELEN];	/* [I] filesystem type name */
+	int	vfc_typenum;		/* [I] historic filesystem
+					    type number */
+	u_int	vfc_refcount;		/* [a] number mounted of this type */
+	int	vfc_flags;		/* [I] permanent flags */
+	size_t	vfc_datasize;		/* [I] size of data args */
 };
 
 /* buffer cache statistics */

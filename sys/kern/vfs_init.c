@@ -1,4 +1,4 @@
-/*	$OpenBSD: vfs_init.c,v 1.45 2026/12/27 17:58:06 gnezdo Exp $	*/
+/*	$OpenBSD: vfs_init.c,v 1.46 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: vfs_init.c,v 1.6 1996/02/09 19:00:58 christos Exp $	*/
 
 /*
@@ -43,6 +43,11 @@
 #include <sys/namei.h>
 #include <sys/vnode.h>
 #include <sys/pool.h>
+
+/*
+ * Locks used to protect data:
+ *	I	immutable after creation
+ */
 
 struct pool namei_pool;
 
@@ -105,7 +110,7 @@ static struct vfsconf vfsconflist[] = {
  * Initially the size of the list, vfsinit will set maxvfsconf
  * to the highest defined type number.
  */
-int maxvfsconf = sizeof(vfsconflist) / sizeof(struct vfsconf);
+int maxvfsconf = sizeof(vfsconflist) / sizeof(struct vfsconf);	/* [I] */
 
 /* Initialize the vnode structures and initialize each file system type. */
 void

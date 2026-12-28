@@ -1,4 +1,4 @@
-/*	$OpenBSD: kern_sysctl.c,v 1.512 2026/12/16 18:19:53 mvs Exp $	*/
+/*	$OpenBSD: kern_sysctl.c,v 1.513 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: kern_sysctl.c,v 1.17 1996/05/20 17:49:05 mrg Exp $	*/
 
 /*-
@@ -277,6 +277,7 @@ sys_sysctl(struct proc *p, void *v, register_t *retval)
 		fn = uvm_sysctl;
 		break;
 	case CTL_VFS:
+		dolock = 0;
 		fn = vfs_sysctl;
 		break;
 #endif /* SMALL_KERNEL */

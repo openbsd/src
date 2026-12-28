@@ -1,4 +1,4 @@
-/*	$OpenBSD: ffs_vfsops.c,v 1.206 2026/12/27 17:58:06 gnezdo Exp $	*/
+/*	$OpenBSD: ffs_vfsops.c,v 1.207 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: ffs_vfsops.c,v 1.19 1996/02/09 22:22:26 christos Exp $	*/
 
 /*
@@ -1475,7 +1475,13 @@ int
 ffs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
     size_t newlen, struct proc *p)
 {
-	return sysctl_bounded_arr(ffs_vars, nitems(ffs_vars), name,
+	int error;
+
+	KERNEL_LOCK();
+	error = sysctl_bounded_arr(ffs_vars, nitems(ffs_vars), name,
 	    namelen, oldp, oldlenp, newp, newlen);
+	KERNEL_UNLOCK();
+
+	return (error);
 }
 #endif /* SMALL_KERNEL */

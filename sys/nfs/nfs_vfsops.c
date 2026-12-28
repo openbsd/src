@@ -1,4 +1,4 @@
-/*	$OpenBSD: nfs_vfsops.c,v 1.138 2026/12/24 22:52:42 mvs Exp $	*/
+/*	$OpenBSD: nfs_vfsops.c,v 1.139 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: nfs_vfsops.c,v 1.46.4.1 1996/05/25 22:40:35 fvdl Exp $	*/
 
 /*
@@ -868,7 +868,10 @@ nfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	case NFS_NFSSTATS: {
 		struct nfsstats buf;
 
+		KERNEL_LOCK();
 		memcpy(&buf, &nfsstats, sizeof(buf));
+		KERNEL_UNLOCK();
+
 		return sysctl_rdstruct(oldp, oldlenp, newp, &buf, sizeof(buf));
 	}
 	case NFS_NIOTHREADS: {

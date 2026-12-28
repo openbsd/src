@@ -1,4 +1,4 @@
-/*	$OpenBSD: vfs_subr.c,v 1.343 2026/12/15 11:37:43 mvs Exp $	*/
+/*	$OpenBSD: vfs_subr.c,v 1.344 2026/12/28 14:51:15 mvs Exp $	*/
 /*	$NetBSD: vfs_subr.c,v 1.53 1996/04/22 01:39:13 christos Exp $	*/
 
 /*
@@ -1470,20 +1470,31 @@ vfs_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 		if (vfsp == NULL)
 			return (EOPNOTSUPP);
 
-		/* Make a copy, clear out kernel pointers */
+		/* Make a copy */
 		tmpvfsp = malloc(sizeof(*tmpvfsp), M_TEMP, M_WAITOK|M_ZERO);
-		memcpy(tmpvfsp, vfsp, sizeof(*tmpvfsp));
-		tmpvfsp->vfc_vfsops = NULL;
+
+		memcpy(tmpvfsp->vfc_name, vfsp->vfc_name,
+		    sizeof(tmpvfsp->vfc_name));
+		tmpvfsp->vfc_typenum = vfsp->vfc_typenum;
+		tmpvfsp->vfc_refcount = atomic_load_int(&vfsp->vfc_refcount);
+		tmpvfsp->vfc_flags = vfsp->vfc_flags;
+		tmpvfsp->vfc_datasize = vfsp->vfc_datasize;
 
 		ret = sysctl_rdstruct(oldp, oldlenp, newp, tmpvfsp,
 		    sizeof(struct vfsconf));
 
 		free(tmpvfsp, M_TEMP, sizeof(*tmpvfsp));
 		return (ret);
-	case VFS_BCACHESTAT:	/* buffer cache statistics */
-		ret = sysctl_rdstruct(oldp, oldlenp, newp, &bcstats,
-		    sizeof(struct bcachestats));
-		return(ret);
+	case VFS_BCACHESTAT: {	/* buffer cache statistics */
+		struct bcachestats buf;
+
+		KERNEL_LOCK();
+		memcpy(&buf, &bcstats, sizeof(buf));
+		KERNEL_UNLOCK();
+
+		return (sysctl_rdstruct(oldp, oldlenp, newp,
+		    &buf, sizeof(buf)));
+	}
 	}
 	return (EOPNOTSUPP);
 }
