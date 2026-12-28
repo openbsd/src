@@ -75,6 +75,7 @@ test_fold "-w 9" "1\t9\b\b89012" "1\t9\b\b89\n012" "1\t9\b\b8901\n2"
 # split after last blank
 test_fold "-sw 4" "1 23 45" "1 \n23 \n45"
 test_fold "-sw 3" "1234 56" "123\n4 \n56"
+test_fold "-sw 10" "1234567\tword" "1234567\t\nword"
 
 # invalid characters
 test_fold "-w 3" "1\037734" "1\03773\n4"
