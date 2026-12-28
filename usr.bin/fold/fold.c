@@ -1,4 +1,4 @@
-/*	$OpenBSD: fold.c,v 1.18 2016/05/23 10:31:42 schwarze Exp $	*/
+/*	$OpenBSD: fold.c,v 1.19 2026/12/28 23:13:27 millert Exp $	*/
 /*	$NetBSD: fold.c,v 1.6 1995/09/01 01:42:44 jtc Exp $	*/
 
 /*-
@@ -126,7 +126,7 @@ main(int argc, char *argv[])
  * Fold the contents of standard input to fit within WIDTH columns
  * (or bytes) and write to standard output.
  *
- * If split_words is set, split the line at the last space character
+ * If split_words is set, split the line at the last blank character
  * on the line.  This flag necessitates storing the line in a buffer
  * until the current column > width, or a newline or EOF is read.
  *
@@ -233,7 +233,8 @@ fold(unsigned int max_width)
 			if (col > max_width) {
 				if (split_words) {
 					for (sp = cp; sp > buf; sp--) {
-						if (sp[-1] == ' ') {
+						if (sp[-1] == ' ' ||
+						    sp[-1] == '\t') {
 							cp = sp;
 							break;
 						}
