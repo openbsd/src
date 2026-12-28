@@ -1,4 +1,4 @@
-/*	$OpenBSD: scsi_ioctl.c,v 1.67 2020/09/22 19:32:53 krw Exp $	*/
+/*	$OpenBSD: scsi_ioctl.c,v 1.68 2026/12/28 16:55:20 gnezdo Exp $	*/
 /*	$NetBSD: scsi_ioctl.c,v 1.23 1996/10/12 23:23:17 christos Exp $	*/
 
 /*
@@ -43,6 +43,7 @@
 #include <sys/pool.h>
 #include <sys/device.h>
 #include <sys/fcntl.h>
+#include <sys/dkio.h>
 
 #include <scsi/scsi_all.h>
 #include <scsi/scsi_debug.h>
@@ -51,8 +52,11 @@
 #include <sys/scsiio.h>
 #include <sys/ataio.h>
 
+#include <dev/biovar.h>
+
 int			scsi_ioc_cmd(struct scsi_link *, scsireq_t *);
 int			scsi_ioc_ata_cmd(struct scsi_link *, atareq_t *);
+int			scsi_adapter_query(u_long);
 
 const unsigned char scsi_readsafe_cmd[256] = {
 	[0x00] = 1,	/* TEST UNIT READY */
@@ -287,6 +291,25 @@ err:
 }
 
 /*
+ * Adapter ioctls that only query, and so may be used on a descriptor that
+ * was not opened for writing.
+ */
+int
+scsi_adapter_query(u_long cmd)
+{
+	switch (cmd) {
+	case DIOCINQ:
+	case DIOCGCACHE:
+	case BIOCINQ:
+	case BIOCVOL:
+	case BIOCDISK:
+		return 1;
+	default:
+		return 0;
+	}
+}
+
+/*
  * Something (e.g. another driver) has called us
  * with a scsi_link for a target/lun/adapter, and a scsi
  * specific ioctl to perform, better try.
@@ -312,29 +335,19 @@ scsi_do_ioctl(struct scsi_link *link, u_long cmd, caddr_t addr, int flag)
 		return 0;
 	}
 	case SCIOCCOMMAND:
-		if (scsi_readsafe_cmd[((scsireq_t *)addr)->cmd[0]])
-			break;
-		/* FALLTHROUGH */
-	case ATAIOCCOMMAND:
-	case SCIOCDEBUG:
-		if (!ISSET(flag, FWRITE))
+		if (!ISSET(flag, FWRITE) &&
+		    !scsi_readsafe_cmd[((scsireq_t *)addr)->cmd[0]])
 			return EPERM;
-		break;
-	default:
-		if (link->bus->sb_adapter->ioctl)
-			return (link->bus->sb_adapter->ioctl)(link, cmd, addr, flag);
-		else
-			return ENOTTY;
-	}
-
-	switch(cmd) {
-	case SCIOCCOMMAND:
 		return scsi_ioc_cmd(link, (scsireq_t *)addr);
 	case ATAIOCCOMMAND:
+		if (!ISSET(flag, FWRITE))
+			return EPERM;
 		return scsi_ioc_ata_cmd(link, (atareq_t *)addr);
 	case SCIOCDEBUG: {
 		int level = *((int *)addr);
 
+		if (!ISSET(flag, FWRITE))
+			return EPERM;
 		SC_DEBUG(link, SDEV_DB3, ("debug set to %d\n", level));
 		CLR(link->flags, SDEV_DBX); /* clear debug bits */
 		if (level & 1)
@@ -348,9 +361,11 @@ scsi_do_ioctl(struct scsi_link *link, u_long cmd, caddr_t addr, int flag)
 		return 0;
 	}
 	default:
-#ifdef DIAGNOSTIC
-		panic("scsi_do_ioctl: impossible cmd (%#lx)", cmd);
-#endif /* DIAGNOSTIC */
-		return 0;
+		/* Callers rely on ENOTTY to fall back to their own handling. */
+		if (link->bus->sb_adapter->ioctl == NULL)
+			return ENOTTY;
+		if (!ISSET(flag, FWRITE) && !scsi_adapter_query(cmd))
+			return EPERM;
+		return (link->bus->sb_adapter->ioctl)(link, cmd, addr, flag);
 	}
 }

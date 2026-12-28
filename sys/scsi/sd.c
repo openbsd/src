@@ -1,4 +1,4 @@
-/*	$OpenBSD: sd.c,v 1.343 2026/06/24 17:03:06 krw Exp $	*/
+/*	$OpenBSD: sd.c,v 1.344 2026/12/28 16:55:20 gnezdo Exp $	*/
 /*	$NetBSD: sd.c,v 1.111 1997/04/02 02:29:41 mycroft Exp $	*/
 
 /*-
@@ -99,7 +99,7 @@ int	sd_flush(struct sd_softc *, int);
 void	viscpy(u_char *, u_char *, int);
 
 int	sd_ioctl_inquiry(struct sd_softc *, struct dk_inquiry *);
-int	sd_ioctl_cache(struct sd_softc *, long, struct dk_cache *);
+int	sd_ioctl_cache(struct sd_softc *, long, struct dk_cache *, int);
 
 int	sd_cmd_rw6(struct scsi_generic *, int, u_int64_t, u_int32_t);
 int	sd_cmd_rw10(struct scsi_generic *, int, u_int64_t, u_int32_t);
@@ -230,9 +230,10 @@ sdattach(struct device *parent, struct device *self, void *aux)
 	 * Enable write cache by default.
 	 */
 	memset(&dkc, 0, sizeof(dkc));
-	if (sd_ioctl_cache(sc, DIOCGCACHE, &dkc) == 0 && dkc.wrcache == 0) {
+	if (sd_ioctl_cache(sc, DIOCGCACHE, &dkc, FREAD) == 0 &&
+	    dkc.wrcache == 0) {
 		dkc.wrcache = 1;
-		sd_ioctl_cache(sc, DIOCSCACHE, &dkc);
+		sd_ioctl_cache(sc, DIOCSCACHE, &dkc, FWRITE);
 	}
 
 	/* Attach disk. */
@@ -950,7 +951,8 @@ sdioctl(dev_t dev, u_long cmd, caddr_t addr, int flag, struct proc *p)
 		}
 		/* FALLTHROUGH */
 	case DIOCGCACHE:
-		error = sd_ioctl_cache(sc, cmd, (struct dk_cache *)addr);
+		error = sd_ioctl_cache(sc, cmd, (struct dk_cache *)addr,
+		    flag);
 		goto exit;
 
 	case DIOCCACHESYNC:
@@ -1008,7 +1010,7 @@ sd_ioctl_inquiry(struct sd_softc *sc, struct dk_inquiry *di)
 }
 
 int
-sd_ioctl_cache(struct sd_softc *sc, long cmd, struct dk_cache *dkc)
+sd_ioctl_cache(struct sd_softc *sc, long cmd, struct dk_cache *dkc, int flag)
 {
 	struct scsi_link		*link;
 	union scsi_mode_sense_buf	*buf;
@@ -1024,7 +1026,7 @@ sd_ioctl_cache(struct sd_softc *sc, long cmd, struct dk_cache *dkc)
 		return EOPNOTSUPP;
 
 	/* See if the adapter has special handling. */
-	rv = scsi_do_ioctl(link, cmd, (caddr_t)dkc, 0);
+	rv = scsi_do_ioctl(link, cmd, (caddr_t)dkc, flag);
 	if (rv != ENOTTY)
 		return rv;
 
