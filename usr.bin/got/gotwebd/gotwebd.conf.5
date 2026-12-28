@@ -13,7 +13,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 27 2026 $
+.Dd $Mdocdate: December 28 2026 $
 .Dt GOTWEBD.CONF 5
 .Os
 .Sh NAME
@@ -123,7 +123,7 @@ The available methods are:
 .Bl -tag -width Ds
 .It page_refresh
 Send HTTP response status code 200 (success) and serve a
-.Dv meta  
+.Dv meta
 tag in the HTML response body with the
 .Dv http-equiv
 attribute set to
@@ -133,7 +133,7 @@ and a new URL in the
 attribute.
 .Pp
 This method is the default and provides good browser compatibility overall.
-.pp
+.Pp
 This method can get in the way of scripts trying to navigate through a
 .Xr gotsh 1
 .Cm weblogin
@@ -147,7 +147,7 @@ In some situations browsers fail to follow the redirect and display the
 redirecting page instead.
 For example,
 .Xr gotsh 1
-.Cm weblogin 
+.Cm weblogin
 links have been known to fail loading the summary page if the redirecting
 link is opened by an external application asking Mozilla Firefox to open
 the login link, even though the redirect is followed as expected when
@@ -717,7 +717,6 @@ default-src 'self'; script-src 'self'; object-src 'none';
 The available
 .Ic website
 configuration parameters are as follows:
-.Pp
 .Bl -tag -width Ds
 .It Ic deny Ar identity
 Deny web site access to users with the username
@@ -781,7 +780,7 @@ reference namespace.
 .It Ic path Ar path
 Look up files to serve as web site content at the specified path
 in the repository.
-Defaults to the root directory, 
+Defaults to the root directory,
 .Dq / .
 .El
 .It Ic respect_exportok Ar on | off
@@ -796,7 +795,7 @@ Enabled by default.
 .It Ic show_repo_cloneurl Ar on | off
 Toggle display of clone URLs for a repository.
 This requires the repository's
-.iC clone_url
+.Ic clone_url
 option to be set, or requires the creation of a
 .Pa cloneurl
 file inside the repository which contains one URL per line.

@@ -13,7 +13,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 27 2026 $
+.Dd $Mdocdate: December 28 2026 $
 .Dt GOTADMIN 1
 .Os
 .Sh NAME
@@ -472,11 +472,9 @@ entry runs
 on a Git repository found in the
 .Pa /git
 directory if the repository contains more than 32 pack files:
-.Pp
 .Bd -literal -offset indent
 ~ ~ * * * -ns for r in /git/*.git; do n=`gotadmin info -r "$r" | grep ^pack\\ files: | sed -e s/^pack\\ files:\\ //` && [ "$n" -gt 32 ] && gotadmin cleanup -q -r "$r"; done
 .Ed
-.Pp
 .Sh SEE ALSO
 .Xr got 1 ,
 .Xr tog 1 ,

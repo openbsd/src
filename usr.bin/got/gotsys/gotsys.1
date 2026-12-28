@@ -13,9 +13,8 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: December 27 2026 $
+.Dd $Mdocdate: December 28 2026 $
 .Dt GOTSYS 1
-.Dd $Mdocdate: December 27 2026 $
 .Os
 .Sh NAME
 .Nm gotsys
@@ -68,8 +67,8 @@ will trigger system configuration tasks whenever a new version of
 is sent to the
 .Xr gotsysd 8
 .Em system repository .
-If system configuration fails or causes problems for any reason, system administrators
-with shell access to the server can use
+If system configuration fails or causes problems for any reason,
+system administrators with shell access to the server can use
 .Ic gotsys apply
 to reconfigure the system back into a working state.
 .Pp
@@ -124,7 +123,7 @@ Wait until
 .Xr gotsysd 8
 is done trying to apply the configuration and report the result.
 .El
-.It Cm check Oo Fl q Oc Oo Fl f Ar file Oc 
+.It Cm check Oo Fl q Oc Oo Fl f Ar file Oc
 Read a
 .Xr gotsys.conf 5
 configuration
@@ -141,7 +140,7 @@ is intended to be used by administrators who manage a
 .Xr gotd 8
 server remotely by committing changes to
 .Xr gotsys.conf 5 .
-.Ppd
+.Pp
 Files which do not pass
 .Ic gotsys check
 will be rejected by the server.

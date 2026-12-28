@@ -241,10 +241,10 @@ and to the
 user.
 If not specified, the user _gotsysd will be used.
 Numeric user IDs are also accepted.
-.EL
+.El
 .Sh WEB SERVER CONFIGURATION
 .Xr gotsysd 8
-can automatically manage 
+can automatically manage
 .Xr gotwebd 8
 by generating a
 .Xr gotwebd.conf 5
@@ -258,7 +258,7 @@ to apply configuration changes.
 .Pp
 To activate management of
 .Xr gotwebd 8
-by 
+by
 .Xr gotsysd 8 ,
 at least one
 .Xr gotwebd.conf 5
@@ -411,7 +411,7 @@ The available methods are:
 .Bl -tag -width Ds
 .It page_refresh
 Send HTTP response status code 200 (success) and serve a
-.Dv meta  
+.Dv meta
 tag in the HTML response body with the
 .Dv http-equiv
 attribute set to
@@ -421,7 +421,7 @@ and a new URL in the
 attribute.
 .Pp
 This method is the default and provides good browser compatibility overall.
-.pp
+.Pp
 This method can get in the way of scripts trying to navigate through a
 .Xr gotsh 1
 .Cm weblogin
@@ -435,7 +435,7 @@ In some situations browsers fail to follow the redirect and display the
 redirecting page instead.
 For example,
 .Xr gotsh 1
-.Cm weblogin 
+.Cm weblogin
 links have been known to fail loading the summary page if the redirecting
 link is opened by an external application asking Mozilla Firefox to open
 the login link, even though the redirect is followed as expected when
@@ -652,7 +652,6 @@ hide repositories which are not explicitly unhidden in
 and enable authentication unless overridden in on per-server or per-repository
 basis in
 .Xr gotsys.conf 5 :
-.Pp
 .Bd -literal -offset indent
 web server "gotweb.example.com" {
 	hide repositories on

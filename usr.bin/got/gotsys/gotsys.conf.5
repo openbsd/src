@@ -217,7 +217,7 @@ Allow the user to authenticate with an SSH public key.
 The list of arguments consist of the following space-separated fields:
 the key
 .Ar type ,
-the base64-encoded 
+the base64-encoded
 .Ar key ,
 and an optional
 .Ar comment .
@@ -229,7 +229,6 @@ These arguments will usually correspond to the contents of an
 or
 .Pa id_rsa.pub
 file provided by the user.
-.Pp
 .Pp
 The supported key types are:
 .Pp
@@ -761,7 +760,7 @@ The tag message.
 .Sh WEB SERVER CONFIGURATION
 .Nm
 can set configuration parameters for
-.Xr gotwebd 8 
+.Xr gotwebd 8
 to display Git repositories on the web,
 .Pp
 One or more web servers can be declared with the directive:
@@ -1002,7 +1001,7 @@ section of
 .It Ic path Ar path
 Look up files to serve as web site content at the specified path
 in the repository.
-Defaults to the root directory, 
+Defaults to the root directory,
 .Dq / .
 .It Ic branch Ar name
 Look up files to serve as web site content on the specified branch
