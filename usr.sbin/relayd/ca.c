@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca.c,v 1.60 2026/10/29 07:27:01 rsadowski Exp $	*/
+/*	$OpenBSD: ca.c,v 1.61 2026/12/28 14:43:16 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2014 Reyk Floeter <reyk@openbsd.org>
@@ -244,7 +244,7 @@ ca_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 			return (-1);
 		}
 
-		if (cko.cko_proc > env->sc_conf.prefork_relay)
+		if (cko.cko_proc != (int)env->sc_ps->ps_instance)
 			fatalx("%s: invalid relay proc", __func__);
 		if (ibuf_size(&ibuf) != (size_t)cko.cko_flen)
 			fatalx("%s: invalid key operation", __func__);
@@ -315,7 +315,7 @@ ca_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 			return (-1);
 		}
 
-		if (cko.cko_proc > env->sc_conf.prefork_relay)
+		if (cko.cko_proc != (int)env->sc_ps->ps_instance)
 			fatalx("%s: invalid relay proc", __func__);
 		if (ibuf_size(&ibuf) != (size_t)cko.cko_flen)
 			fatalx("%s: invalid key operation", __func__);
