@@ -10,7 +10,7 @@ SUBDIR += regress
 .if !make(install)
 SUBDIR += template 
 .endif
-SUBDIR += gotwebd gotwebctl gotd gotsh gotctl gitwrapper
+#SUBDIR += gotwebd gotwebctl gotd gotsh gotctl gitwrapper
 SUBDIR += gotsysd gotsys gotsysctl
 
 .if make(tags) || make(cleandir)
