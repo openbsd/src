@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.4 2016/09/17 15:03:39 florian Exp $
+#	$OpenBSD: Makefile,v 1.5 2026/12/28 21:32:16 stsp Exp $
 
 .include <bsd.own.mk>
 
@@ -16,7 +16,6 @@ distribution:
 	for i in ${INCFILES}; do \
 		${INSTALL} -C -o root -g wheel -m 0644 $$i ${DESTDIR}/var/www/conf/; \
 	done
-	${INSTALL} -d -o root -g wheel -m 0755 ${WWWDIR}
 	for i in ${WWWFILES}; do \
 		${INSTALL} -C -o root -g wheel -m 0644 $$i ${WWWDIR}; \
 	done
