@@ -1,4 +1,4 @@
-/*	$OpenBSD: rtsock.c,v 1.394 2026/12/23 20:16:37 mvs Exp $	*/
+/*	$OpenBSD: rtsock.c,v 1.395 2026/12/28 16:04:52 mvs Exp $	*/
 /*	$NetBSD: rtsock.c,v 1.18 1996/03/29 00:32:10 cgd Exp $	*/
 
 /*
@@ -2502,7 +2502,7 @@ const struct protosw routesw[] = {
 {
   .pr_type	= SOCK_RAW,
   .pr_domain	= &routedomain,
-  .pr_flags	= PR_ATOMIC|PR_ADDR|PR_WANTRCVD|PR_MPSYSCTL,
+  .pr_flags	= PR_ATOMIC|PR_ADDR|PR_WANTRCVD,
   .pr_ctloutput	= route_ctloutput,
   .pr_usrreqs	= &route_usrreqs,
   .pr_init	= route_prinit,

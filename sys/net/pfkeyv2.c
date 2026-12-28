@@ -1,4 +1,4 @@
-/* $OpenBSD: pfkeyv2.c,v 1.274 2026/12/24 22:53:55 mvs Exp $ */
+/* $OpenBSD: pfkeyv2.c,v 1.275 2026/12/28 16:04:52 mvs Exp $ */
 
 /*
  *	@(#)COPYRIGHT	1.1 (NRL) 17 January 1995
@@ -213,7 +213,7 @@ const struct protosw pfkeysw[] = {
   .pr_type      = SOCK_RAW,
   .pr_domain    = &pfkeydomain,
   .pr_protocol  = PF_KEY_V2,
-  .pr_flags     = PR_ATOMIC | PR_ADDR | PR_MPSYSCTL,
+  .pr_flags     = PR_ATOMIC | PR_ADDR,
   .pr_usrreqs   = &pfkeyv2_usrreqs,
   .pr_sysctl    = pfkeyv2_sysctl,
 }

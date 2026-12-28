@@ -1,4 +1,4 @@
-/*	$OpenBSD: uipc_domain.c,v 1.70 2025/06/12 20:37:58 deraadt Exp $	*/
+/*	$OpenBSD: uipc_domain.c,v 1.71 2026/12/28 16:04:52 mvs Exp $	*/
 /*	$NetBSD: uipc_domain.c,v 1.14 1996/02/09 19:00:44 christos Exp $	*/
 
 /*
@@ -249,20 +249,8 @@ net_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp,
 	protocol = name[1];
 	for (pr = dp->dom_protosw; pr < dp->dom_protoswNPROTOSW; pr++)
 		if (pr->pr_protocol == protocol && pr->pr_sysctl) {
-			size_t savelen;
-			int error;
-
-			if ((pr->pr_flags & PR_MPSYSCTL) == 0) {
-				savelen = *oldlenp;
-				if ((error = sysctl_vslock(oldp, savelen)))
-					return (error);
-			}
-			error = (*pr->pr_sysctl)(name + 2, namelen - 2,
-			    oldp, oldlenp, newp, newlen);
-			if ((pr->pr_flags & PR_MPSYSCTL) == 0)
-				sysctl_vsunlock(oldp, savelen);
-
-			return (error);
+			return ((*pr->pr_sysctl)(name + 2, namelen - 2,
+			    oldp, oldlenp, newp, newlen));
 		}
 	return (ENOPROTOOPT);
 }
