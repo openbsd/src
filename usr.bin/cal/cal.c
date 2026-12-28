@@ -1,4 +1,4 @@
-/*	$OpenBSD: cal.c,v 1.36 2026/07/02 20:40:53 jtt Exp $	*/
+/*	$OpenBSD: cal.c,v 1.37 2026/12/28 23:36:00 millert Exp $	*/
 /*	$NetBSD: cal.c,v 1.6 1995/03/26 03:10:24 glass Exp $	*/
 
 /*
@@ -253,6 +253,9 @@ week(int day, int month, int year)
 		return isoweek(day, month, year);
 
 	yearday = day_in_year(day, month, year);
+	/* September 2 was followed by September 14 in 1752. */
+	if (year == 1752 && (month > 9 || (month == 9 && day >= 14)))
+		yearday -= NUMBER_MISSING_DAYS;
 	firstweekday = day_in_week(1, 1, year) + 1;
 	weekday = day_in_week(day, month, year) + 1;
 	firstday = day_in_year(1, 1, year);
