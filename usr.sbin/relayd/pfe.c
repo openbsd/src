@@ -1,4 +1,4 @@
-/*	$OpenBSD: pfe.c,v 1.101 2026/08/12 19:29:34 rsadowski Exp $	*/
+/*	$OpenBSD: pfe.c,v 1.102 2026/12/28 14:40:54 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 Pierre-Yves Ritschard <pyr@openbsd.org>
@@ -276,7 +276,7 @@ pfe_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 	case IMSG_NATLOOK:
 		if (imsg_get_data(imsg, &cnl, sizeof(cnl)) == -1)
 			return (-1);
-		if (cnl.proc > env->sc_conf.prefork_relay)
+		if (cnl.proc < 0 || cnl.proc >= env->sc_conf.prefork_relay)
 			fatalx("%s: invalid relay proc", __func__);
 		if (natlook(env, &cnl) != 0)
 			cnl.in = -1;
@@ -287,7 +287,7 @@ pfe_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 	case IMSG_STATISTICS:
 		if (imsg_get_data(imsg, &crs, sizeof(crs)) == -1)
 			return (-1);
-		if (crs.proc > env->sc_conf.prefork_relay)
+		if (crs.proc < 0 || crs.proc >= env->sc_conf.prefork_relay)
 			fatalx("%s: invalid relay proc", __func__);
 		if ((rlay = relay_find(env, crs.id)) == NULL)
 			fatalx("%s: invalid relay id", __func__);

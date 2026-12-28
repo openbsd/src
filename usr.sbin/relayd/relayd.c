@@ -1,4 +1,4 @@
-/*	$OpenBSD: relayd.c,v 1.214 2026/11/22 19:06:01 rsadowski Exp $	*/
+/*	$OpenBSD: relayd.c,v 1.215 2026/12/28 14:40:54 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2007 - 2016 Reyk Floeter <reyk@openbsd.org>
@@ -548,7 +548,7 @@ parent_dispatch_relay(int fd, struct privsep_proc *p, struct imsg *imsg)
 		}
 
 		if (bnd.bnd_proc < 0 ||
-		    bnd.bnd_proc > env->sc_conf.prefork_relay)
+		    bnd.bnd_proc >= env->sc_conf.prefork_relay)
 			fatalx("%s: invalid relay proc", __func__);
 		switch (bnd.bnd_proto) {
 		case IPPROTO_TCP:
