@@ -1,4 +1,4 @@
-/*	$OpenBSD: relayd.h,v 1.302 2026/11/22 19:10:11 rsadowski Exp $	*/
+/*	$OpenBSD: relayd.h,v 1.303 2026/12/28 19:54:19 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2016 Reyk Floeter <reyk@openbsd.org>
@@ -74,6 +74,7 @@
 #define RELAY_MAXHOSTS		32
 #define RELAY_MAXHEADERLENGTH	131072
 #define RELAY_DEFHEADERLENGTH	8192
+#define RELAY_MAXHEADERS	100
 #define RELAY_STATINTERVAL	60
 #define RELAY_BACKLOG		10
 #define RELAY_MAXLOOKUPLEVELS	5
