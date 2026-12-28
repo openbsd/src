@@ -76,3 +76,16 @@ realinstall:
 	fi
 	${INSTALL} -c -o ${WWWUSR} -g ${WWWGRP} -m 0644 \
 	    ${.CURDIR}/files/htdocs/${PROG}/* ${DESTDIR}${PROG_DIR}
+
+WWWDIR=		${DESTDIR}/var/www/htdocs/gotwebd
+WWWFILES=	android-chrome-192x192.png android-chrome-384x384.png \
+		apple-touch-icon.png browserconfig.xml favicon-16x16.png \
+		favicon-32x32.png favicon.ico got.png got_large.png \
+		gotweb.css mstile-150x150.png safari-pinned-tab.svg \
+		site.webmanifest
+distribution:
+	${INSTALL} -d -o root -g wheel -m 0755 ${WWWDIR}
+	for i in ${WWWFILES}; do \
+		${INSTALL} -C -o root -g wheel -m 0644 \
+			${.CURDIR}/files/htdocs/gotwebd/$$i ${WWWDIR}; \
+	done

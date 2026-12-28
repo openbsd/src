@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.498 2026/12/27 17:13:26 stsp Exp $
+#	$OpenBSD: Makefile,v 1.499 2026/12/28 12:38:30 stsp Exp $
 
 .include <bsd.own.mk>
 
@@ -220,6 +220,7 @@ distribution-etc-root-var: distrib-dirs
 	cd ../usr.bin/ssh && exec ${MAKE} distribution
 	cd ../lib/libcrypto && exec ${MAKE} distribution
 	cd ../usr.bin/bgplg && exec ${MAKE} distribution
+	cd ../usr.bin/got/gotwebd && exec ${MAKE} distribution
 	cd ../usr.bin/mail && exec ${MAKE} distribution
 	cd ../usr.sbin/ikectl && exec ${MAKE} distribution
 	cd ../usr.sbin/ldapd && exec ${MAKE} distribution
