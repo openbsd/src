@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_sem.c,v 1.74 2026/12/28 18:38:43 mvs Exp $	*/
+/*	$OpenBSD: sysv_sem.c,v 1.75 2026/12/28 18:39:29 mvs Exp $	*/
 /*	$NetBSD: sysv_sem.c,v 1.26 1996/02/09 19:00:25 christos Exp $	*/
 
 /*
@@ -665,6 +665,12 @@ skipcopy:
 					break;
 				}
 			} else {
+				if (semptr->semval > seminfo.semvmx ||
+				    (seminfo.semvmx - semptr->semval <
+				        sopptr->sem_op)) {
+					error = ERANGE;
+					break;
+				}
 				if (semptr->semncnt > 0)
 					do_wakeup = 1;
 				semptr->semval += sopptr->sem_op;
@@ -686,6 +692,12 @@ skipcopy:
 		for (j = 0; j < i; j++)
 			semaptr->sem_base[sops[j].sem_num].semval -=
 			    sops[j].sem_op;
+
+		/*
+		 * Return error if happened
+		 */
+		if (error)
+			goto done2;
 
 		/*
 		 * Did we have too many SEM_UNDO's
