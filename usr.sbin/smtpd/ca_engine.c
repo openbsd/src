@@ -1,4 +1,4 @@
-/*	$OpenBSD: ca_engine.c,v 1.1 2026/12/25 15:02:34 op Exp $	*/
+/*	$OpenBSD: ca_engine.c,v 1.2 2026/12/29 13:13:01 tb Exp $	*/
 
 /*
  * Copyright (c) 2014 Reyk Floeter <reyk@openbsd.org>
@@ -217,8 +217,17 @@ ecdsae_send_enc_imsg(const unsigned char *dgst, int dgst_len,
 			m_end(&m);
 			done = 1;
 
-			if (ret > 0)
-				d2i_ECDSA_SIG(&sig, (const unsigned char **)&toptr, tlen);
+			if (ret > 0) {
+				const unsigned char *p = toptr, *orig = toptr;
+
+				sig = d2i_ECDSA_SIG(NULL, &p, tlen);
+				if (sig == NULL || p != orig + tlen) {
+					log_warnx("warn: invalid ECDSA "
+					    "signature");
+					ECDSA_SIG_free(sig);
+					sig = NULL;
+				}
+			}
 			imsg_free(&imsg);
 		}
 	}
