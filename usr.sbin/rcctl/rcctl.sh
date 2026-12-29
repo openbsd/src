@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: rcctl.sh,v 1.123 2026/12/29 11:18:08 ajacoutot Exp $
+# $OpenBSD: rcctl.sh,v 1.124 2026/12/29 11:51:41 ajacoutot Exp $
 #
 # Copyright (c) 2014, 2015-2022 Antoine Jacoutot <ajacoutot@openbsd.org>
 # Copyright (c) 2014 Ingo Schwarze <schwarze@openbsd.org>
@@ -101,7 +101,7 @@ pkg_scripts_rm()
 	local _svc=$1
 	[ -n "${_svc}" ] || return
 
-	[ -z "${pkg_scripts}" ] && return
+	echo ${pkg_scripts} | grep -qw -- ${_svc} || return 0
 
 	local _pkg_scripts _s
 	for _s in ${pkg_scripts}; do
@@ -132,7 +132,18 @@ rcconf_edit_begin()
 
 rcconf_edit_end()
 {
-	sort -u -o ${_TMP_RCCONF} ${_TMP_RCCONF} || \
+	# only the last assignment to a variable takes effect: drop the other
+	# ones since sorting may change which one comes last
+	( set -o pipefail
+	awk '{ k = $0 }
+	    /^[[:blank:]]*[^#=[:blank:]][^=]*=/ {
+		sub(/^[[:blank:]]+/, "", k)
+		sub(/[[:blank:]]*=.*/, "=", k)
+		k = tolower(k)
+	    }
+	    { l[k] = $0 }
+	    END { for (k in l) print l[k] }' ${_TMP_RCCONF} |
+		sort -u -o ${_TMP_RCCONF} ) || \
 		rcctl_err "cannot modify ${_TMP_RCCONF}"
 	if ! cmp -s ${_TMP_RCCONF} /etc/rc.conf.local; then
 		install -F -m0644 -o0 -g0 ${_TMP_RCCONF} /etc/rc.conf.local ||
