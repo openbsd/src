@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.114 2026/12/28 11:46:57 bluhm Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.115 2026/12/29 11:35:22 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -86,6 +86,7 @@ int	server_fcgi_getheaders(struct server_request *);
 int	fcgi_add_param(struct server_fcgi_param *, const char *, const char *,
     struct server_request *);
 void	server_fcgi_err_log(struct server_request *);
+static void	server_fcgi_close(struct server_request *);
 static int	fcgi_is_header_name(const char *);
 
 int
@@ -519,6 +520,16 @@ server_fcgi_error(struct bufferevent *bev, short error, void *arg)
 	server_file_error(bev, error, arg);
 }
 
+static void
+server_fcgi_close(struct server_request *req)
+{
+	bufferevent_free(req->req_srvbev);
+	req->req_srvbev = NULL;
+	req->req_srvbev_throttled = 0;
+	close(req->req_fd);
+	req->req_fd = -1;
+}
+
 void
 server_fcgi_err_log(struct server_request *req)
 {
@@ -611,6 +622,19 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 				}
 				/* FALLTHROUGH */
 			case FCGI_END_REQUEST:
+				if (req->req_fcgi.type == FCGI_END_REQUEST &&
+				    !req->req_fcgi.headersdone) {
+					/*
+					 * Stop reading the body, the fcgi
+					 * connection is gone.
+					 */
+					bufferevent_disable(clt->clt_bev,
+					    EV_READ);
+					server_fcgi_close(req);
+					server_abort_http(req, 500,
+					    "incomplete fcgi headers");
+					return;
+				}
 				if (req->req_fcgi.headersdone &&
 				    !req->req_fcgi.headerssent) {
 					if (server_fcgi_header(req,
@@ -644,6 +668,9 @@ server_fcgi_read(struct bufferevent *bev, void *arg)
 						    TOREAD_HTTP_NONE;
 					clt->clt_done = 0;
 					server_reset_http(clt);
+					/* Next request must not wait for EOF */
+					server_fcgi_close(req);
+					return;
 				}
 				break;
 			}

@@ -1,4 +1,4 @@
-/*	$OpenBSD: server.c,v 1.152 2026/12/06 18:45:45 armani Exp $	*/
+/*	$OpenBSD: server.c,v 1.153 2026/12/29 11:35:22 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2006 - 2015 Reyk Floeter <reyk@openbsd.org>
@@ -1015,6 +1015,11 @@ server_write(struct bufferevent *bev, void *arg)
 		bufferevent_enable(req->req_srvbev, EV_READ);
 		req->req_srvbev_throttled = 0;
 	}
+
+	/* Start the next request if it is already in the buffer */
+	if (clt->clt_persist && !clt->clt_headersdone && req->req_fd == -1 &&
+	    EVBUFFER_LENGTH(EVBUFFER_INPUT(clt->clt_bev)))
+		server_read_http(clt->clt_bev, clt);
 
 	return;
  done:
