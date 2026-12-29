@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.190 2026/12/28 11:46:57 bluhm Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.191 2026/12/29 12:19:06 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -1111,13 +1111,13 @@ server_abort_http(struct server_request *req, unsigned int code,
 	struct bufferevent	*bev = clt->clt_bev;
 	const char		*httperr = NULL;
 	char			*httpmsg, *body = NULL;
-	char			 tmbuf[32], hbuf[128], *hstsheader = NULL;
+	char			 tmbuf[32], hbuf[128];
 	char			 buf[IBUF_READ_SIZE];
 	char			*escapedmsg = NULL;
 	char			*basicrealm = NULL;
 	ssize_t			 bodylen;
 	struct kvtree		 http_headers;
-	int			 ret, flags;
+	int			 flags;
 
 	RB_INIT(&http_headers);
 
@@ -1209,25 +1209,8 @@ server_abort_http(struct server_request *req, unsigned int code,
 	    httperr)) == -1)
 		goto done;
 
-	if (srv_conf->flags & SRVFLAG_SERVER_HSTS &&
-	    srv_conf->flags & SRVFLAG_TLS) {
-		if (asprintf(&hstsheader, "max-age=%d%s%s",
-		    srv_conf->hsts_max_age,
-		    srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS ?
-		    "; includeSubDomains" : "",
-		    srv_conf->hsts_flags & HSTSFLAG_PRELOAD ?
-		    "; preload" : "") == -1) {
-			hstsheader = NULL;
-			goto done;
-		}
-
-		ret = kv_add(&http_headers, "Strict-Transport-Security",
-		    hstsheader) == NULL;
-		free(hstsheader);
-		hstsheader = NULL;
-		if (ret)
-			goto done;
-	}
+	if (server_hsts_header(srv_conf, &http_headers) == -1)
+		goto done;
 
 	/* If banner is suppressed, don't write a Server header */
 	if ((srv_conf->flags & SRVFLAG_NO_BANNER) == 0)
@@ -1935,6 +1918,31 @@ server_locationaccesstest(struct server_config *srv_conf, const char *path)
 }
 
 int
+server_hsts_header(struct server_config *srv_conf, struct kvtree *headers)
+{
+	const char	*subdomains = "", *preload = "";
+	struct kv	*kv;
+
+	if ((srv_conf->flags & SRVFLAG_SERVER_HSTS) == 0 ||
+	    (srv_conf->flags & SRVFLAG_TLS) == 0)
+		return (0);
+
+	if ((kv = kv_add(headers, "Strict-Transport-Security", NULL)) == NULL)
+		return (-1);
+
+	if (srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS)
+		subdomains = "; includeSubDomains";
+	if (srv_conf->hsts_flags & HSTSFLAG_PRELOAD)
+		preload = "; preload";
+
+	if (kv_set(kv, "max-age=%d%s%s", srv_conf->hsts_max_age,
+	    subdomains, preload) == -1)
+		return (-1);
+
+	return (0);
+}
+
+int
 server_custom_headers(struct server_config *srv_conf, struct kvtree *headers,
     unsigned int code)
 {
@@ -2155,7 +2163,7 @@ server_response_http(struct server_request *req, unsigned int code,
 	struct http_descriptor	*desc = req->req_desc;
 	struct http_descriptor	*resp = req->req_resp;
 	const char		*error;
-	struct kv		*ct, *cl;
+	struct kv		*ct;
 	char			 tmbuf[32];
 
 	if (desc == NULL || media == NULL ||
@@ -2192,19 +2200,8 @@ server_response_http(struct server_request *req, unsigned int code,
 	    kv_add(&resp->http_headers, "Last-Modified", tmbuf) == NULL)
 		return (-1);
 
-	/* HSTS header */
-	if (srv_conf->flags & SRVFLAG_SERVER_HSTS &&
-	    srv_conf->flags & SRVFLAG_TLS) {
-		if ((cl =
-		    kv_add(&resp->http_headers, "Strict-Transport-Security",
-		    NULL)) == NULL ||
-		    kv_set(cl, "max-age=%d%s%s", srv_conf->hsts_max_age,
-		    srv_conf->hsts_flags & HSTSFLAG_SUBDOMAINS ?
-		    "; includeSubDomains" : "",
-		    srv_conf->hsts_flags & HSTSFLAG_PRELOAD ?
-		    "; preload" : "") == -1)
-			return (-1);
-	}
+	if (server_hsts_header(srv_conf, &resp->http_headers) == -1)
+		return (-1);
 
 	if (server_custom_headers(srv_conf, &resp->http_headers, code) == -1)
 		return (-1);
