@@ -1,4 +1,4 @@
-.\" $OpenBSD: dbupdate.8,v 1.7 2026/11/24 05:12:58 jsg Exp $
+.\" $OpenBSD: dbupdate.8,v 1.8 2026/12/29 18:53:38 matthieu Exp $
 .\"
 .\" Copyright (c) 2026 Theo de Raadt <deraadt@openbsd.org>
 .\"
@@ -14,7 +14,7 @@
 .\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 .\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 .\"
-.Dd $Mdocdate: November 24 2026 $
+.Dd $Mdocdate: December 29 2026 $
 .Dt DBUPDATE 8
 .Os
 .Sh NAME
@@ -68,6 +68,7 @@ Dry run (prints out what it would have done).
 A cache of hashes and signs to optimize download.
 .El
 .Sh SEE ALSO
+.Xr cert.pem 5 ,
 .Xr zic 8
 .Sh AUTHORS
 .An -nosplit
