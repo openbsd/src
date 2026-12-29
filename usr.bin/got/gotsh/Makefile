@@ -18,7 +18,3 @@ LDADD = -lutil -levent
 DPADD = ${LIBEVENT} ${LIBUTIL}
 
 .include <bsd.prog.mk>
-
-realinstall:
-	${INSTALL} ${INSTALL_COPY} -o ${BINOWN} -g ${BINGRP} \
-	-m ${BINMODE} ${PROG} ${DESTDIR}${BINDIR}/${PROG}

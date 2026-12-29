@@ -22,7 +22,3 @@ MAN =		${PROG}.1
 CPPFLAGS = -I${.CURDIR}/../include -I${.CURDIR}/../lib -I${.CURDIR}/../gotd
 
 .include <bsd.prog.mk>
-
-realinstall:
-	${INSTALL} ${INSTALL_COPY} -o ${BINOWN} -g ${BINGRP} \
-	-m ${BINMODE} ${PROG} ${DESTDIR}${BINDIR}/${PROG}
