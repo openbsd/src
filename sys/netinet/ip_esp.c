@@ -1,4 +1,4 @@
-/*	$OpenBSD: ip_esp.c,v 1.202 2026/09/22 14:20:07 bluhm Exp $ */
+/*	$OpenBSD: ip_esp.c,v 1.203 2026/12/29 21:36:19 markus Exp $ */
 /*
  * The authors of this code are John Ioannidis (ji@tla.org),
  * Angelos D. Keromytis (kermit@csd.uch.gr) and
@@ -995,7 +995,8 @@ checkreplaywindow(struct tdb *tdb, u_int64_t t, u_int32_t seq, u_int32_t *seqh,
     int commit)
 {
 	u_int32_t	tl, th, wl;
-	u_int32_t	packet, window = TDB_REPLAYMAX - TDB_REPLAYWASTE;
+	const u_int32_t	fullwindow = TDB_REPLAYMAX - TDB_REPLAYWASTE;
+	u_int32_t	packet, window = fullwindow;
 	int		idx, esn = tdb->tdb_flags & TDBF_ESN;
 
 	MUTEX_ASSERT_LOCKED(&tdb->tdb_mtx);
@@ -1027,7 +1028,7 @@ checkreplaywindow(struct tdb *tdb, u_int64_t t, u_int32_t seq, u_int32_t *seqh,
 		*seqh = th;
 		if (seq > tl) {
 			if (commit) {
-				if (seq - tl > window)
+				if (seq - tl > fullwindow)
 					memset(tdb->tdb_seen, 0,
 					    sizeof(tdb->tdb_seen));
 				else {
@@ -1079,7 +1080,7 @@ checkreplaywindow(struct tdb *tdb, u_int64_t t, u_int32_t seq, u_int32_t *seqh,
 	if (*seqh == 0)		/* Don't let high bit to wrap */
 		return (1);
 	if (commit) {
-		if (seq - tl > window)
+		if (seq - tl > fullwindow)
 			memset(tdb->tdb_seen, 0, sizeof(tdb->tdb_seen));
 		else {
 			int i = (tl % TDB_REPLAYMAX) / 32;
