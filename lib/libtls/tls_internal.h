@@ -1,4 +1,4 @@
-/* $OpenBSD: tls_internal.h,v 1.88 2026/09/20 17:26:14 beck Exp $ */
+/* $OpenBSD: tls_internal.h,v 1.89 2026/12/29 05:20:36 tb Exp $ */
 /*
  * Copyright (c) 2014 Jeremie Courreges-Anglas <jca@openbsd.org>
  * Copyright (c) 2014 Joel Sing <jsing@openbsd.org>
@@ -37,7 +37,7 @@ __BEGIN_HIDDEN_DECLS
 #define TLS_CIPHERS_LEGACY	"HIGH:MEDIUM:!aNULL"
 #define TLS_CIPHERS_ALL		"ALL:!aNULL:!eNULL"
 
-#define TLS_ECDHE_CURVES	"X25519MLKEM768,X25519,P-256,P-384"
+#define TLS_ECDHE_CURVES	"X25519MLKEM768,P-384,X25519,P-256"
 
 union tls_addr {
 	struct in_addr ip4;
