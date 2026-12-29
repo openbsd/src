@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_sem.c,v 1.75 2026/12/28 18:39:29 mvs Exp $	*/
+/*	$OpenBSD: sysv_sem.c,v 1.76 2026/12/29 23:09:57 mvs Exp $	*/
 /*	$NetBSD: sysv_sem.c,v 1.26 1996/02/09 19:00:25 christos Exp $	*/
 
 /*
@@ -462,7 +462,8 @@ sys_semget(struct proc *p, void *v, register_t *retval)
 			return (EINVAL);
 		}
 		if (nsems > seminfo.semmns - semtot) {
-			DPRINTF(("not enough semaphores left (need %d, got %d)\n",
+			DPRINTF(("not enough semaphores left"
+			    " (need %d, got %d)\n",
 			    nsems, seminfo.semmns - semtot));
 			return (ENOSPC);
 		}
@@ -476,7 +477,8 @@ sys_semget(struct proc *p, void *v, register_t *retval)
 	}
 
 	if (key != IPC_PRIVATE) {
-		for (semid = 0, semaptr = NULL; semid < seminfo.semmni; semid++) {
+		for (semid = 0, semaptr = NULL;
+		    semid < seminfo.semmni; semid++) {
 			if ((semaptr = sema[semid]) != NULL &&
 			    semaptr->sem_perm.key == key) {
 				DPRINTF(("found public key\n"));
@@ -488,7 +490,8 @@ sys_semget(struct proc *p, void *v, register_t *retval)
 					error = EINVAL;
 					goto error;
 				}
-				if ((semflg & IPC_CREAT) && (semflg & IPC_EXCL)) {
+				if ((semflg & IPC_CREAT) &&
+				    (semflg & IPC_EXCL)) {
 					DPRINTF(("not exclusive\n"));
 					error = EEXIST;
 					goto error;
@@ -641,10 +644,12 @@ skipcopy:
 
 			semptr = &semaptr->sem_base[sopptr->sem_num];
 
-			DPRINTF(("semop:  semaptr=%p, sem_base=%p, semptr=%p, sem[%d]=%d : op=%d, flag=%s\n",
+			DPRINTF(("semop:  semaptr=%p, sem_base=%p,"
+			    " semptr=%p, sem[%d]=%d : op=%d, flag=%s\n",
 			    semaptr, semaptr->sem_base, semptr,
 			    sopptr->sem_num, semptr->semval, sopptr->sem_op,
-			    (sopptr->sem_flg & IPC_NOWAIT) ? "nowait" : "wait"));
+			    (sopptr->sem_flg & IPC_NOWAIT) ?
+			        "nowait" : "wait"));
 
 			if (sopptr->sem_op < 0) {
 				if ((int)(semptr->semval +
