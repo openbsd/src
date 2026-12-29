@@ -1,4 +1,4 @@
-/* $OpenBSD: rkiis.c,v 1.4 2022/10/28 15:09:45 kn Exp $ */
+/* $OpenBSD: rkiis.c,v 1.5 2026/12/29 13:46:51 martin Exp $ */
 /* $NetBSD: rk_i2s.c,v 1.3 2020/02/29 05:51:10 isaki Exp $ */
 /*-
  * Copyright (c) 2019 Jared McNeill <jmcneill@invisible.ca>
@@ -366,13 +366,13 @@ rkiis_set_format(void *cookie, uint32_t fmt, uint32_t pol,
 		txcr |= 0 << TXCR_PBM_SHIFT;
 		txcr |= TXCR_TFS;
 		rxcr |= 0 << RXCR_PBM_SHIFT;
-		txcr |= RXCR_TFS;
+		rxcr |= RXCR_TFS;
 		break;
 	case DAI_FORMAT_DSPB:
 		txcr |= 1 << TXCR_PBM_SHIFT;
 		txcr |= TXCR_TFS;
 		rxcr |= 1 << RXCR_PBM_SHIFT;
-		txcr |= RXCR_TFS;
+		rxcr |= RXCR_TFS;
 		break;
 	default:
 		return EINVAL;
