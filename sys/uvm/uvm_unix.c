@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_unix.c,v 1.74 2026/12/10 10:29:40 kettenis Exp $	*/
+/*	$OpenBSD: uvm_unix.c,v 1.75 2026/12/29 18:54:53 deraadt Exp $	*/
 /*	$NetBSD: uvm_unix.c,v 1.18 2000/09/13 15:00:25 thorpej Exp $	*/
 
 /*
@@ -94,8 +94,18 @@ sys_obreak(struct proc *p, void *v, register_t *retval)
 		}
 		vm->vm_dsize += atop(new - old);
 	} else {
-		uvm_unmap(&vm->vm_map, new, old);
-		vm->vm_dsize -= atop(old - new);
+		struct uvm_map_deadq dead;
+
+		TAILQ_INIT(&dead);
+		vm_map_lock(&vm->vm_map);
+		error = uvm_unmap_remove(&vm->vm_map, new, old, &dead,
+		    FALSE, TRUE, TRUE);
+		if (error == 0)
+			vm->vm_dsize -= atop(old - new);
+		vm_map_unlock(&vm->vm_map);
+		uvm_unmap_detach(&dead, 0);
+		if (error)
+			return error;
 	}
 
 	return (0);
