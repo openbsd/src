@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: rcctl.sh,v 1.124 2026/12/29 11:51:41 ajacoutot Exp $
+# $OpenBSD: rcctl.sh,v 1.125 2026/12/29 12:59:34 ajacoutot Exp $
 #
 # Copyright (c) 2014, 2015-2022 Antoine Jacoutot <ajacoutot@openbsd.org>
 # Copyright (c) 2014 Ingo Schwarze <schwarze@openbsd.org>
@@ -67,8 +67,7 @@ pkg_scripts_append()
 	echo ${pkg_scripts} | grep -qw -- ${_svc} && return
 
 	rcconf_edit_begin
-	grep -v "^[[:blank:]]*pkg_scripts[[:blank:]]*=" \
-		/etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm pkg_scripts
 	echo pkg_scripts="${pkg_scripts:+${pkg_scripts} }${_svc}" >>${_TMP_RCCONF}
 	rcconf_edit_end
 }
@@ -90,8 +89,7 @@ pkg_scripts_order()
 	_pkg_scripts=$(echo "${_svcs} ${pkg_scripts}" | tr "[:blank:]" "\n" | \
 		     awk -v ORS=' ' '!x[$0]++')
 	rcconf_edit_begin
-	grep -v "^[[:blank:]]*pkg_scripts[[:blank:]]*=" \
-		/etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm pkg_scripts
 	echo pkg_scripts=${_pkg_scripts} >>${_TMP_RCCONF}
 	rcconf_edit_end
 }
@@ -110,8 +108,7 @@ pkg_scripts_rm()
 	done
 
 	rcconf_edit_begin
-	grep -v "^[[:blank:]]*pkg_scripts[[:blank:]]*=" \
-		/etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm pkg_scripts
 	[ -z "${_pkg_scripts}" ] ||
 		echo pkg_scripts="${_pkg_scripts}" >>${_TMP_RCCONF}
 	rcconf_edit_end
@@ -155,6 +152,22 @@ rcconf_edit_end()
 	fi
 	rm -f ${_TMP_RCCONF}
 	_rc_parse_conf # reload new values
+}
+
+# remove all assignments to the given variables, matching names like
+# _rc_parse_conf() does: it ignores blanks around them and lowercases them
+rcconf_rm()
+{
+	awk -v vars="$*" '
+	    BEGIN { n = split(vars, a); for (i = 1; i <= n; i++) v[a[i]] }
+	    {
+		k = $0
+		sub(/^[[:blank:]]+/, "", k)
+		sub(/[[:blank:]]*=.*/, "", k)
+	    }
+	    !(/=/ && (k in v || tolower(k) in v))' \
+	    /etc/rc.conf.local >${_TMP_RCCONF} || \
+		rcctl_err "cannot modify ${_TMP_RCCONF}"
 }
 
 svc_is_avail()
@@ -427,14 +440,11 @@ svc_rm()
 
 	rcconf_edit_begin
 	if svc_is_special ${_svc}; then
-		grep -v "^[[:blank:]]*${_svc}[[:blank:]]*=" \
-			/etc/rc.conf.local >${_TMP_RCCONF}
+		rcconf_rm ${_svc}
 		( svc_getdef ${_svc} status ) && \
 			echo "${_svc}=NO" >>${_TMP_RCCONF}
 	else
-		grep -Ev \
-			"^[[:blank:]]*${_svc}_(execdir|flags|logger|rtable|timeout|user)[[:blank:]]*=" \
-			/etc/rc.conf.local >${_TMP_RCCONF}
+		rcconf_rm ${_svc}_{execdir,flags,logger,rtable,timeout,user}
 		( svc_getdef ${_svc} status ) && \
 			echo "${_svc}_flags=NO" >>${_TMP_RCCONF}
 	fi
@@ -478,8 +488,7 @@ svc_set()
 	if svc_is_special ${_svc}; then
 		[ "${_var}" = "flags" ] || return
 		rcconf_edit_begin
-		grep -v "^[[:blank:]]*${_svc}[[:blank:]]*=" \
-			/etc/rc.conf.local >${_TMP_RCCONF}
+		rcconf_rm ${_svc}
 		( svc_getdef ${_svc} status ) || \
 			echo "${_svc}=YES" >>${_TMP_RCCONF}
 		rcconf_edit_end
@@ -519,8 +528,7 @@ svc_set()
 	unset ${_svc}_${_var}
 
 	rcconf_edit_begin
-	grep -v "^[[:blank:]]*${_svc}_${_var}[[:blank:]]*=" \
-		/etc/rc.conf.local >${_TMP_RCCONF}
+	rcconf_rm ${_svc}_${_var}
 	if [ -n "${_args}" ] || \
 	   ( svc_is_base ${_svc} && ! svc_getdef ${_svc} status && [ "${_var}" == "flags" ] ); then
 		echo "${_svc}_${_var}=${_args}" >>${_TMP_RCCONF}
