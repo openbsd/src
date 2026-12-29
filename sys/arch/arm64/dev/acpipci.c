@@ -1,4 +1,4 @@
-/*	$OpenBSD: acpipci.c,v 1.45 2026/11/30 21:39:07 kettenis Exp $	*/
+/*	$OpenBSD: acpipci.c,v 1.46 2026/12/29 13:32:42 kettenis Exp $	*/
 /*
  * Copyright (c) 2018 Mark Kettenis
  *
@@ -544,6 +544,10 @@ acpipci_intr_map(struct pci_attach_args *pa, pci_intr_handle_t *ihp)
 	struct aml_value res;
 	uint64_t addr, pin, source, index;
 	int i;
+
+	if (pa->pa_rawintrpin == PCI_INTERRUPT_PIN_NONE ||
+	    pa->pa_rawintrpin > PCI_INTERRUPT_PIN_MAX)
+		return -1;
 
 	/*
 	 * If we're behind a bridge, we need to look for a _PRT for
