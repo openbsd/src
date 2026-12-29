@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.106 2024/06/28 21:36:05 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.107 2026/12/29 22:21:02 kirill Exp $
 
 SUBDIR+= accept access
 SUBDIR+= bind
@@ -8,7 +8,7 @@ SUBDIR+= exec_self execve exit extent
 SUBDIR+= fchdir fchown fcntl_dup flock fork-exit ftruncate futex
 SUBDIR+= getpeereid getrusage gettimeofday
 SUBDIR+= itimer
-SUBDIR+= kqueue
+SUBDIR+= kcopy kqueue
 SUBDIR+= main-thread-exited mbuf minherit mmap mmap-fail mmap2 mmap3 mount
 SUBDIR+= nanosleep noexec
 SUBDIR+= open
