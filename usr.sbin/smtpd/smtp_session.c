@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtp_session.c,v 1.460 2026/12/25 21:16:28 op Exp $	*/
+/*	$OpenBSD: smtp_session.c,v 1.461 2026/12/29 16:46:50 op Exp $	*/
 
 /*
  * Copyright (c) 2008 Gilles Chehade <gilles@poolp.org>
@@ -2892,7 +2892,11 @@ smtp_message_end(struct smtp_tx *tx)
 
 	log_debug("debug: %p: end of message, error=%d", s, tx->error);
 
-	fclose(tx->ofile);
+	if (fclose(tx->ofile) == EOF && tx->error == TX_OK) {
+		log_warn("smtp-in: session %016"PRIx64": fclose", s->id);
+		tx->error = TX_ERROR_IO;
+	}
+
 	tx->ofile = NULL;
 
 	switch(tx->error) {
