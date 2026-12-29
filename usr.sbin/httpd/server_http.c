@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_http.c,v 1.191 2026/12/29 12:19:06 rsadowski Exp $	*/
+/*	$OpenBSD: server_http.c,v 1.192 2026/12/29 17:35:37 rsadowski Exp $	*/
 
 /*
  * Copyright (c) 2020 Matthias Pressfreund <mpfr@fn.de>
@@ -82,6 +82,8 @@ static char			*http_trim_ows(char *);
 static int			 http_is_content_length(const char *);
 static int			 server_http_validate(struct server_request *,
     const char **);
+static int			 server_read_httpchunk(struct bufferevent *,
+    struct client *);
 
 static struct http_method	 http_methods[] = HTTP_METHODS;
 static struct http_error	 http_errors[] = HTTP_ERRORS;
@@ -755,10 +757,14 @@ server_read_httpcontent(struct bufferevent *bev, void *arg)
 		bev->readcb(bev, arg);
 }
 
-void
-server_read_httpchunks(struct bufferevent *bev, void *arg)
+/*
+ * Read the next chunk size, chunk data or trailer line of a chunked body.
+ * Returns 0 at the end of the body, on an incomplete line or on error,
+ * otherwise 1.
+ */
+static int
+server_read_httpchunk(struct bufferevent *bev, struct client *clt)
 {
-	struct client		*clt = arg;
 	struct server_request	*req = clt->clt_req;
 	struct server_config	*srv_conf = req->req_srv_conf;
 	struct http_descriptor	*desc = req->req_desc;
@@ -768,19 +774,17 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 	char			*line;
 	long long		 llval;
 
-	getmonotime(&clt->clt_tv_last);
-
 	DPRINTF("%s: session %d: size %lu, to read %lld", __func__,
 	    clt->clt_id, size, clt->clt_toread);
-	if (!size)
-		return;
 
 	if (clt->clt_toread > 0) {
 		/* Read chunk data */
 		if ((off_t)size > clt->clt_toread)
 			size = clt->clt_toread;
-		if (fcgi_add_stdin(req, buf, size) == -1)
-			goto fail;
+		if (fcgi_add_stdin(req, buf, size) == -1) {
+			server_close(clt, strerror(errno));
+			return (0);
+		}
 		clt->clt_toread -= size;
 		evbuffer_drain(src, size);
 
@@ -789,17 +793,18 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		DPRINTF("%s: done, size %lu, to read %lld", __func__,
 		    size, clt->clt_toread);
 	}
+
 	switch (clt->clt_toread) {
 	case TOREAD_HTTP_CHUNK_LENGTH:
 		line = evbuffer_readln(src, NULL, EVBUFFER_EOL_CRLF_STRICT);
 		if (line == NULL) {
 			/* Ignore empty line, continue */
 			bufferevent_enable(bev, EV_READ);
-			return;
+			return (0);
 		}
 		if (strlen(line) == 0) {
 			free(line);
-			goto next;
+			break;
 		}
 
 		/*
@@ -809,13 +814,13 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		if (sscanf(line, "%llx", &llval) != 1 || llval < 0) {
 			free(line);
 			server_close(clt, "invalid chunk size");
-			return;
+			return (0);
 		}
 		if ((uint64_t)llval > (uint64_t)(srv_conf->maxrequestbody -
 		    desc->http_bodylen)) {
 			free(line);
 			server_abort_http(req, 413, "request body too large");
-			return;
+			return (0);
 		}
 		desc->http_bodylen += (size_t)llval;
 
@@ -834,7 +839,7 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		if (line == NULL) {
 			/* Ignore empty line, continue */
 			bufferevent_enable(bev, EV_READ);
-			return;
+			return (0);
 		}
 		if (strlen(line) == 0) {
 			/* Switch to HTTP header mode */
@@ -846,7 +851,7 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 				bufferevent_disable(bev, EV_READ);
 				bev->readcb = server_read_http;
 				free(line);
-				return;
+				return (0);
 			}
 		}
 		free(line);
@@ -859,20 +864,31 @@ server_read_httpchunks(struct bufferevent *bev, void *arg)
 		break;
 	}
 
- next:
-	if (clt->clt_done)
-		goto done;
-	if (EVBUFFER_LENGTH(src))
-		bev->readcb(bev, arg);
-	else
-		bufferevent_enable(bev, EV_READ);
-	return;
+	return (1);
+}
 
- done:
-	server_close(clt, "last http chunk read (done)");
-	return;
- fail:
-	server_close(clt, strerror(errno));
+void
+server_read_httpchunks(struct bufferevent *bev, void *arg)
+{
+	struct client		*clt = arg;
+	struct evbuffer		*src = EVBUFFER_INPUT(bev);
+
+	getmonotime(&clt->clt_tv_last);
+
+	if (EVBUFFER_LENGTH(src) == 0)
+		return;
+
+	do {
+		/* server_close may have freed clt and its bev */
+		if (!server_read_httpchunk(bev, clt))
+			return;
+		if (clt->clt_done) {
+			server_close(clt, "last http chunk read (done)");
+			return;
+		}
+	} while (EVBUFFER_LENGTH(src) > 0);
+
+	bufferevent_enable(bev, EV_READ);
 }
 
 void
