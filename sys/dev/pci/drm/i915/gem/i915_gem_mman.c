@@ -667,6 +667,9 @@ vm_fault_cpu(struct i915_mmap_offset *mmo, struct uvm_faultinfo *ufi,
 
 	pages = obj->mm.pages;
 	for_each_sg_page(pages->sgl, &sg_iter, pages->nents, 0) {
+		/* Only part of the object may be mapped. */
+		if (va >= entry->end)
+			break;
 		pa = sg_page_iter_dma_address(&sg_iter);
 		if (pmap_enter(ufi->orig_map->pmap, va, pa | pa_flags,
 		    mapprot, PMAP_CANFAIL | flags)) {
