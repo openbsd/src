@@ -1,4 +1,4 @@
-/*	$OpenBSD: msdosfs_vnops.c,v 1.143 2024/10/18 05:52:32 miod Exp $	*/
+/*	$OpenBSD: msdosfs_vnops.c,v 1.144 2026/12/30 06:12:32 gnezdo Exp $	*/
 /*	$NetBSD: msdosfs_vnops.c,v 1.63 1997/10/17 11:24:19 ws Exp $	*/
 
 /*-
@@ -1188,7 +1188,8 @@ bad1:
 		vput(tvp);
 	vput(tdvp);
 out:
-	ip->de_flag &= ~DE_RENAME;
+	if (doingdirectory)
+		ip->de_flag &= ~DE_RENAME;
 	vrele(fvp);
 	return (error);
 
