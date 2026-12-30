@@ -1,4 +1,4 @@
-/*	$OpenBSD: constraint.c,v 1.65 2026/09/10 15:06:22 deraadt Exp $	*/
+/*	$OpenBSD: constraint.c,v 1.66 2026/12/30 12:45:48 otto Exp $	*/
 
 /*
  * Copyright (c) 2015 Reyk Floeter <reyk@openbsd.org>
@@ -442,6 +442,8 @@ priv_constraint_child(const char *pw_dir, uid_t pw_uid, gid_t pw_gid)
 		    get_string(data, am.pathlen)) == NULL)
 			fatalx("invalid IMSG_CONSTRAINT_QUERY path");
 	}
+
+	signal(SIGPIPE, SIG_IGN);
 
 	/* Run! */
 	if ((ctx = httpsdate_query(addr,
