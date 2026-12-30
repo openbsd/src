@@ -2,7 +2,7 @@
  * THIS FILE AUTOMATICALLY GENERATED.  DO NOT EDIT.
  *
  * generated from:
- *	OpenBSD: pcidevs,v 1.2149 2026/12/15 05:26:23 kevlo Exp 
+ *	OpenBSD: pcidevs,v 1.2150 2026/12/30 14:05:07 kettenis Exp 
  */
 
 /*	$NetBSD: pcidevs,v 1.30 1997/06/24 06:20:24 thorpej Exp $	*/
@@ -1034,6 +1034,14 @@ static const struct pci_known_product pci_known_products[] = {
 	{
 	    PCI_VENDOR_ALTIMA, PCI_PRODUCT_ALTIMA_AC1003,
 	    "AC1003",
+	},
+	{
+	    PCI_VENDOR_AMAZON, PCI_PRODUCT_AMAZON_PCIE,
+	    "PCIe",
+	},
+	{
+	    PCI_VENDOR_AMAZON, PCI_PRODUCT_AMAZON_SERIAL,
+	    "Serial",
 	},
 	{
 	    PCI_VENDOR_AMCIRCUITS, PCI_PRODUCT_AMCIRCUITS_S5933,
@@ -39586,6 +39594,10 @@ static const struct pci_known_vendor pci_known_vendors[] = {
 	{
 	    PCI_VENDOR_UMIS,
 	    "Union Memory",
+	},
+	{
+	    PCI_VENDOR_AMAZON,
+	    "Amazon",
 	},
 	{
 	    PCI_VENDOR_ZHAOXIN,
