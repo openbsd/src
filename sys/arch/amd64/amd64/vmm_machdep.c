@@ -1,4 +1,4 @@
-/* $OpenBSD: vmm_machdep.c,v 1.93 2026/12/27 15:36:45 mlarkin Exp $ */
+/* $OpenBSD: vmm_machdep.c,v 1.94 2026/12/30 17:48:41 dv Exp $ */
 /*
  * Copyright (c) 2014 Mike Larkin <mlarkin@openbsd.org>
  *
@@ -949,6 +949,8 @@ vcpu_reload_vmcs_vmx(struct vcpu *vcpu)
 		printf("%s: vmptrld\n", __func__);
 		return (EINVAL);
 	}
+
+	vcpu->vc_last_pcpu = curcpu();
 
 	return (0);
 }
@@ -4076,6 +4078,13 @@ vcpu_run_vmx(struct vcpu *vcpu, struct vm_run_params *vrp)
 
 			/* Handle the exit and determine what to do next. */
 			action = vmx_handle_exit(vcpu);
+			if (action == VMM_ACTION_TERMINATE) {
+				/*
+				 * VMCS may be invalid due to failing reload in
+				 * an exit handler, so return early.
+				 */
+				return (EINVAL);
+			}
 
 			if (vmread(VMCS_GUEST_INTERRUPTIBILITY_ST, &int_st)) {
 				printf("%s: can't read interruptibility state\n",
@@ -5100,28 +5109,24 @@ svm_fault_page(struct vcpu *vcpu, paddr_t gpa)
 		return (VMM_ACTION_TERMINATE);
 	}
 
-	/* If we don't already have a backing page... */
-	if (!pmap_extract(p->p_vmspace->vm_map.pmap, hva, &hpa)) {
-		/* ...fault a RW page into the p's address space... */
-		ret = uvm_fault_wire(&p->p_vmspace->vm_map, hva,
-		    hva + PAGE_SIZE, PROT_READ | PROT_WRITE);
-		if (ret) {
-			printf("%s: uvm_fault failed %d hva=0x%llx\n", __func__,
-			    ret, (uint64_t)hva);
-			return (VMM_ACTION_TERMINATE);
-		}
+	/* Always wire the page as it may have been faulted first by vmd. */
+	ret = uvm_fault_wire(&p->p_vmspace->vm_map, hva, hva + PAGE_SIZE,
+	    PROT_READ | PROT_WRITE);
+	if (ret) {
+		printf("%s: uvm_fault failed %d hva=0x%llx\n", __func__,
+		    ret, (uint64_t)hva);
+		return (VMM_ACTION_TERMINATE);
+	}
 
-		/* ...and then get the mapping. */
-		if (!pmap_extract(p->p_vmspace->vm_map.pmap, hva, &hpa)) {
-			printf("%s: failed to extract hpa for hva 0x%llx\n",
-			    __func__, (uint64_t)hva);
-			return (VMM_ACTION_TERMINATE);
-		}
+	if (!pmap_extract(p->p_vmspace->vm_map.pmap, hva, &hpa)) {
+		printf("%s: failed to extract hpa for hva 0x%llx\n",
+		    __func__, (uint64_t)hva);
+		return (VMM_ACTION_TERMINATE);
 	}
 
 	/* Now we insert a RWX mapping into the guest's RVI pmap. */
 	ret = pmap_enter(vcpu->vc_parent->vm_pmap, pa, hpa,
-	    PROT_READ | PROT_WRITE | PROT_EXEC, 0);
+	    PROT_READ | PROT_WRITE | PROT_EXEC, PMAP_CANFAIL);
 	if (ret) {
 		printf("%s: pmap_enter failed pa=0x%llx, hpa=0x%llx\n",
 		    __func__, (uint64_t)pa, (uint64_t)hpa);
@@ -5227,33 +5232,29 @@ vmx_fault_page(struct vcpu *vcpu, paddr_t gpa)
 		return (VMM_ACTION_TERMINATE);
 	}
 
-	/* If we don't already have a backing page... */
-	if (!pmap_extract(p->p_vmspace->vm_map.pmap, hva, &hpa)) {
-		/* ...fault a RW page into the p's address space... */
-		vcpu->vc_last_pcpu = curcpu(); /* uvm_fault may sleep. */
-		error = uvm_fault_wire(&p->p_vmspace->vm_map, hva,
-		    hva + PAGE_SIZE, PROT_READ | PROT_WRITE);
-		if (error) {
-			printf("%s: uvm_fault failed %d hva=0x%llx\n", __func__,
-			    error, (uint64_t)hva);
-			return (VMM_ACTION_TERMINATE);
-		}
-		if (vcpu_reload_vmcs_vmx(vcpu)) {
-			printf("%s: failed to reload vmcs\n", __func__);
-			return (VMM_ACTION_TERMINATE);
-		}
+	/* Always wire the page as it may have been faulted first by vmd. */
+	vcpu->vc_last_pcpu = curcpu();
+	error = uvm_fault_wire(&p->p_vmspace->vm_map, hva, hva + PAGE_SIZE,
+	    PROT_READ | PROT_WRITE);
+	if (error) {
+		printf("%s: uvm_fault failed %d hva=0x%llx\n", __func__,
+		    error, (uint64_t)hva);
+		return (VMM_ACTION_TERMINATE);
+	}
+	if (vcpu_reload_vmcs_vmx(vcpu)) {
+		printf("%s: failed to reload vmcs\n", __func__);
+		return (VMM_ACTION_TERMINATE);
+	}
 
-		/* ...and then get the mapping. */
-		if (!pmap_extract(p->p_vmspace->vm_map.pmap, hva, &hpa)) {
-			printf("%s: failed to extract hpa for hva 0x%llx\n",
-			    __func__, (uint64_t)hva);
-			return (VMM_ACTION_TERMINATE);
-		}
+	if (!pmap_extract(p->p_vmspace->vm_map.pmap, hva, &hpa)) {
+		printf("%s: failed to extract hpa for hva 0x%llx\n",
+		    __func__, (uint64_t)hva);
+		return (VMM_ACTION_TERMINATE);
 	}
 
 	/* Now we insert a RWX mapping into the guest's EPT pmap. */
 	if (pmap_enter(vcpu->vc_parent->vm_pmap, pa, hpa,
-	    PROT_READ | PROT_WRITE | PROT_EXEC, 0)) {
+	    PROT_READ | PROT_WRITE | PROT_EXEC, PMAP_CANFAIL)) {
 		printf("%s: pmap_enter failed pa=0x%llx, hpa=0x%llx\n",
 		    __func__, (uint64_t)pa, (uint64_t)hpa);
 		action = VMM_ACTION_TERMINATE;
