@@ -1,4 +1,4 @@
-/*	$OpenBSD: syslogd.c,v 1.290 2026/12/22 11:36:39 bluhm Exp $	*/
+/*	$OpenBSD: syslogd.c,v 1.291 2026/12/30 01:33:56 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014-2021 Alexander Bluhm <bluhm@genua.de>
@@ -1472,6 +1472,7 @@ tcp_errorcb(struct bufferevent *bufev, short event, void *arg)
 		f->f_un.f_forw.f_ctx = NULL;
 	}
 	bufferevent_disable(bufev, EV_READ|EV_WRITE);
+	bufferevent_setfd(bufev, -1);
 	close(f->f_file);
 	f->f_file = -1;
 
@@ -1567,6 +1568,7 @@ tcp_connectcb(int fd, short event, void *arg)
 		f->f_un.f_forw.f_ctx = NULL;
 	}
 	bufferevent_disable(bufev, EV_READ|EV_WRITE);
+	bufferevent_setfd(bufev, -1);
 	close(f->f_file);
 	f->f_file = -1;
 	loghost_retry(f);
