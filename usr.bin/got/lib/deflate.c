@@ -65,17 +65,17 @@ got_deflate_init(struct got_deflate_buf *zb, uint8_t *outbuf, size_t bufsize)
 
 	zb->inlen = zb->outlen = bufsize;
 
-	zb->inbuf = calloc(1, zb->inlen);
+	zb->inbuf = malloc(zb->inlen);
 	if (zb->inbuf == NULL) {
-		err = got_error_from_errno("calloc");
+		err = got_error_from_errno("malloc");
 		goto done;
 	}
 
 	zb->flags = 0;
 	if (outbuf == NULL) {
-		zb->outbuf = calloc(1, zb->outlen);
+		zb->outbuf = malloc(zb->outlen);
 		if (zb->outbuf == NULL) {
-			err = got_error_from_errno("calloc");
+			err = got_error_from_errno("malloc");
 			goto done;
 		}
 		zb->flags |= GOT_DEFLATE_F_OWN_OUTBUF;
