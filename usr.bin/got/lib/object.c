@@ -548,23 +548,36 @@ got_object_tag_get_message(struct got_tag_object *tag)
 	return tag->tagmsg;
 }
 
+struct find_entry_by_name_key {
+	const char	*name;
+	size_t		 len;
+};
+
+static int
+find_entry_by_name_cmp(const void *a, const void *b)
+{
+	const struct find_entry_by_name_key	*febnk = a;
+	const struct got_tree_entry		*te = b;
+	int					 cmp;
+
+	cmp = strncmp(febnk->name, te->name, febnk->len);
+	if (cmp == 0 && te->name[febnk->len] != '\0')
+		return (-1);
+	return cmp;
+}
+
 static struct got_tree_entry *
 find_entry_by_name(struct got_tree_object *tree, const char *name, size_t len)
 {
-	int i;
+	struct got_tree_entry *te;
+	struct find_entry_by_name_key febnk = {
+		.name = name,
+		.len = len,
+	};
 
 	/* Note that tree entries are sorted in strncmp() order. */
-	for (i = 0; i < tree->nentries; i++) {
-		struct got_tree_entry *te = &tree->entries[i];
-		int cmp = strncmp(te->name, name, len);
-		if (cmp < 0)
-			continue;
-		if (cmp > 0)
-			break;
-		if (te->name[len] == '\0')
-			return te;
-	}
-	return NULL;
+	return bsearch(&febnk, tree->entries, tree->nentries, sizeof(*te),
+	    find_entry_by_name_cmp);
 }
 
 struct got_tree_entry *
