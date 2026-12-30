@@ -1,4 +1,4 @@
-/* $OpenBSD: com_pci.c,v 1.5 2025/11/14 01:55:07 jcs Exp $ */
+/* $OpenBSD: com_pci.c,v 1.6 2026/12/30 14:08:20 kettenis Exp $ */
 /*
  * Copyright (c) 2020 Patrick Wildt <patrick@blueri.se>
  *
@@ -61,6 +61,7 @@ const struct cfattach com_pci_ca = {
 };
 
 const struct pci_matchid com_pci_ids[] = {
+	{ PCI_VENDOR_AMAZON, PCI_PRODUCT_AMAZON_SERIAL },
 	{ PCI_VENDOR_INTEL, PCI_PRODUCT_INTEL_APOLLOLAKE_UART_1 },
 	{ PCI_VENDOR_INTEL, PCI_PRODUCT_INTEL_APOLLOLAKE_UART_2 },
 	{ PCI_VENDOR_INTEL, PCI_PRODUCT_INTEL_APOLLOLAKE_UART_3 },
@@ -80,19 +81,19 @@ com_pci_attach(struct device *parent, struct device *self, void *aux)
 	struct pci_attach_args *pa = aux;
 	pci_intr_handle_t ih;
 	const char *intrstr;
+	int (*intr)(void *) = comintr;
+	pcireg_t type;
 	uint64_t freq, m, n;
 	uint32_t caps;
 
 	sc->sc_pc = pa->pa_pc;
 	sc->sc_id = pa->pa_id;
 	sc->sc.sc_frequency = COM_FREQ;
-	sc->sc.sc_uarttype = COM_UART_16550;
-	sc->sc.sc_reg_width = 4;
-	sc->sc.sc_reg_shift = 2;
 
 	pci_set_powerstate(pa->pa_pc, pa->pa_tag, PCI_PMCSR_STATE_D0);
 
-	if (pci_mapreg_map(pa, PCI_MAPREG_START, PCI_MAPREG_MEM_TYPE_64BIT, 0,
+	type = pci_mapreg_type(pa->pa_pc, pa->pa_tag, PCI_MAPREG_START);
+	if (pci_mapreg_map(pa, PCI_MAPREG_START, type, 0,
 	    &sc->sc.sc_iot, &sc->sc.sc_ioh, &sc->sc.sc_iobase, &sc->sc_ios, 0)) {
 		printf(": can't map mem space\n");
 		return;
@@ -103,6 +104,10 @@ com_pci_attach(struct device *parent, struct device *self, void *aux)
 	 * sense to add a second table and use pci_matchbyid().
 	 */
 	if (PCI_VENDOR(pa->pa_id) == PCI_VENDOR_INTEL) {
+		intr = com_pci_intr_designware;
+		sc->sc.sc_uarttype = COM_UART_16550;
+		sc->sc.sc_reg_width = 4;
+		sc->sc.sc_reg_shift = 2;
 		caps = HREAD4(sc, LPSS_CAPS);
 		if (((caps & LPSS_CAPS_TYPE_MASK) >> LPSS_CAPS_TYPE_SHIFT) !=
 		    LPSS_CAPS_TYPE_UART) {
@@ -136,7 +141,7 @@ com_pci_attach(struct device *parent, struct device *self, void *aux)
 
 	intrstr = pci_intr_string(pa->pa_pc, ih);
 	sc->sc_ih = pci_intr_establish(pa->pa_pc, ih, IPL_TTY,
-	    com_pci_intr_designware, &sc->sc, sc->sc.sc_dev.dv_xname);
+	    intr, &sc->sc, sc->sc.sc_dev.dv_xname);
 	if (sc->sc_ih == NULL) {
 		bus_space_unmap(sc->sc.sc_iot, sc->sc.sc_ioh, sc->sc_ios);
 		printf(": can't establish interrupt");
@@ -144,6 +149,14 @@ com_pci_attach(struct device *parent, struct device *self, void *aux)
 			printf(" at %s", intrstr);
 		printf("\n");
 		return;
+	}
+
+	if (comconsaddr != 0 && sc->sc.sc_iobase == comconsaddr &&
+	    !comconsattached) {
+		comconsattached = 1;
+		SET(sc->sc.sc_hwflags, COM_HW_CONSOLE);
+		SET(sc->sc.sc_swflags, COM_SW_SOFTCAR);
+		comconsfreq = sc->sc.sc_frequency;
 	}
 
 	com_attach_subr(&sc->sc);

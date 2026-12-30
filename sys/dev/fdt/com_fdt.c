@@ -1,4 +1,4 @@
-/* $OpenBSD: com_fdt.c,v 1.11 2026/09/19 21:37:56 kettenis Exp $ */
+/* $OpenBSD: com_fdt.c,v 1.12 2026/12/30 14:08:20 kettenis Exp $ */
 /*
  * Copyright (c) 2016 Patrick Wildt <patrick@blueri.se>
  *
@@ -88,6 +88,8 @@ com_fdt_init_cons(void)
 	comconsiot = fdt_cons_bs_tag;
 	if (bus_space_map(comconsiot, reg.addr, reg.size, 0, &comconsioh))
 		return;
+	comconsaddr = reg.addr;
+	comconsrate = stdout_speed ? stdout_speed : B115200;
 
 	cn_tab = &com_fdt_cons;
 }

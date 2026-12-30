@@ -1,4 +1,4 @@
-# $OpenBSD: GENERIC,v 1.321 2026/12/08 23:02:58 tobhe Exp $
+# $OpenBSD: GENERIC,v 1.322 2026/12/30 14:08:20 kettenis Exp $
 #
 # GENERIC machine description file
 #
@@ -409,6 +409,7 @@ cduart*		at fdt?
 # PCI
 ppb*		at pci?			# PCI-PCI bridges
 pci*		at ppb?
+com*		at pci?
 
 # PCI Ethernet
 aq*		at pci?			# Aquantia aQtion Ethernet
