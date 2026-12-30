@@ -1,4 +1,4 @@
-$OpenBSD: pcidevs,v 1.2149 2026/12/15 05:26:23 kevlo Exp $
+$OpenBSD: pcidevs,v 1.2150 2026/12/30 14:05:07 kettenis Exp $
 /*	$NetBSD: pcidevs,v 1.30 1997/06/24 06:20:24 thorpej Exp $	*/
 
 /*
@@ -346,6 +346,7 @@ vendor	SYMPHONY2	0x1c1c	Symphony Labs
 vendor	SKHYNIX		0x1c5c	SK hynix
 vendor	ADATA		0x1cc1	ADATA Technology
 vendor	UMIS		0x1cc4	Union Memory
+vendor	AMAZON		0x1d0f	Amazon
 vendor	ZHAOXIN		0x1d17	Zhaoxin
 vendor	BAIKAL		0x1d39	Baikal Electronics
 vendor	AQUANTIA	0x1d6a	Aquantia
@@ -695,6 +696,10 @@ product ALTIMA AC1000		0x03e8	AC1000
 product ALTIMA AC1001		0x03e9	AC1001
 product ALTIMA AC9100		0x03ea	AC9100
 product ALTIMA AC1003		0x03eb	AC1003
+
+/* Amazon products */
+product AMAZON PCIE		0x0200	PCIe
+product AMAZON SERIAL		0x8250	Serial
 
 /* Applied Micro Circuits products */
 product AMCIRCUITS S5933	0x4750	S5933 PCI Matchmaker
