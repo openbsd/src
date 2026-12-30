@@ -1,4 +1,4 @@
-/*	$OpenBSD: roa.c,v 1.107 2026/12/30 11:38:11 tb Exp $ */
+/*	$OpenBSD: roa.c,v 1.108 2026/12/30 12:33:07 tb Exp $ */
 /*
  * Copyright (c) 2022 Theo Buehler <tb@openbsd.org>
  * Copyright (c) 2019 Kristaps Dzonsons <kristaps@bsd.lv>
@@ -513,6 +513,7 @@ roa_validate(const char *fn, void *obj, struct cert *cert)
 			goto warn;
 	}
 
+	/* cert_info() ensures cert->num_ips > 0, so the check is redundant. */
 	if (i < roa->num_ips) {
 		addr = &roa->ips[i].addr;
 		goto warn;
