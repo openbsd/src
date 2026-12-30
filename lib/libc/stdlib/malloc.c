@@ -1,4 +1,4 @@
-/*	$OpenBSD: malloc.c,v 1.303 2026/11/13 07:13:50 otto Exp $	*/
+/*	$OpenBSD: malloc.c,v 1.304 2026/12/30 15:33:54 deraadt Exp $	*/
 /*
  * Copyright (c) 2008, 2010, 2011, 2016, 2023 Otto Moerbeek <otto@drijf.net>
  * Copyright (c) 2012 Matthew Dempsky <matthew@openbsd.org>
@@ -647,7 +647,7 @@ omalloc_grow(struct dir_info *d)
 
 /*
  * The hashtable uses the assumption that p is never NULL. This holds since
- * non-MAP_FIXED mappings with hint 0 start at BRKSIZ.
+ * mappings at page zero are prohibited.
  */
 static int
 insert(struct dir_info *d, void *p, size_t sz, void *f)
