@@ -1,6 +1,6 @@
 #!/bin/ksh
 #
-# $OpenBSD: rcctl.sh,v 1.125 2026/12/29 12:59:34 ajacoutot Exp $
+# $OpenBSD: rcctl.sh,v 1.126 2026/12/31 10:34:20 ajacoutot Exp $
 #
 # Copyright (c) 2014, 2015-2022 Antoine Jacoutot <ajacoutot@openbsd.org>
 # Copyright (c) 2014 Ingo Schwarze <schwarze@openbsd.org>
@@ -248,7 +248,7 @@ svc_ls()
 		failed)
 			for _svc in $(svc_ls on); do
 				! svc_is_special ${_svc} && \
-					! /etc/rc.d/${_svc} check >/dev/null && \
+					! /etc/rc.d/${_svc} -q check && \
 					echo ${_svc} && _ret=1
 			done
 			;;
@@ -264,13 +264,13 @@ svc_ls()
 		rogue)
 			for _svc in $(svc_ls off); do
 				! svc_is_special ${_svc} && \
-					/etc/rc.d/${_svc} check >/dev/null && \
+					/etc/rc.d/${_svc} -q check && \
 					echo ${_svc} && _ret=1
 			done
 			;;
 		started|stopped)
 			for _svc in $(ls_rcscripts); do
-				/etc/rc.d/${_svc} check >/dev/null && _started=1
+				/etc/rc.d/${_svc} -q check && _started=1
 				[ "${_lsarg}" = "started" -a -n "${_started}" ] || \
 					[ "${_lsarg}" = "stopped" -a -z "${_started}" ] && \
 					echo ${_svc}
