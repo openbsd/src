@@ -1,4 +1,4 @@
-/*	$OpenBSD: server_fcgi.c,v 1.117 2026/12/30 16:55:41 rsadowski Exp $	*/
+/*	$OpenBSD: server_fcgi.c,v 1.118 2026/12/31 12:49:11 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2014 Florian Obser <florian@openbsd.org>
@@ -512,8 +512,10 @@ server_fcgi_error(struct bufferevent *bev, short error, void *arg)
 {
 	struct server_request	*req = arg;
 
-	if ((error & EVBUFFER_EOF) && !req->req_fcgi.headersdone) {
-		server_abort_http(req, 500, "malformed or no headers");
+	/* FastCGI closed before the response was complete */
+	if ((error & EVBUFFER_EOF) && (!req->req_fcgi.headerssent ||
+	    (req->req_resp_flags & SERVER_RESP_S_STARTED))) {
+		server_abort_http(req, 500, "incomplete fcgi response");
 		return;
 	}
 
