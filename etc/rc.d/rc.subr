@@ -1,4 +1,4 @@
-#	$OpenBSD: rc.subr,v 1.182 2026/12/25 17:45:23 bluhm Exp $
+#	$OpenBSD: rc.subr,v 1.183 2026/12/31 10:32:16 ajacoutot Exp $
 #
 # Copyright (c) 2010, 2011, 2014-2022 Antoine Jacoutot <ajacoutot@openbsd.org>
 # Copyright (c) 2010, 2011 Ingo Schwarze <schwarze@openbsd.org>
@@ -141,14 +141,10 @@ _rc_rm_runfile() {
 }
 
 _rc_exit() {
-	local _pfix _ret=0
+	local _pfix
 	[ -z "${INRC}" -o X"$1" != X"ok" ] && _pfix="($1)"
-	if [[ $1 != @(ok|killed) ]]; then
-		[ -n "${_RC_QUIET}" ] && unset _RC_QUIET && _rc_printname
-		_ret=1
-	fi
 	[ -n "${_RC_QUIET}" ] || echo ${INRC:+'-n'} "${_pfix}"
-	exit ${_ret}
+	[[ $1 == @(ok|killed) ]] && exit 0 || exit 1
 }
 
 _rc_printname()
