@@ -1,4 +1,4 @@
-/*	$OpenBSD: usb.c,v 1.136 2026/12/12 14:51:04 armani Exp $	*/
+/*	$OpenBSD: usb.c,v 1.137 2026/12/31 12:53:45 mglocker Exp $	*/
 /*	$NetBSD: usb.c,v 1.77 2003/01/01 00:10:26 thorpej Exp $	*/
 
 /*
@@ -108,6 +108,7 @@ int explore_pending;
 const char *usbrev_str[] = USBREV_STR;
 
 void		 usb_explore(void *);
+void		 usb_first_explore_done(struct usb_softc *);
 void		 usb_create_task_threads(void *);
 void		 usb_task_thread(void *);
 struct proc	*usb_task_thread_proc = NULL;
@@ -412,8 +413,12 @@ usb_task_thread(void *arg)
 		 */
 		task->state |= USB_TASK_STATE_RUN;
 		task->state &= ~USB_TASK_STATE_ONQ;
-		/* Don't actually execute the task if dying. */
-		if (!usbd_is_dying(task->dev)) {
+		/*
+		 * Don't actually execute the task if dying.  usb_explore()
+		 * checks this itself, and has to finish config_pending.
+		 */
+		if (!usbd_is_dying(task->dev) ||
+		    task->type == USB_TASK_TYPE_EXPLORE) {
 			splx(s);
 			task->fun(task->arg);
 			s = splusb();
@@ -775,6 +780,15 @@ usbioctl(dev_t devt, u_long cmd, caddr_t data, int flag, struct proc *p)
 	return (0);
 }
 
+void
+usb_first_explore_done(struct usb_softc *sc)
+{
+	if (sc->sc_bus->usbrev == USBREV_2_0 && explore_pending)
+		explore_pending--;
+	config_pending_decr();
+	sc->sc_bus->flags &= ~(USB_BUS_CONFIG_PENDING);
+}
+
 /*
  * Explore device tree from the root.  We need mutual exclusion to this
  * hub while traversing the device tree, but this is guaranteed since this
@@ -795,8 +809,15 @@ usb_explore(void *v)
 		return;
 #endif
 
-	if (sc->sc_bus->dying)
+	if (sc->sc_bus->dying) {
+		/* The bus died before its first explore, don't block boot. */
+		if (sc->sc_bus->flags & USB_BUS_CONFIG_PENDING) {
+			printf("%s: died before first explore\n",
+			    sc->sc_dev.dv_xname);
+			usb_first_explore_done(sc);
+		}
 		return;
+	}
 
 	if (sc->sc_bus->flags & USB_BUS_CONFIG_PENDING) {
 		/*
@@ -841,10 +862,7 @@ usb_explore(void *v)
 	if (sc->sc_bus->flags & USB_BUS_CONFIG_PENDING) {
 		DPRINTF(("%s: %s: first explore done\n", __func__,
 		    sc->sc_dev.dv_xname));
-		if (sc->sc_bus->usbrev == USBREV_2_0 && explore_pending)
-			explore_pending--;
-		config_pending_decr();
-		sc->sc_bus->flags &= ~(USB_BUS_CONFIG_PENDING);
+		usb_first_explore_done(sc);
 
 		/* Explore again for the changes seen during the first one. */
 		usb_add_task(sc->sc_bus->root_hub, &sc->sc_explore_task);
