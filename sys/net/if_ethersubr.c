@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ethersubr.c,v 1.310 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_ethersubr.c,v 1.311 2026/12/31 13:14:45 bluhm Exp $	*/
 /*	$NetBSD: if_ethersubr.c,v 1.19 1996/05/07 02:40:30 thorpej Exp $	*/
 
 /*
@@ -1152,6 +1152,12 @@ ether_extract_headers(struct mbuf *m0, struct ether_extracted *ext)
 			return;
 		}
 		hlen = hdrcpy.hc_ip.hl << 2;
+		if (hlen < sizeof(*ext->ip4)) {
+			DPRINTF("ip4hlen %zu, ip4 %zu",
+			    hlen, sizeof(*ext->ip4));
+			ext->ip4 = NULL;
+			return;
+		}
 		if (m->m_len - hoff < hlen) {
 			DPRINTF("m_len %d, hoff %d, iphl %zu",
 			    m ? m->m_len : -1, hoff, hlen);
@@ -1231,6 +1237,12 @@ ether_extract_headers(struct mbuf *m0, struct ether_extracted *ext)
 
 		memcpy(&hdrcpy.hc_data, &ext->tcp->th_flags - 1, 1);
 		hlen = hdrcpy.hc_th.off << 2;
+		if (hlen < sizeof(*ext->tcp)) {
+			DPRINTF("tcphlen %zu, tcp %zu",
+			    hlen, sizeof(*ext->tcp));
+			ext->tcp = NULL;
+			return;
+		}
 		if (m->m_len - hoff < hlen) {
 			DPRINTF("m_len %d, hoff %d, thoff %zu",
 			    m ? m->m_len : -1, hoff, hlen);
