@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.7 2026/12/09 16:16:13 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.8 2026/12/31 16:07:56 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -534,7 +534,9 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh,
 	sc->sc_wsd.textops = &stifb_emulops;
 	sc->sc_wsd.fontwidth = sc->sc_curfont.width;
 	sc->sc_wsd.fontheight = sc->sc_curfont.height;
-	sc->sc_wsd.capabilities = WSSCREEN_REVERSE | WSSCREEN_UNDERLINE;
+	sc->sc_wsd.capabilities = WSSCREEN_REVERSE;
+	if (dd->dd_grid[0] != STI_DD_FIREGL)
+		sc->sc_wsd.capabilities |= WSSCREEN_UNDERLINE;
 
 	sc->sc_scrlist[0] = &sc->sc_wsd;
 	sc->sc_screenlist.nscreens = 1;
@@ -1144,10 +1146,21 @@ int
 stifb_mapchar(void *v, int uni, u_int *index)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
+	struct sti_rom *rom = sc->sc_rom;
+	struct sti_dd *dd = &rom->rom_dd;
 	struct sti_font *fp = &sc->sc_curfont;
 	int c;
 
-	switch (fp->type) {
+	if (dd->dd_grid[0] == STI_DD_FIREGL) {
+		/*
+		 * The FireGL ROM apparently ignores the high bit of
+		 * character numbers.
+		 */
+		if (uni >= 0x80)
+			c = -1;
+		else
+			c = uni;
+	} else switch (fp->type) {
 	case STI_FONT_HPROMAN8:
 		if (uni >= 0x80 && uni < 0xa0)
 			c = -1;
