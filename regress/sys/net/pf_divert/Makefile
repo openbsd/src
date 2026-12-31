@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.25 2026/12/25 17:35:41 bluhm Exp $
+#	$OpenBSD: Makefile,v 1.26 2026/12/31 15:32:14 bluhm Exp $
 
 # The following ports must be installed for the regression tests:
 # p5-Socket6		Perl defines relating to AF_INET6 sockets
@@ -88,7 +88,9 @@ TARGETS ?=		\
 	inet-reuse-rip-reply-to-reply-to inet6-reuse-rip-reply-to-reply-to \
 	inet-args-udp-packet-in inet6-args-udp-packet-in \
 	inet-args-udp-packet-out inet6-args-udp-packet-out \
-	inet-args-tcp-to-keepalive inet6-args-tcp-to-keepalive
+	inet-args-tcp-to-keepalive inet6-args-tcp-to-keepalive \
+	inet-args-tcp-to-keepalive-rdomain \
+	inet6-args-tcp-to-keepalive-rdomain
 REGRESS_TARGETS =	${TARGETS:S/^/run-/}
 CLEANFILES +=		*.log *.port *.ktrace ktrace.out stamp-*
 
@@ -121,6 +123,42 @@ PERLPATH =
 PERLINC =	-I${.CURDIR}
 PERLPATH =	${.CURDIR}/
 .endif
+
+# The rdomain tests need an additional routing domain on the remote
+# machine.  The number must match the rtable in the args files.
+
+N1 =		11
+
+.PHONY: busy-rdomains ifconfig unconfig
+
+REGRESS_SETUP_ONCE +=	busy-rdomains
+busy-rdomains:
+	# Check if rdomains are busy.
+.for n in ${N1}
+	@if ssh ${REMOTE_SSH} /sbin/ifconfig | \
+	    grep -v '^lo$n:' | grep ' rdomain $n '; then \
+	    echo routing domain $n is already used >&2; exit 1; fi
+.endfor
+
+REGRESS_SETUP_ONCE +=	ifconfig
+ifconfig: unconfig
+	# Create and configure routing domain loopback on remote machine.
+.for n in ${N1}
+	ssh ${REMOTE_SSH} ${SUDO} /sbin/ifconfig lo$n rdomain $n
+	ssh ${REMOTE_SSH} ${SUDO} /sbin/ifconfig lo$n inet 127.0.0.1/8
+	ssh ${REMOTE_SSH} ${SUDO} /sbin/ifconfig lo$n inet6 ::1/128
+	ssh ${REMOTE_SSH} ${SUDO} /sbin/route -n -T $n add \
+	    -inet default 127.0.0.1
+	ssh ${REMOTE_SSH} ${SUDO} /sbin/route -n -T $n add \
+	    -inet6 default ::1
+.endfor
+
+REGRESS_CLEANUP +=	unconfig
+unconfig:
+	# Destroy routing domain loopback on remote machine.
+.for n in ${N1}
+	-ssh ${REMOTE_SSH} ${SUDO} /sbin/ifconfig lo$n destroy 2>/dev/null
+.endfor
 
 # The arg tests take a perl hash with arguments controlling the test
 # parameters.  The remote.pl test has local client or server and the

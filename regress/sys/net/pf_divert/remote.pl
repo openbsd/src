@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-#	$OpenBSD: remote.pl,v 1.11 2026/12/25 17:35:41 bluhm Exp $
+#	$OpenBSD: remote.pl,v 1.12 2026/12/31 15:32:14 bluhm Exp $
 
 # Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -214,6 +214,7 @@ if ($mode eq "divert") {
 		my $divertcommand = $divert =~ /packet/ ?
 		    "divert-packet port 666" :
 		    "divert-to $s->{listenaddr} $divertport";
+		$divertcommand .= " rtable $args{rtable}" if $args{rtable};
 		# do not let packets pass that do not match the divert state
 		print $pf "block out log quick $af proto $protocol ".
 		    "from $ARGV[0] $port to $ARGV[1] label regress\n"

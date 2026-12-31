@@ -1,4 +1,4 @@
-#	$OpenBSD: Remote.pm,v 1.11 2026/12/25 17:35:41 bluhm Exp $
+#	$OpenBSD: Remote.pm,v 1.12 2026/12/31 15:32:14 bluhm Exp $
 
 # Copyright (c) 2010-2026 Alexander Bluhm <bluhm@openbsd.org>
 #
@@ -118,10 +118,12 @@ sub child {
 	my @sshopts = $ENV{SSH_OPTIONS} ? split(' ', $ENV{SSH_OPTIONS}) : ();
 	my @sudo = $ENV{SUDO} ? ($ENV{SUDO}, "env", "SUDO=$ENV{SUDO}") : ();
 	my @ktrace = $ENV{KTRACE} ? "KTRACE=$ENV{KTRACE}" : ();
+	my @rtable = $self->{rtable} ?
+	    ("route", "-T", $self->{rtable}, "exec") : ();
 	my $dir = dirname($0);
 	$dir = getcwd() if ! $dir || $dir eq ".";
 	my @cmd = ("ssh", $self->{remotessh},
-	    @sudo, @ktrace, "perl",
+	    @sudo, @ktrace, @rtable, "perl",
 	    "-I", $dir, "$dir/".basename($0), @remoteopts, $self->{af},
 	    $self->{bindaddr}, $self->{connectaddr}, $self->{connectport},
 	    ($self->{bindport} ? $self->{bindport} : ()),

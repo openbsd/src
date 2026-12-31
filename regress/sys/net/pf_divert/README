@@ -25,6 +25,9 @@ The args-tcp-to-keepalive tests do the same, but the connection is
 idle between two messages.  TCP keepalive with short timeout is
 activated on the server.  The connection survives only if the
 keepalive packets match the pf state, as a pf rule blocks all others.
+For args-tcp-to-keepalive-rdomain the server runs in routing domain
+11, while the packets arrive in routing domain 0.  The test creates
+the interface lo11 on the remote machine, pf must not skip it.
 
 The args-...-reply tests install an outgoing divert-reply pf rule
 on the remote machine and start a client there.  The client binds
