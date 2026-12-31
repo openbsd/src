@@ -1,4 +1,4 @@
-/*	$OpenBSD: vm_machdep.c,v 1.13 2026/05/09 17:38:50 jsing Exp $	*/
+/*	$OpenBSD: vm_machdep.c,v 1.14 2026/12/31 18:27:29 kettenis Exp $	*/
 
 /*-
  * Copyright (c) 1995 Charles M. Hannum.  All rights reserved.
@@ -95,6 +95,10 @@ cpu_fork(struct proc *p1, struct proc *p2, void *stack, void *tcb,
 	tf = (struct trapframe *)STACKALIGN(tf);
 	pcb->pcb_tf = tf;
 	*tf = *p1->p_addr->u_pcb.pcb_tf;
+
+	/* The FPU and vector state of the child are only in its PCB. */
+	tf->tf_sstatus &= ~(SSTATUS_FS_MASK | SSTATUS_VS_MASK);
+	tf->tf_sstatus |= SSTATUS_FS_OFF | SSTATUS_VS_OFF;
 
 	if (stack != NULL)
 		tf->tf_sp = STACKALIGN(stack);
