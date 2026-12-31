@@ -1,4 +1,4 @@
-/*	$OpenBSD: utils.c,v 1.10 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: utils.c,v 1.11 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2003-2012 Alexandre Ratchov <alex@caoua.org>
  *
@@ -139,12 +139,12 @@ xstrdup(char *s)
 }
 
 size_t
-xvsnprintf(char *buf, size_t size, const char *fmt, va_list ap)
+str_vfmt(char *buf, size_t size, const char *fmt, va_list ap)
 {
 	int n;
 
-	if (size > INT_MAX) {
-		logx(1, "%s: overflow", __func__);
+	if (size < 1 || size > INT_MAX) {
+		logx(1, "%s: invalid buffer size", __func__);
 		panic();
 	}
 	n = vsnprintf(buf, size, fmt, ap);
@@ -152,17 +152,27 @@ xvsnprintf(char *buf, size_t size, const char *fmt, va_list ap)
 		logx(1, "%s: conversion failed", __func__);
 		panic();
 	}
-	return (size_t)n;
+	if ((size_t)n >= size)
+		return size - 1;
+
+	return n;
 }
 
+/*
+ * Format the string with vsnprintf(3) and, unlike the latter, return the
+ * length of the (possibly truncated) string stored in the given buffer.
+ * The returned length is always a valid offset into the buffer and it
+ * always contains a valid 0-terminated string. The buffer must be valid
+ * and may not be zero-sized.
+ */
 size_t
-xsnprintf(char *buf, size_t size, const char *fmt, ...)
+str_fmt(char *buf, size_t size, const char *fmt, ...)
 {
 	va_list ap;
 	size_t n;
 
 	va_start(ap, fmt);
-	n = xvsnprintf(buf, size, fmt, ap);
+	n = str_vfmt(buf, size, fmt, ap);
 	va_end(ap);
 	return n;
 }

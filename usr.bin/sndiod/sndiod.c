@@ -1,4 +1,4 @@
-/*	$OpenBSD: sndiod.c,v 1.63 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: sndiod.c,v 1.64 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2008-2012 Alexandre Ratchov <alex@caoua.org>
  *
@@ -647,7 +647,7 @@ main(int argc, char **argv)
 	for (i = 0; i < MIDITHRU_NMAX; i++) {
 		char name[CTL_NAMEMAX];
 
-		xsnprintf(name, sizeof(name), "default-%d", i);
+		str_fmt(name, sizeof(name), "default-%d", i);
 		midithru_new(name);
 	}
 

@@ -1,4 +1,4 @@
-/*	$OpenBSD: opt.c,v 1.28 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: opt.c,v 1.29 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2008-2011 Alexandre Ratchov <alex@caoua.org>
  *
@@ -398,12 +398,14 @@ opt_setalt(struct opt *o, struct dev *d)
 	o->alt_list = a;
 
 #ifdef DEBUG
-	size_t n = 0;
 	char buf[128];
+	char *p = buf, *end = buf + sizeof(buf);
+
+	buf[0] = 0;
 
 	for (a = o->alt_list; a != NULL; a = a->next) {
-		n += xsnprintf(buf + n, n >= sizeof(buf) ? 0 : sizeof(buf) - n,
-		    "%s%s", a->dev->path, (a->next != NULL) ? ", " : "");
+		p += str_fmt(p, end - p, "%s%s",
+		    a->dev->path, (a->next != NULL) ? ", " : "");
 	}
 	logx(2, "%s: alt -> %s", o->name, buf);
 #endif

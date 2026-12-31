@@ -1,4 +1,4 @@
-/*	$OpenBSD: file.c,v 1.30 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: file.c,v 1.31 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2008-2012 Alexandre Ratchov <alex@caoua.org>
  *
@@ -289,19 +289,23 @@ filelist_fmt(char *buf, size_t size, struct pollfd *pfd, int ret)
 {
 	struct file *f;
 	const char *sep = "";
-	size_t n = 0;
+	char *p = buf, *end = buf + size;
 	int i;
 
+	buf[0] = 0;
+
 	for (f = file_list; f != NULL; f = f->next) {
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "%s%s:", sep, f->name);
+
+		p += str_fmt(p, end - p, "%s%s:", sep, f->name);
+
 		for (i = 0; i < f->nfds; i++) {
-			n += xsnprintf(buf + n, n < size ? size - n : 0, " 0x%x",
+			p += str_fmt(p, end - p, " 0x%x",
 			    ret ? pfd->revents : pfd->events);
 			pfd++;
 		}
 		sep = ", ";
 	}
-	return n;
+	return p - buf;
 }
 #endif
 

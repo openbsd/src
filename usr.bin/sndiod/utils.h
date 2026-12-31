@@ -1,4 +1,4 @@
-/*	$OpenBSD: utils.h,v 1.9 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: utils.h,v 1.10 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2003-2012 Alexandre Ratchov <alex@caoua.org>
  *
@@ -30,12 +30,14 @@
 void panic(void);
 void log_flush(void);
 void log_do(const char *, ...) __attribute__((__format__ (printf, 1, 2)));
-size_t xvsnprintf(char *, size_t, const char *, va_list)
+size_t str_vfmt(char *, size_t, const char *, va_list)
 	__attribute__((__format__ (printf, 3, 0)))
+	__attribute__((__nonnull__ (1)))
 	__attribute__((__nonnull__ (3)))
 	__attribute__((__bounded__(__string__, 1, 2)));
-size_t xsnprintf(char *, size_t, const char *, ...)
+size_t str_fmt(char *, size_t, const char *, ...)
 	__attribute__((__format__ (printf, 3, 4)))
+	__attribute__((__nonnull__ (1)))
 	__attribute__((__nonnull__ (3)))
 	__attribute__((__bounded__ (__string__, 1, 2)));
 void *xmalloc(size_t);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: sock.c,v 1.72 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: sock.c,v 1.73 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2008-2012 Alexandre Ratchov <alex@caoua.org>
  *
@@ -742,12 +742,12 @@ sock_hello(struct sock *f)
 	 */
 	if (type & AMSG_TYPE_MAGIC) {
 		type = type & ~AMSG_TYPE_MAGIC;
-		xsnprintf(name, sizeof(name), "%s%s",
+		str_fmt(name, sizeof(name), "%s%s",
 		    type == AMSG_TYPE_MIDITHRU ? "default-" : "",
 		    p->opt);
 	} else {
 		type = type >> 4;
-		xsnprintf(name, sizeof(name), "%s%d",
+		str_fmt(name, sizeof(name), "%s%d",
 		    type == AMSG_TYPE_MIDITHRU ? "default-" : "",
 		    type & 0xf);
 	}

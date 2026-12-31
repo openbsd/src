@@ -1,4 +1,4 @@
-/*	$OpenBSD: dev.c,v 1.148 2026/11/20 09:18:15 ratchov Exp $	*/
+/*	$OpenBSD: dev.c,v 1.149 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2008-2012 Alexandre Ratchov <alex@caoua.org>
  *
@@ -138,21 +138,22 @@ size_t
 chans_fmt(char *buf, size_t size, int mode, int pmin, int pmax, int rmin, int rmax)
 {
 	const char *sep = "";
-	size_t n = 0;
+	char *p = buf, *end = buf + size;
+
+	buf[0] = 0;
 
 	if (mode & MODE_PLAY) {
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "play %d:%d", pmin, pmax);
+		p += str_fmt(p, end - p, "play %d:%d", pmin, pmax);
 		sep = ", ";
 	}
 	if (mode & MODE_REC) {
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "%srec %d:%d", sep, rmin, rmax);
+		p += str_fmt(p, end - p, "%srec %d:%d", sep, rmin, rmax);
 		sep = ", ";
 	}
 	if (mode & MODE_MON) {
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "%smon", sep);
+		p += str_fmt(p, end - p, "%smon", sep);
 	}
-
-	return n;
+	return p - buf;
 }
 
 /*
@@ -764,7 +765,7 @@ dev_new(char *path, struct aparams *par, unsigned int hold, unsigned int autovol
 	d->slot_list = NULL;
 	d->master = MIDI_MAXCTL;
 	d->master_enabled = 0;
-	xsnprintf(d->name, CTL_NAMEMAX, "%u", d->num);
+	str_fmt(d->name, CTL_NAMEMAX, "%u", d->num);
 	for (pd = &dev_list; *pd != NULL; pd = &(*pd)->next)
 		;
 	d->next = *pd;
@@ -1849,14 +1850,14 @@ ctlslot_update(struct ctlslot *s)
 size_t
 ctl_node_fmt(char *buf, size_t size, struct ctl_node *c)
 {
-	size_t n;
+	char *p = buf, *end = buf + size;
 
-	n = xsnprintf(buf, size, "%s", c->name);
+	p += str_fmt(p, end - p, "%s", c->name);
 
 	if (c->unit >= 0)
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "%d", c->unit);
+		p += str_fmt(p, end - p, "%d", c->unit);
 
-	return n;
+	return p - buf;
 }
 
 size_t
@@ -1864,53 +1865,53 @@ ctl_scope_fmt(char *buf, size_t size, struct ctl *c)
 {
 	switch (c->scope) {
 	case CTL_HW:
-		return xsnprintf(buf, size, "hw:%s/%u",
+		return str_fmt(buf, size, "hw:%s/%u",
 		    c->u.hw.dev->name, c->u.hw.addr);
 	case CTL_DEV_MASTER:
-		return xsnprintf(buf, size, "dev_master:%s",
+		return str_fmt(buf, size, "dev_master:%s",
 		    c->u.dev_master.dev->name);
 	case CTL_APP_LEVEL:
-		return xsnprintf(buf, size, "app_level:%s/%s",
+		return str_fmt(buf, size, "app_level:%s/%s",
 		    c->u.app_level.opt->name, c->u.app_level.app->name);
 	case CTL_OPT_DEV:
-		return xsnprintf(buf, size, "opt_dev:%s/%s",
+		return str_fmt(buf, size, "opt_dev:%s/%s",
 		    c->u.opt_dev.opt->name, c->u.opt_dev.dev->name);
 	case CTL_OPT_MODE:
-		return xsnprintf(buf, size, "opt_mode:%s/%s",
+		return str_fmt(buf, size, "opt_mode:%s/%s",
 		    c->u.opt_mode.opt->name, opt_modes[c->u.opt_mode.idx].name);
 	case CTL_MIDI_PORT:
-		return xsnprintf(buf, size, "midi_port:%s/%u",
+		return str_fmt(buf, size, "midi_port:%s/%u",
 		    c->u.midi.midithru->name, c->u.midi.port->num);
 	case CTL_MIDI_THRU:
-		return xsnprintf(buf, size, "midi_thru:%s",
+		return str_fmt(buf, size, "midi_thru:%s",
 		    c->u.midi.midithru->name);
 	default:
-		return xsnprintf(buf, size, "unknown");
+		return str_fmt(buf, size, "unknown");
 	}
 }
 
 size_t
 ctl_fmt(char *buf, size_t size, struct ctl *c)
 {
-	size_t n;
+	char *p = buf, *end = buf + size;
 
-	n = xsnprintf(buf, size, "%s/", c->group);
-	n += ctl_node_fmt(buf + n, n < size ? size - n : 0, &c->node0);
-	n += xsnprintf(buf + n, n < size ? size - n : 0, ".%s", c->func);
+	p += str_fmt(p, end - p, "%s/", c->group);
+	p += ctl_node_fmt(p, end - p, &c->node0);
+	p += str_fmt(p, end - p, ".%s", c->func);
 
 	switch (c->type) {
 	case CTL_VEC:
 	case CTL_LIST:
 	case CTL_SEL:
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "[");
-		n += ctl_node_fmt(buf + n, n < size ? size - n : 0, &c->node1);
-		n += xsnprintf(buf + n, n < size ? size - n : 0, "]");
+		p += str_fmt(p, end - p, "[");
+		p += ctl_node_fmt(p, end - p, &c->node1);
+		p += str_fmt(p, end - p, "]");
 	}
 
 	if (c->display[0] != 0)
-		n += xsnprintf(buf + n, n < size ? size - n : 0, " (%s)", c->display);
+		p += str_fmt(p, end - p, " (%s)", c->display);
 
-	return n;
+	return p - buf;
 }
 
 int

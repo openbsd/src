@@ -1,4 +1,4 @@
-/*	$OpenBSD: listen.c,v 1.21 2026/11/20 09:18:47 ratchov Exp $	*/
+/*	$OpenBSD: listen.c,v 1.22 2026/12/31 15:03:19 ratchov Exp $	*/
 /*
  * Copyright (c) 2008 Alexandre Ratchov <alex@caoua.org>
  *
@@ -87,16 +87,12 @@ listen_new_un(unsigned int unit)
 	uid = geteuid();
 	if (uid == 0) {
 		mask = 022;
-		len = xsnprintf(sockname.sun_path, sizeof(sockname.sun_path),
+		len = str_fmt(sockname.sun_path, sizeof(sockname.sun_path),
 		    SOCKPATH_DIR "/" SOCKPATH_FILE "%u", unit);
 	} else {
 		mask = 077;
-		len = xsnprintf(sockname.sun_path, sizeof(sockname.sun_path),
+		len = str_fmt(sockname.sun_path, sizeof(sockname.sun_path),
 		    SOCKPATH_DIR "-%u/" SOCKPATH_FILE "%u", uid, unit);
-	}
-	if (len >= sizeof(sockname.sun_path)) {
-		logx(0, "unix socket name too long");
-		return 0;
 	}
 
 	while (sockname.sun_path[len] != '/')
@@ -171,7 +167,7 @@ listen_new_tcp(char *addr, unsigned int port)
 	 * obtain a list of possible addresses for the host/port
 	 */
 	memset(&aihints, 0, sizeof(struct addrinfo));
-	xsnprintf(serv, sizeof(serv), "%u", port);
+	str_fmt(serv, sizeof(serv), "%u", port);
 	host = strcmp(addr, "-") == 0 ? NULL : addr;
 	aihints.ai_flags |= AI_PASSIVE;
 	aihints.ai_socktype = SOCK_STREAM;
