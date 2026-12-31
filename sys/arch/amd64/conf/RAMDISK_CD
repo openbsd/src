@@ -1,4 +1,4 @@
-#	$OpenBSD: RAMDISK_CD,v 1.220 2026/12/27 17:58:06 gnezdo Exp $
+#	$OpenBSD: RAMDISK_CD,v 1.221 2026/12/31 14:30:35 mglocker Exp $
 
 machine		amd64
 maxusers	4
@@ -43,6 +43,7 @@ acpiec*		at acpi?
 acpipci*	at acpi?
 acpiprt*	at acpi?
 acpimadt0	at acpi?
+acpimcfg*	at acpi?
 #acpitz*	at acpi?
 amdgpio*	at acpi?
 aplgpio*	at acpi?
