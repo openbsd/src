@@ -1,4 +1,4 @@
-/*	$OpenBSD: privsep.c,v 1.82 2026/12/22 11:36:39 bluhm Exp $	*/
+/*	$OpenBSD: privsep.c,v 1.83 2026/12/31 16:11:54 bluhm Exp $	*/
 
 /*
  * Copyright (c) 2003 Anil Madhavapeddy <anil@recoil.org>
@@ -94,6 +94,7 @@ static void must_write(int, void *, size_t);
 static int  may_read(int, void *, size_t);
 
 static struct passwd *pw;
+static struct stat devnull;
 
 static int
 transform_path(char *path, size_t pathsize, const char *from, const char *to)
@@ -203,6 +204,10 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 	pw = getpwnam("_syslogd");
 	if (pw == NULL)
 		errx(1, "unknown user _syslogd");
+
+	/* unveil(2) of a log file /dev/null would prevent stat(2) later */
+	if (stat(_PATH_DEVNULL, &devnull) == -1)
+		err(1, "stat %s", _PATH_DEVNULL);
 
 	if (unveil(conf, "r") == -1)
 		err(1, "unveil %s", conf);
@@ -498,7 +503,7 @@ priv_exec(const char *conf, int numeric, int child, int argc, char *argv[])
 static int
 open_file(char *path)
 {
-	struct stat st, nst;
+	struct stat st;
 	int fd;
 
 	/* must not start with | */
@@ -519,10 +524,8 @@ open_file(char *path)
 	/* logging to tty allowed */
 	if (isatty(fd))
 		return (fd);
-	if (stat(_PATH_DEVNULL, &nst) == -1)
-		goto bad_file;
 	/* logging to /dev/null allowed */
-	if (S_ISCHR(nst.st_mode) && st.st_rdev == nst.st_rdev)
+	if (S_ISCHR(devnull.st_mode) && st.st_rdev == devnull.st_rdev)
 		return (fd);
 	/* sorry, logging to parallel printer does not work anymore */
 	errno = EFTYPE;
