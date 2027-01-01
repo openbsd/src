@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile,v 1.1 2026/12/29 22:21:02 kirill Exp $
+# $OpenBSD: Makefile,v 1.2 2027/01/01 17:06:19 miod Exp $
 
 PROG=		kcopy
 SRCS=		kcopy.c
@@ -6,7 +6,7 @@ LDADD+=		-lpthread
 DPADD+=		${LIBPTHREAD}
 NOPIE=		yes
 WARNINGS=	yes
-CLEANFILES+=	kcopy_kernel.S kcopy_kernel.c
+CLEANFILES+=	kcopy_kernel.S kcopy_kernel_c.c
 
 KERNEL_ROOT=	${.CURDIR}/../../../..
 
@@ -127,11 +127,11 @@ kcopy_kernel.S: ${KERNEL_SRC} Makefile
 	} > $@
 
 .elif "${MACHINE_ARCH}" == "hppa"
-SRCS+=		kcopy_kernel.c kcopy_kernel.S
+SRCS+=		kcopy_kernel_c.c kcopy_kernel.S
 KERNEL_SRC=	${KERNEL_ROOT}/sys/arch/hppa/hppa/machdep.c
 SPCOPY_SRC=	${KERNEL_ROOT}/sys/lib/libkern/arch/hppa/spcopy.S
 
-kcopy_kernel.c: ${KERNEL_SRC} Makefile
+kcopy_kernel_c.c: ${KERNEL_SRC} Makefile
 	{ \
 		printf '%s\n' \
 		    '#include <stddef.h>' \
@@ -267,11 +267,11 @@ kcopy_kernel.S: ${KERNEL_SRC} ${LIBKERN_SRC} Makefile
 	} > $@
 
 .elif "${MACHINE_ARCH}" == "powerpc"
-SRCS+=		kcopy_kernel.c kcopy_kernel.S
+SRCS+=		kcopy_kernel_c.c kcopy_kernel.S
 KERNEL_SRC=	${KERNEL_ROOT}/sys/arch/macppc/macppc/machdep.c
 LIBKERN_SRC=	${KERNEL_ROOT}/sys/lib/libkern/arch/powerpc/memmove.S
 
-kcopy_kernel.c: ${KERNEL_SRC} Makefile
+kcopy_kernel_c.c: ${KERNEL_SRC} Makefile
 	{ \
 		printf '%s\n' \
 		    '#include <stddef.h>' \
