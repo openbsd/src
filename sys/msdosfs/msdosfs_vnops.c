@@ -1,4 +1,4 @@
-/*	$OpenBSD: msdosfs_vnops.c,v 1.144 2026/12/30 06:12:32 gnezdo Exp $	*/
+/*	$OpenBSD: msdosfs_vnops.c,v 1.145 2027/01/01 00:06:40 gnezdo Exp $	*/
 /*	$NetBSD: msdosfs_vnops.c,v 1.63 1997/10/17 11:24:19 ws Exp $	*/
 
 /*-
@@ -994,22 +994,28 @@ abortit:
 	VOP_UNLOCK(fvp);
 	if (VTODE(fdvp)->de_StartCluster != VTODE(tdvp)->de_StartCluster)
 		newparent = 1;
-	vrele(fdvp);
 	if (doingdirectory && newparent) {
 		if (error)	/* write access check above */
 			goto bad1;
 		if (xp != NULL)
 			vput(tvp);
 		/*
+		 * Compensate for the reference doscheckpath() loses.
+		 */
+		vref(tdvp);
+		/*
 		 * doscheckpath() vput()'s dp,
 		 * so we have to do a relookup afterwards
 		 */
-		if ((error = doscheckpath(ip, dp)) != 0)
+		if ((error = doscheckpath(ip, dp)) != 0) {
+			vrele(tdvp);
 			goto out;
+		}
 		if ((tcnp->cn_flags & SAVESTART) == 0)
 			panic("msdosfs_rename: lost to startdir");
 		if ((error = vfs_relookup(tdvp, &tvp, tcnp)) != 0)
 			goto out;
+		vrele(tdvp); /* relookup() acquired a reference */
 		dp = VTODE(tdvp);
 		xp = tvp ? VTODE(tvp) : NULL;
 	}
@@ -1061,7 +1067,8 @@ abortit:
 		panic("msdosfs_rename: lost from startdir");
 	if (!newparent)
 		VOP_UNLOCK(tdvp);
-	(void) vfs_relookup(fdvp, &fvp, fcnp);
+	if (vfs_relookup(fdvp, &fvp, fcnp) == 0)
+		vrele(fdvp);	/* else relookup did vrele() */
 	if (fvp == NULL) {
 		/*
 		 * From name has disappeared.
@@ -1182,12 +1189,12 @@ abortit:
 
 bad:
 	VOP_UNLOCK(fvp);
-	vrele(fdvp);
 bad1:
 	if (xp)
 		vput(tvp);
 	vput(tdvp);
 out:
+	vrele(fdvp);
 	if (doingdirectory)
 		ip->de_flag &= ~DE_RENAME;
 	vrele(fvp);
