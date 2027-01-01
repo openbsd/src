@@ -1,4 +1,4 @@
-/*	$OpenBSD: efiboot.c,v 1.17 2026/12/27 19:02:52 mglocker Exp $	*/
+/*	$OpenBSD: efiboot.c,v 1.18 2027/01/01 12:18:17 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2015 YASUOKA Masahiko <yasuoka@yasuoka.net>
@@ -994,7 +994,9 @@ struct fdt_dtb {
 	  "spacemit/k1-bananapi-f3.dtb" },
 	{ "spacemit k1-x evb board",
 	  "spacemit/k1-milkv-jupiter.dtb" },
-	{ "spacemit k3-pico-itx board",
+	{ "spacemit k3 pico itx board",			/* U-Boot */
+	  "spacemit/k3-pico-itx.dtb" },
+	{ "spacemit k3-pico-itx board",			/* EDK2 */
 	  "spacemit/k3-pico-itx.dtb" },
 };
 
