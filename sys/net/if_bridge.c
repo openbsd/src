@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_bridge.c,v 1.383 2026/11/12 13:59:44 henning Exp $	*/
+/*	$OpenBSD: if_bridge.c,v 1.384 2027/01/01 04:38:11 dlg Exp $	*/
 
 /*
  * Copyright (c) 1999, 2000 Jason L. Wright (jason@thought.net)
@@ -150,11 +150,11 @@ struct niqueue bridgeintrq = NIQUEUE_INITIALIZER(1024, NETISR_BRIDGE);
 struct if_clone bridge_cloner =
     IF_CLONE_INITIALIZER("bridge", bridge_clone_create, bridge_clone_destroy);
 
-const struct ether_port bridge_brport = {
-	bridge_input,
-	bridge_take,
-	bridge_rele,
-	NULL,
+const struct ether_port bridge_port = {
+	.ep_input	= bridge_input,
+	.ep_port_take	= bridge_take,
+	.ep_port_rele	= bridge_rele,
+	.ep_type	= ETHER_PORT_BRIDGE,
 };
 
 void
@@ -295,7 +295,7 @@ bridge_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 			break;
 		}
 
-		error = ether_brport_isset(ifs);
+		error = ether_port_isset(ifs);
 		if (error != 0) {
 			if_put(ifs);
 			break;
@@ -347,7 +347,7 @@ bridge_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 		ifs->if_bridgeidx = ifp->if_index;
 		task_set(&bif->bif_dtask, bridge_ifdetach, bif);
 		if_detachhook_add(ifs, &bif->bif_dtask);
-		ether_brport_set(bif->ifp, &bridge_brport);
+		ether_port_set(bif->ifp, &bridge_port);
 		SMR_SLIST_INSERT_HEAD_LOCKED(&sc->sc_iflist, bif, bif_next);
 		break;
 	case SIOCBRDGDEL:
@@ -550,7 +550,7 @@ bridge_ifremove(struct bridge_iflist *bif)
 
 	SMR_SLIST_REMOVE_LOCKED(&sc->sc_iflist, bif, bridge_iflist, bif_next);
 	if_detachhook_del(bif->ifp, &bif->bif_dtask);
-	ether_brport_clr(bif->ifp);
+	ether_port_clr(bif->ifp);
 
 	smr_barrier();
 

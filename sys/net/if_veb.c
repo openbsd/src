@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_veb.c,v 1.78 2026/11/15 09:18:33 dlg Exp $ */
+/*	$OpenBSD: if_veb.c,v 1.79 2027/01/01 04:38:11 dlg Exp $ */
 
 /*
  * Copyright (c) 2021 David Gwynne <dlg@openbsd.org>
@@ -1767,7 +1767,7 @@ veb_add_port(struct veb_softc *sc, const struct ifbreq *req, unsigned int span)
 
 	isvport = if_is_vport(ifp0);
 
-	error = ether_brport_isset(ifp0);
+	error = ether_port_isset(ifp0);
 	if (error != 0)
 		goto put;
 
@@ -1806,6 +1806,7 @@ veb_add_port(struct veb_softc *sc, const struct ifbreq *req, unsigned int span)
 	p->p_brport.ep_port = p;
 	p->p_brport.ep_port_take = veb_ep_brport_take;
 	p->p_brport.ep_port_rele = veb_ep_brport_rele;
+	p->p_brport.ep_type = ETHER_PORT_BRIDGE;
 
 	if (span) {
 		ports_ptr = &sc->sc_spans;
@@ -1833,7 +1834,7 @@ veb_add_port(struct veb_softc *sc, const struct ifbreq *req, unsigned int span)
 	nm = veb_ports_insert(om, p);
 
 	/* this might have changed if we slept for malloc or ifpromisc */
-	error = ether_brport_isset(ifp0);
+	error = ether_port_isset(ifp0);
 	if (error != 0)
 		goto unpromisc;
 
@@ -1846,7 +1847,7 @@ veb_add_port(struct veb_softc *sc, const struct ifbreq *req, unsigned int span)
 	/* commit */
 	SMR_PTR_SET_LOCKED(ports_ptr, nm);
 
-	ether_brport_set(ifp0, &p->p_brport);
+	ether_port_set(ifp0, &p->p_brport);
 	if (!isvport) { /* vport is special */
 		ifp0->if_ioctl = veb_p_ioctl;
 		ifp0->if_output = veb_p_output;
@@ -3121,12 +3122,12 @@ veb_del_vid_addr(struct veb_softc *sc, const struct ifbvareq *ifbva)
 static int
 veb_p_ioctl(struct ifnet *ifp0, u_long cmd, caddr_t data)
 {
-	const struct ether_port *ep = ether_brport_get_locked(ifp0);
+	const struct ether_port *ep = ether_port_get_locked(ifp0);
 	struct veb_port *p;
 	int error = 0;
 
 	KASSERTMSG(ep != NULL,
-	    "%s: %s called without an ether_brport set",
+	    "%s: %s called without an ether_port set",
 	    ifp0->if_xname, __func__);
 	KASSERTMSG((ep->ep_input == veb_port_input) ||
 	    (ep->ep_input == veb_span_input),
@@ -3163,7 +3164,7 @@ veb_p_output(struct ifnet *ifp0, struct mbuf *m, struct sockaddr *dst,
 	}
 
 	smr_read_enter();
-	ep = ether_brport_get(ifp0);
+	ep = ether_port_get(ifp0);
 	if (ep != NULL && ep->ep_input == veb_port_input) {
 		struct veb_port *p = ep->ep_port;
 		p_output = p->p_output; /* code doesn't go away */
@@ -3179,7 +3180,7 @@ veb_p_output(struct ifnet *ifp0, struct mbuf *m, struct sockaddr *dst,
 }
 
 /*
- * there must be an smr_barrier after ether_brport_clr() and before
+ * there must be an smr_barrier after ether_port_clr() and before
  * veb_port is freed in veb_p_fini()
  */
 
@@ -3192,7 +3193,7 @@ veb_p_unlink(struct veb_softc *sc, struct veb_port *p)
 	ifp0->if_ioctl = p->p_ioctl;
 	ifp0->if_output = p->p_output;
 
-	ether_brport_clr(ifp0); /* needs an smr_barrier */
+	ether_port_clr(ifp0); /* needs an smr_barrier */
 
 	if_detachhook_del(ifp0, &p->p_dtask);
 	if_linkstatehook_del(ifp0, &p->p_ltask);
@@ -3707,7 +3708,7 @@ vport_enqueue(struct ifnet *ifp, struct mbuf *m)
 	ac = (struct arpcom *)ifp;
 
 	smr_read_enter();
-	ep = SMR_PTR_GET(&ac->ac_brport);
+	ep = SMR_PTR_GET(&ac->ac_port);
 	if (ep != NULL)
 		ref = ep->ep_port_take(ep->ep_port);
 	smr_read_leave();

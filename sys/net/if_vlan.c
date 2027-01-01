@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_vlan.c,v 1.224 2025/12/18 02:14:09 dlg Exp $	*/
+/*	$OpenBSD: if_vlan.c,v 1.225 2027/01/01 04:38:11 dlg Exp $	*/
 
 /*
  * Copyright 1998 Massachusetts Institute of Technology
@@ -948,7 +948,7 @@ vlan_set_parent(struct vlan_softc *sc, const char *parent)
 	if (error != 0)
 		goto put;
 
-	if (ether_brport_isset(ifp))
+	if (ether_port_isset(ifp))
 		ifsetlro(ifp0, 0);
 
 	/* commit */

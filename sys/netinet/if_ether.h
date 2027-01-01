@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ether.h,v 1.100 2026/12/07 20:13:43 jan Exp $	*/
+/*	$OpenBSD: if_ether.h,v 1.101 2027/01/01 04:38:11 dlg Exp $	*/
 /*	$NetBSD: if_ether.h,v 1.22 1996/05/11 13:00:00 mycroft Exp $	*/
 
 /*
@@ -220,12 +220,20 @@ do {									\
 
 #include <net/if_var.h>	/* for "struct ifnet" */
 
+enum ether_port_type {
+	ETHER_PORT_UNSET,
+	ETHER_PORT_TRUNK,
+	ETHER_PORT_BRIDGE,
+};
+
 struct ether_port {
 	struct mbuf	*(*ep_input)(struct ifnet *, struct mbuf *,
 			   uint64_t, void *, struct netstack *);
 	void		*(*ep_port_take)(void *);
 	void		 (*ep_port_rele)(void *, void *);
 	void		  *ep_port;
+	enum ether_port_type
+			   ep_type;
 };
 
 /*
@@ -241,8 +249,7 @@ struct	arpcom {
 	int	 ac_multicnt;			/* length of ac_multiaddrs */
 	int	 ac_multirangecnt;		/* number of mcast ranges */
 
-	const struct ether_port *ac_trport;
-	const struct ether_port *ac_brport;
+	const struct ether_port *ac_port;
 };
 
 extern int arpt_keep;				/* arp resolved cache expire */
@@ -288,13 +295,13 @@ int	ether_output(struct ifnet *, struct mbuf *, struct sockaddr *,
 void	ether_rtrequest(struct ifnet *, int, struct rtentry *);
 char	*ether_sprintf(u_char *);
 
-int	ether_brport_isset(struct ifnet *);
-void	ether_brport_set(struct ifnet *, const struct ether_port *);
-void	ether_brport_clr(struct ifnet *);
+int	ether_port_isset(struct ifnet *);
+void	ether_port_set(struct ifnet *, const struct ether_port *);
+void	ether_port_clr(struct ifnet *);
 const struct ether_port *
-	ether_brport_get(struct ifnet *);
+	ether_port_get(struct ifnet *);
 const struct ether_port *
-	ether_brport_get_locked(struct ifnet *);
+	ether_port_get_locked(struct ifnet *);
 
 uint64_t	ether_addr_to_e64(const struct ether_addr *);
 void		ether_e64_to_addr(struct ether_addr *, uint64_t);

@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_ethersubr.c,v 1.311 2026/12/31 13:14:45 bluhm Exp $	*/
+/*	$OpenBSD: if_ethersubr.c,v 1.312 2027/01/01 04:38:11 dlg Exp $	*/
 /*	$NetBSD: if_ethersubr.c,v 1.19 1996/05/07 02:40:30 thorpej Exp $	*/
 
 /*
@@ -375,26 +375,6 @@ ether_output(struct ifnet *ifp, struct mbuf *m, struct sockaddr *dst,
 	return (if_enqueue(ifp, m));
 }
 
-static struct mbuf *
-ether_port_input(struct ifnet *ifp, struct mbuf *m, uint64_t dst,
-    const struct ether_port **epp, struct netstack *ns)
-{
-	const struct ether_port *ep;
-	void *ref;
-
-	smr_read_enter();
-	ep = SMR_PTR_GET(epp);
-	if (ep != NULL)
-		ref = ep->ep_port_take(ep->ep_port);
-	smr_read_leave();
-	if (ep != NULL) {
-		m = (*ep->ep_input)(ifp, m, dst, ep->ep_port, ns);
-		ep->ep_port_rele(ref, ep->ep_port);
-	}
-
-	return (m);
-}
-
 /*
  * Process a received Ethernet packet.
  *
@@ -402,22 +382,16 @@ ether_port_input(struct ifnet *ifp, struct mbuf *m, uint64_t dst,
  * support virtual/pseudo interfaces before actual layer 3 protocol
  * handling.
  */
-void
-ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
+
+static struct mbuf *
+ether_l2_input(struct ifnet *ifp, struct mbuf *m, uint64_t dst,
+    const struct ether_port *ep, struct netstack *ns)
 {
-	struct ether_header *eh;
-	void (*input)(struct ifnet *, struct mbuf *, struct netstack *);
-	u_int16_t etype;
 	struct arpcom *ac = (struct arpcom *)ifp;
+	struct ether_header *eh;
+	uint16_t etype;
 	unsigned int sdelim = 0;
-	uint64_t dst, self;
-
-	/* Drop short frames */
-	if (m->m_len < ETHER_HDR_LEN)
-		goto dropanyway;
-
-	eh = mtod(m, struct ether_header *);
-	dst = ether_addr_to_e64((struct ether_addr *)eh->ether_dhost);
+	uint64_t self;
 
 	/*
 	 * First phase:
@@ -426,9 +400,11 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 	 * Ethernet ports into a single logical interface, ie, aggr(4)
 	 * and trunk(4).
 	 */
-	m = ether_port_input(ifp, m, dst, &ac->ac_trport, ns);
-	if (m == NULL)
-		return;
+	if (ep != NULL && ep->ep_type == ETHER_PORT_TRUNK) {
+		m = (*ep->ep_input)(ifp, m, dst, ep->ep_port, ns);
+		if (m == NULL)
+			return (NULL);
+	}
 
 	/*
 	 * Second phase: service delimited packet filtering.
@@ -439,6 +415,7 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 	 * bridge can have a go at forwarding them.
 	 */
 
+	eh = mtod(m, struct ether_header *);
 	etype = ntohs(eh->ether_type);
 
 	if (ISSET(m->m_flags, M_VLANTAG) ||
@@ -446,10 +423,9 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 #if NVLAN > 0
 		m = vlan_input(ifp, m, &sdelim, ns);
 		if (m == NULL)
-			return;
-#else
-		sdelim = 1;
+			return (NULL);
 #endif
+		sdelim = 1;
 	}
 
 	/*
@@ -461,9 +437,11 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 	 * may return it here to ether_input() to support local
 	 * delivery to this port.
 	 */
-	m = ether_port_input(ifp, m, dst, &ac->ac_brport, ns);
-	if (m == NULL)
-		return;
+	if (ep != NULL && ep->ep_type == ETHER_PORT_BRIDGE) {
+		m = (*ep->ep_input)(ifp, m, dst, ep->ep_port, ns);
+		if (m == NULL)
+			return (NULL);
+	}
 
 	/*
 	 * Fourth phase: drop service delimited packets.
@@ -481,7 +459,6 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 	 * Is the packet specifically addressed to this port?
 	 */
 
-	eh = mtod(m, struct ether_header *);
 	self = ether_addr_to_e64((struct ether_addr *)ac->ac_enaddr);
 	if (dst != self) {
 #if NCARP > 0
@@ -492,9 +469,7 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 		    !SMR_LIST_EMPTY_LOCKED(&ifp->if_carp)) {
 			m = carp_input(ifp, m, dst, ns);
 			if (m == NULL)
-				return;
-
-			eh = mtod(m, struct ether_header *);
+				return (NULL);
 		}
 #endif
 
@@ -509,7 +484,10 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 		 * if it came from us.
 		 */
 		if ((ifp->if_flags & IFF_SIMPLEX) == 0) {
-			uint64_t src = ether_addr_to_e64(
+			uint64_t src;
+
+			eh = mtod(m, struct ether_header *);
+			src = ether_addr_to_e64(
 			    (struct ether_addr *)eh->ether_shost);
 			if (self == src)
 				goto dropanyway;
@@ -525,7 +503,20 @@ ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 	 * At this point it is known that the packet is destined
 	 * for layer 3 protocol handling on the local port.
 	 */
-	etype = ntohs(eh->ether_type);
+	return (m);
+
+dropanyway:
+	m_freem(m);
+	return (NULL);
+}
+
+static void
+ether_l3_input(struct ifnet *ifp, struct mbuf *m, uint64_t dst,
+    struct netstack *ns)
+{
+	struct ether_header *eh = mtod(m, struct ether_header *);
+	uint16_t etype = ntohs(eh->ether_type);
+	void (*input)(struct ifnet *, struct mbuf *, struct netstack *);
 
 	switch (etype) {
 	case ETHERTYPE_IP:
@@ -604,56 +595,113 @@ dropanyway:
 	return;
 }
 
-int
-ether_brport_isset(struct ifnet *ifp)
+void
+ether_input(struct ifnet *ifp, struct mbuf *m, struct netstack *ns)
 {
 	struct arpcom *ac = (struct arpcom *)ifp;
+	struct ether_header *eh;
+	uint64_t dst;
+	const struct ether_port *ep;
+	void *ref;
+
+	/* Drop short frames */
+	if (m->m_len < ETHER_HDR_LEN) {
+		m_freem(m);
+		return;
+	}
+
+	eh = mtod(m, struct ether_header *);
+	dst = ether_addr_to_e64((struct ether_addr *)eh->ether_dhost);
+
+	smr_read_enter();
+	ep = SMR_PTR_GET(&ac->ac_port);
+	if (ep != NULL)
+		ref = ep->ep_port_take(ep->ep_port);
+	smr_read_leave();
+
+	m = ether_l2_input(ifp, m, dst, ep, ns);
+
+	if (ep != NULL)
+		ep->ep_port_rele(ref, ep->ep_port);
+
+	if (m == NULL)
+		return;
+
+	ether_l3_input(ifp, m, dst, ns);
+}
+
+int
+ether_port_isset(struct ifnet *ifp)
+{
+	struct arpcom *ac;
+
+	KASSERT(ifp->if_type == IFT_ETHER);
+	ac = (struct arpcom *)ifp;
 
 	KERNEL_ASSERT_LOCKED();
-	if (SMR_PTR_GET_LOCKED(&ac->ac_brport) != NULL)
+	if (SMR_PTR_GET_LOCKED(&ac->ac_port) != NULL)
 		return (EBUSY);
 
 	return (0);
 }
 
 void
-ether_brport_set(struct ifnet *ifp, const struct ether_port *ep)
+ether_port_set(struct ifnet *ifp, const struct ether_port *ep)
 {
-	struct arpcom *ac = (struct arpcom *)ifp;
+	struct arpcom *ac;
+
+	KASSERT(ifp->if_type == IFT_ETHER);
+	ac = (struct arpcom *)ifp;
+
+#ifdef DIAGNOSTIC
+	switch (ep->ep_type) {
+	case ETHER_PORT_TRUNK:
+	case ETHER_PORT_BRIDGE:
+		break;
+
+	case ETHER_PORT_UNSET:
+		panic("ether_port %p ep_type is ETHER_PORT_UNSET", ep);
+	default:
+		panic("ether_port %p ep_type is unknown %u", ep, ep->ep_type);
+	}
+#endif
 
 	KERNEL_ASSERT_LOCKED();
-	KASSERTMSG(SMR_PTR_GET_LOCKED(&ac->ac_brport) == NULL,
-	    "%s setting an already set brport", ifp->if_xname);
+	KASSERTMSG(SMR_PTR_GET_LOCKED(&ac->ac_port) == NULL,
+	    "%s setting an already set port", ifp->if_xname);
 
-	SMR_PTR_SET_LOCKED(&ac->ac_brport, ep);
+	SMR_PTR_SET_LOCKED(&ac->ac_port, ep);
 }
 
 void
-ether_brport_clr(struct ifnet *ifp)
+ether_port_clr(struct ifnet *ifp)
 {
-	struct arpcom *ac = (struct arpcom *)ifp;
+	struct arpcom *ac;
+
+	KASSERT(ifp->if_type == IFT_ETHER);
+	ac = (struct arpcom *)ifp;
 
 	KERNEL_ASSERT_LOCKED();
-	KASSERTMSG(SMR_PTR_GET_LOCKED(&ac->ac_brport) != NULL,
-	    "%s clearing an already clear brport", ifp->if_xname);
+	KASSERTMSG(SMR_PTR_GET_LOCKED(&ac->ac_port) != NULL,
+	    "%s clearing an already clear port", ifp->if_xname);
 
-	SMR_PTR_SET_LOCKED(&ac->ac_brport, NULL);
+	SMR_PTR_SET_LOCKED(&ac->ac_port, NULL);
 }
 
 const struct ether_port *
-ether_brport_get(struct ifnet *ifp)
+ether_port_get(struct ifnet *ifp)
 {
 	struct arpcom *ac = (struct arpcom *)ifp;
 	SMR_ASSERT_CRITICAL();
-	return (SMR_PTR_GET(&ac->ac_brport));
+	return (SMR_PTR_GET(&ac->ac_port));
 }
 
 const struct ether_port *
-ether_brport_get_locked(struct ifnet *ifp)
+ether_port_get_locked(struct ifnet *ifp)
 {
 	struct arpcom *ac = (struct arpcom *)ifp;
 	KERNEL_ASSERT_LOCKED();
-	return (SMR_PTR_GET_LOCKED(&ac->ac_brport));
+	return (SMR_PTR_GET_LOCKED(&ac->ac_port));
 }
 
 /*

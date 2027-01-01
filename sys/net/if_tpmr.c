@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_tpmr.c,v 1.46 2026/11/12 13:59:44 henning Exp $ */
+/*	$OpenBSD: if_tpmr.c,v 1.47 2027/01/01 04:38:11 dlg Exp $ */
 
 /*
  * Copyright (c) 2019 The University of Queensland
@@ -515,7 +515,7 @@ tpmr_add_port(struct tpmr_softc *sc, const struct ifbreq *req)
 		goto put;
 	}
 
-	error = ether_brport_isset(ifp0);
+	error = ether_port_isset(ifp0);
 	if (error != 0)
 		goto put;
 
@@ -548,7 +548,7 @@ tpmr_add_port(struct tpmr_softc *sc, const struct ifbreq *req)
 		goto free;
 
 	/* this might have changed if we slept for malloc or ifpromisc */
-	error = ether_brport_isset(ifp0);
+	error = ether_port_isset(ifp0);
 	if (error != 0)
 		goto unpromisc;
 
@@ -562,6 +562,7 @@ tpmr_add_port(struct tpmr_softc *sc, const struct ifbreq *req)
 	p->p_brport.ep_port_take = tpmr_cpu_take;
 	p->p_brport.ep_port_rele = tpmr_cpu_rele;
 	p->p_brport.ep_port = p;
+	p->p_brport.ep_type = ETHER_PORT_BRIDGE;
 
 	/* commit */
 	DPRINTF(sc, "%s %s trunkport: creating port\n",
@@ -577,7 +578,7 @@ tpmr_add_port(struct tpmr_softc *sc, const struct ifbreq *req)
 	p->p_slot = i;
 
 	/* give the ref to the SMR pointers */
-	ether_brport_set(ifp0, &p->p_brport);
+	ether_port_set(ifp0, &p->p_brport);
 	ifp0->if_ioctl = tpmr_p_ioctl;
 	ifp0->if_output = tpmr_p_output;
 
@@ -675,12 +676,12 @@ done:
 static int
 tpmr_p_ioctl(struct ifnet *ifp0, u_long cmd, caddr_t data)
 {
-	const struct ether_port *ep = ether_brport_get_locked(ifp0);
+	const struct ether_port *ep = ether_port_get_locked(ifp0);
 	struct tpmr_port *p;
 	int error = 0;
 
 	KASSERTMSG(ep != NULL,
-	    "%s: %s called without an ether_brport set",
+	    "%s: %s called without an ether_port set",
 	    ifp0->if_xname, __func__);
 	KASSERTMSG(ep->ep_input == tpmr_input,
 	    "%s: %s called, but ep_input seems wrong (%p != tpmr_input())",
@@ -716,7 +717,7 @@ tpmr_p_output(struct ifnet *ifp0, struct mbuf *m, struct sockaddr *dst,
 	}
 
 	smr_read_enter();
-	ep = ether_brport_get(ifp0);
+	ep = ether_port_get(ifp0);
 	if (ep != NULL && ep->ep_input == tpmr_input) {
 		struct tpmr_port *p = ep->ep_port;
 		p_output = p->p_output; /* code doesn't go away */
@@ -783,7 +784,7 @@ tpmr_p_dtor(struct tpmr_softc *sc, struct tpmr_port *p, const char *op)
 	ifp0->if_ioctl = p->p_ioctl;
 	ifp0->if_output = p->p_output;
 
-	ether_brport_clr(ifp0);
+	ether_port_clr(ifp0);
 
 	sc->sc_nports--;
 	SMR_PTR_SET_LOCKED(&sc->sc_ports[p->p_slot], NULL);

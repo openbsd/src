@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_trunk.c,v 1.168 2026/11/16 11:20:30 dlg Exp $	*/
+/*	$OpenBSD: if_trunk.c,v 1.169 2027/01/01 04:38:11 dlg Exp $	*/
 
 /*
  * Copyright (c) 2005, 2006, 2007 Reyk Floeter <reyk@openbsd.org>
@@ -262,7 +262,6 @@ trunk_port_create(struct trunk_softc *tr, struct ifnet *ifp)
 {
 	struct trunk_softc *tr_ptr;
 	struct trunk_port *tp;
-	struct arpcom *ac0;
 	int error = 0;
 
 	/* Limit the maximal number of trunk ports */
@@ -280,9 +279,9 @@ trunk_port_create(struct trunk_softc *tr, struct ifnet *ifp)
 	if (ifp->if_type != IFT_ETHER)
 		return (EPROTONOSUPPORT);
 
-	ac0 = (struct arpcom *)ifp;
-	if (SMR_PTR_GET_LOCKED(&ac0->ac_trport) != NULL)
-		return (EBUSY);
+	error = ether_port_isset(ifp);
+	if (error != 0)
+		return (error);
 
 	/* Take MTU from the first member port */
 	if (SLIST_EMPTY(&tr->tr_ports)) {
@@ -297,17 +296,22 @@ trunk_port_create(struct trunk_softc *tr, struct ifnet *ifp)
 		return (EINVAL);
 	}
 
-	if ((error = ifpromisc(ifp, 1)) != 0)
-		return (error);
-
 	if ((tp = malloc(sizeof *tp, M_DEVBUF, M_NOWAIT|M_ZERO)) == NULL)
 		return (ENOMEM);
+
+	if ((error = ifpromisc(ifp, 1)) != 0)
+		goto free;
+
+	error = ether_port_isset(ifp); /* check again if the above slept */
+	if (error != 0)
+		goto unpromisc;
 
 	refcnt_init(&tp->tp_refs);
 	tp->tp_ether_port.ep_input = trunk_input;
 	tp->tp_ether_port.ep_port_take = trunk_port_take;
 	tp->tp_ether_port.ep_port_rele = trunk_port_rele;
 	tp->tp_ether_port.ep_port = tp;
+	tp->tp_ether_port.ep_type = ETHER_PORT_TRUNK;
 
 	/* Check if port is a stacked trunk */
 	SLIST_FOREACH(tr_ptr, &trunk_list, tr_entries) {
@@ -360,7 +364,7 @@ trunk_port_create(struct trunk_softc *tr, struct ifnet *ifp)
 
 	/* Assign input handler of the physical interface. */
 	NET_ASSERT_LOCKED();
-	SMR_PTR_SET_LOCKED(&ac0->ac_trport, &tp->tp_ether_port);
+	ether_port_set(ifp, &tp->tp_ether_port);
 
 	tp->tp_ioctl = ifp->if_ioctl;
 	ifp->if_ioctl = trunk_port_ioctl;
@@ -370,6 +374,13 @@ trunk_port_create(struct trunk_softc *tr, struct ifnet *ifp)
 
 	/* update linkstate */
 	trunk_link_active(tr, tp);
+
+	return (error);
+
+unpromisc:
+	ifpromisc(ifp, 0);
+free:
+	free(tp, M_DEVBUF, sizeof(*tp));
 
 	return (error);
 }
@@ -397,7 +408,6 @@ trunk_port_destroy(struct trunk_port *tp)
 	struct trunk_softc *tr = (struct trunk_softc *)tp->tp_trunk;
 	struct trunk_port *tp_ptr;
 	struct ifnet *ifp = tp->tp_if;
-	struct arpcom *ac0 = (struct arpcom *)ifp;
 
 	if_detachhook_del(ifp, &tp->tp_dtask);
 	if_linkstatehook_del(ifp, &tp->tp_ltask);
@@ -408,8 +418,7 @@ trunk_port_destroy(struct trunk_port *tp)
 	ifp->if_ioctl = tp->tp_ioctl;
 	ifp->if_output = tp->tp_output;
 
-	KASSERT(SMR_PTR_GET_LOCKED(&ac0->ac_trport) == &tp->tp_ether_port);
-	SMR_PTR_SET_LOCKED(&ac0->ac_trport, NULL);
+	ether_port_clr(ifp);
 	smr_barrier();
 	refcnt_finalize(&tp->tp_refs, "trdtor");
 
@@ -459,8 +468,7 @@ trunk_port_destroy(struct trunk_port *tp)
 int
 trunk_port_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 {
-	struct arpcom *ac0 = (struct arpcom *)ifp;
-	const struct ether_port *ep = SMR_PTR_GET_LOCKED(&ac0->ac_trport);
+	const struct ether_port *ep = ether_port_get_locked(ifp);
 	struct trunk_reqport *rp = (struct trunk_reqport *)data;
 	struct trunk_softc *tr;
 	struct trunk_port *tp = NULL;
@@ -646,10 +654,8 @@ trunk_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 		 * granting us an exclusive access to it.
 		 */
 		NET_ASSERT_LOCKED();
-		SLIST_FOREACH(tp, &tr->tr_ports, tp_entries) {
-			struct arpcom *ac = (struct arpcom *)tp->tp_if;
-			SMR_PTR_SET_LOCKED(&ac->ac_trport, NULL);
-		}
+		SLIST_FOREACH(tp, &tr->tr_ports, tp_entries)
+			ether_port_clr(tp->tp_if);
 		SLIST_FOREACH(tp, &tr->tr_ports, tp_entries)
 			refcnt_finalize(&tp->tp_refs, "trunkset");
 		smr_barrier();
@@ -667,10 +673,8 @@ trunk_ioctl(struct ifnet *ifp, u_long cmd, caddr_t data)
 				if (tr->tr_proto != TRUNK_PROTO_NONE)
 					error = trunk_protos[i].ti_attach(tr);
 				SLIST_FOREACH(tp, &tr->tr_ports, tp_entries) {
-					struct arpcom *ac =
-					    (struct arpcom *)tp->tp_if;
 					refcnt_init(&tp->tp_refs);
-					SMR_PTR_SET_LOCKED(&ac->ac_trport,
+					ether_port_set(tp->tp_if,
 					    &tp->tp_ether_port);
 				}
 				/* Update trunk capabilities */

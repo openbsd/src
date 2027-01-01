@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_aggr.c,v 1.56 2026/11/15 03:47:44 dlg Exp $ */
+/*	$OpenBSD: if_aggr.c,v 1.57 2027/01/01 04:38:11 dlg Exp $ */
 
 /*
  * Copyright (c) 2019 The University of Queensland
@@ -1207,18 +1207,12 @@ aggr_add_port(struct aggr_softc *sc, const struct trunk_reqport *rp)
 		goto put;
 	}
 
-	error = ether_brport_isset(ifp0);
+	error = ether_port_isset(ifp0);
 	if (error != 0)
 		goto put;
 
 	if (ifp0->if_hardmtu < ifp->if_mtu) {
 		error = ENOBUFS;
-		goto put;
-	}
-
-	ac0 = (struct arpcom *)ifp0;
-	if (SMR_PTR_GET_LOCKED(&ac0->ac_trport) != NULL) {
-		error = EBUSY;
 		goto put;
 	}
 
@@ -1250,7 +1244,9 @@ aggr_add_port(struct aggr_softc *sc, const struct trunk_reqport *rp)
 	p->p_ether_port.ep_port_take = aggr_cpu_take;
 	p->p_ether_port.ep_port_rele = aggr_cpu_rele;
 	p->p_ether_port.ep_port = p;
+	p->p_ether_port.ep_type = ETHER_PORT_TRUNK;
 
+	ac0 = (struct arpcom *)ifp0;
 	CTASSERT(sizeof(p->p_lladdr) == sizeof(ac0->ac_enaddr));
 	memcpy(p->p_lladdr, ac0->ac_enaddr, sizeof(p->p_lladdr));
 	p->p_ioctl = ifp0->if_ioctl;
@@ -1281,6 +1277,11 @@ aggr_add_port(struct aggr_softc *sc, const struct trunk_reqport *rp)
 			    ifp->if_xname, ifp0->if_xname);
 		}
 	}
+
+	/* check again after the sleeps above */
+	error = ether_port_isset(ifp0);
+	if (error != 0)
+		goto unpromisc;
 
 	task_set(&p->p_lhook, aggr_p_linkch, p);
 	if_linkstatehook_add(ifp0, &p->p_lhook);
@@ -1316,13 +1317,8 @@ aggr_add_port(struct aggr_softc *sc, const struct trunk_reqport *rp)
 
 	aggr_update_capabilities(sc);
 
-	/*
-	 * modification of ac->ac_trport is protected by NET_LOCK.
-	 */
-
-	KASSERT(SMR_PTR_GET_LOCKED(&ac0->ac_trport) == NULL);
 	aggr_port_take(p); /* for the SMR ptr */
-	SMR_PTR_SET_LOCKED(&ac0->ac_trport, &p->p_ether_port);
+	ether_port_set(ifp0, &p->p_ether_port);
 
 	/* make sure p is visible before handlers can run */
 	membar_producer();
@@ -1335,6 +1331,11 @@ aggr_add_port(struct aggr_softc *sc, const struct trunk_reqport *rp)
 
 	return (0);
 
+unpromisc:
+	if (sc->sc_promisc && ifpromisc(ifp0, 0) != 0) {
+		log(LOG_WARNING, "%s add %s: unable to reset promisc\n",
+		    ifp->if_xname, ifp0->if_xname);
+	}
 unmtu:
 	if (aggr_p_set_mtu(p, p->p_mtu) != 0) {
 		log(LOG_WARNING, "%s add %s: unable to reset mtu %u\n",
@@ -1460,8 +1461,7 @@ aggr_p_set_mtu(struct aggr_port *p, uint32_t mtu)
 static int
 aggr_p_ioctl(struct ifnet *ifp0, u_long cmd, caddr_t data)
 {
-	struct arpcom *ac0 = (struct arpcom *)ifp0;
-	const struct ether_port *ep = SMR_PTR_GET_LOCKED(&ac0->ac_trport);
+	const struct ether_port *ep = ether_port_get_locked(ifp0);
 	struct aggr_port *p;
 	struct ifreq *ifr = (struct ifreq *)data;
 	int error = 0;
@@ -1523,7 +1523,6 @@ aggr_p_output(struct ifnet *ifp0, struct mbuf *m, struct sockaddr *dst,
 {
 	int (*p_output)(struct ifnet *, struct mbuf *, struct sockaddr *,
 	    struct rtentry *) = NULL;
-	struct arpcom *ac0 = (struct arpcom *)ifp0;
 	const struct ether_port *ep;
 
 	/* restrict transmission to bpf only */
@@ -1533,7 +1532,7 @@ aggr_p_output(struct ifnet *ifp0, struct mbuf *m, struct sockaddr *dst,
 	}
 
 	smr_read_enter();
-	ep = SMR_PTR_GET(&ac0->ac_trport);
+	ep = ether_port_get(ifp0);
 	if (ep != NULL && ep->ep_input == aggr_port_input) {
 		struct aggr_port *p = ep->ep_port;
 		p_output = p->p_output; /* code doesn't go away */
@@ -1553,7 +1552,6 @@ aggr_p_dtor(struct aggr_softc *sc, struct aggr_port *p, const char *op)
 {
 	struct ifnet *ifp = &sc->sc_if;
 	struct ifnet *ifp0 = p->p_ifp0;
-	struct arpcom *ac0 = (struct arpcom *)ifp0;
 	struct cpumem_iter cmi;
 	struct refcnt *r;
 	struct aggr_multiaddr *ma;
@@ -1575,17 +1573,12 @@ aggr_p_dtor(struct aggr_softc *sc, struct aggr_port *p, const char *op)
 	timeout_del(&p->p_current_while_timer);
 	timeout_del(&p->p_wait_while_timer);
 
-	/*
-	 * modification of ac->ac_trport is protected by NET_LOCK.
-	 */
-
-	NET_ASSERT_LOCKED();
-	KASSERT(SMR_PTR_GET_LOCKED(&ac0->ac_trport) == &p->p_ether_port);
+	KASSERT(ether_port_get_locked(ifp0) == &p->p_ether_port);
 	smr_init(&smrdtor);
 
 	ifp0->if_ioctl = p->p_ioctl;
 	ifp0->if_output = p->p_output;
-	SMR_PTR_SET_LOCKED(&ac0->ac_trport, NULL);
+	ether_port_clr(ifp0);
 
 	/* fold the per cpu refcnt back into the port refcnt */
 	CPUMEM_FOREACH(r, &cmi, p->p_cpurefs)

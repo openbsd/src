@@ -1,4 +1,4 @@
-/*	$OpenBSD: if.c,v 1.771 2026/12/23 20:16:37 mvs Exp $	*/
+/*	$OpenBSD: if.c,v 1.772 2027/01/01 04:38:11 dlg Exp $	*/
 /*	$NetBSD: if.c,v 1.35 1996/05/07 05:26:04 thorpej Exp $	*/
 
 /*
@@ -3520,7 +3520,10 @@ ifsetlro(struct ifnet *ifp, int on)
 
 	if (on && !ISSET(ifp->if_xflags, IFXF_LRO)) {
 #if NETHER > 0
-		if (ifp->if_type == IFT_ETHER && ether_brport_isset(ifp)) {
+		const struct ether_port *ep;
+		if (ifp->if_type == IFT_ETHER &&
+		    (ep = ether_port_get_locked(ifp)) != NULL &&
+		    ep->ep_type == ETHER_PORT_BRIDGE) {
 			error = EBUSY;
 			goto out;
 		}
