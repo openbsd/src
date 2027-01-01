@@ -1,4 +1,4 @@
-/*	$OpenBSD: sysv_sem.c,v 1.76 2026/12/29 23:09:57 mvs Exp $	*/
+/*	$OpenBSD: sysv_sem.c,v 1.77 2027/01/01 21:35:12 mvs Exp $	*/
 /*	$NetBSD: sysv_sem.c,v 1.26 1996/02/09 19:00:25 christos Exp $	*/
 
 /*
@@ -176,8 +176,15 @@ semundo_adjust(struct proc *p, struct sem_undo **supptr, int semid, int semnum,
 			continue;
 		if (adjval == 0)
 			sunptr->un_adjval = 0;
-		else
-			sunptr->un_adjval += adjval;
+		else {
+			int new_adjval = sunptr->un_adjval + adjval;
+
+			if (new_adjval > seminfo.semaem ||
+			    new_adjval < -seminfo.semaem)
+				return (ERANGE);
+
+			sunptr->un_adjval = new_adjval;
+		}
 		if (sunptr->un_adjval != 0)
 			return (0);
 
@@ -194,6 +201,8 @@ semundo_adjust(struct proc *p, struct sem_undo **supptr, int semid, int semnum,
 	/* Didn't find the right entry - create it */
 	if (adjval == 0)
 		return (0);
+	if (adjval > seminfo.semaem || adjval < -seminfo.semaem)
+		return (ERANGE);
 	if (suptr->un_cnt == SEMUME)
 		return (EINVAL);
 
