@@ -1,5 +1,5 @@
 # $FreeBSD: src/gnu/usr.bin/cc/cc_int/Makefile,v 1.52.8.1 2009/04/15 03:14:26 kensmith Exp $
-# $OpenBSD: Makefile,v 1.3 2011/09/15 12:19:12 nicm Exp $
+# $OpenBSD: Makefile,v 1.4 2027/01/01 23:55:10 deraadt Exp $
 
 .include <bsd.own.mk>
 
@@ -14,7 +14,7 @@ NOPIC=		Yes
 
 EXTRA_OBJS=
 GGC=		ggc-page.o
-host_hook_obj=	host-openbsd.o
+host_hook_obj=	host-default.o
 
 #
 # Most lists copied verbatim from GCC Makefiles.
