@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvm_map.c,v 1.361 2026/12/16 14:40:31 deraadt Exp $	*/
+/*	$OpenBSD: uvm_map.c,v 1.362 2027/01/01 22:05:53 kirill Exp $	*/
 /*	$NetBSD: uvm_map.c,v 1.86 2000/11/27 08:40:03 chs Exp $	*/
 
 /*
@@ -333,6 +333,7 @@ uvm_mapent_copy(struct vm_map_entry *src, struct vm_map_entry *dst)
 	sz = offsetof(struct vm_map_entry, uvm_map_entry_stop_copy) -
 	    offsetof(struct vm_map_entry, uvm_map_entry_start_copy);
 	memcpy(cdst, csrc, sz);
+	dst->fspace_augment = 0;
 }
 
 /*
@@ -1437,6 +1438,7 @@ uvm_map_mkentry(struct vm_map *map, struct vm_map_entry *first,
 	entry->end = min;
 	entry->guard = 0;
 	entry->fspace = 0;
+	entry->fspace_augment = 0;
 
 	vm_map_assert_wrlock(map);
 
@@ -4975,6 +4977,7 @@ uvm_map_fix_space(struct vm_map *map, struct vm_map_entry *entry,
 			entry->end = entry->start = min;
 			entry->guard = 0;
 			entry->fspace = lmax - min;
+			entry->fspace_augment = 0;
 			entry->object.uvm_obj = NULL;
 			entry->offset = 0;
 			entry->etype = 0;
