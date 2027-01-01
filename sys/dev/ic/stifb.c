@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.8 2026/12/31 16:07:56 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.9 2027/01/01 08:02:08 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -1598,36 +1598,6 @@ sti_inquire(struct sti_rom *rom, bus_space_handle_t romh,
 		return (error);
 
 	error = stifb_screen_setup_internal(rom, &cc, &ecc, inq, einq);
-
-	if (error == 0) {
-		/*
-		 * The EG/Grafitti driver needs some extra initialization
-		 * done by the rom code in order to operate properly.
-		 * This is roughly equivalent to:
-		 *   stifb_init(rom, &cc, STI_FBMODE)
-		 * but asking for all the text planes to remain enabled.
-		 *
-		 * Note the very similar Artist hardware doesn't need any
-		 * such extra initialization.
-		 */
-		if (dd->dd_grid[0] == STI_DD_EG) {
-			struct sti_initflags flags = {};
-			struct sti_initin in = {};
-			struct sti_einitin ein = {};
-			struct sti_initout out = {};
-
-			flags.flags = STI_INITF_WAIT | STI_INITF_EBET |
-			    STI_INITF_TEXT | STI_INITF_NTEXT;
-			in.text_planes = 3;
-			in.ext_in = &ein;
-			(*rom->init)(&flags, &in, &out, &cc);
-			/*
-			 * Report a negative error here, to tell apart
-			 * from code_setup or screen_setup errors.
-			 */
-			error = -out.errno;
-		}
-	}
 
 	free(ecc.addr, M_DEVBUF, dd->dd_stimemreq);
 
