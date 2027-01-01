@@ -1,4 +1,4 @@
-/*	$OpenBSD: xhci_fdt.c,v 1.32 2026/09/05 20:36:56 kettenis Exp $	*/
+/*	$OpenBSD: xhci_fdt.c,v 1.33 2027/01/01 14:33:25 kettenis Exp $	*/
 /*
  * Copyright (c) 2017 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -267,6 +267,12 @@ xhci_cdns_attach(struct xhci_fdt_softc *sc)
 #define  USB3_GCTL_PRTCAPDIR_DEVICE	(0x2 << 12)
 #define USB3_GUCTL1		0xc11c
 #define  USB3_GUCTL1_TX_IPGAP_LINECHECK_DIS	(1 << 28)
+#define  USB3_GUCTL1_DEV_FORCE_20_CLK_FOR_30_CLK	(1 << 26)
+#define USB3_GSNPSID		0xc120
+#define  USB3_GSNPSID_CORE(id)		((id) >> 16)
+#define  USB3_GSNPSID_CORE_USB3		0x5533
+#define  USB3_GSNPSID_REV(id)		((id) & 0xffff)
+#define  USB3_GSNPSID_REV_290A		0x290a
 #define USB3_GUSB2PHYCFG0	0xc200
 #define  USB3_GUSB2PHYCFG0_U2_FREECLK_EXISTS	(1 << 30)
 #define  USB3_GUSB2PHYCFG0_USBTRDTIM(n)	((n) << 10)
@@ -327,8 +333,9 @@ int
 xhci_snps_init(struct xhci_fdt_softc *sc)
 {
 	char phy_type[16] = { 0 };
+	char maximum_speed[16] = { 0 };
 	int node = sc->sc_node;
-	uint32_t reg;
+	uint32_t id, reg;
 
 	/* We don't support device mode, so always force host mode. */
 	reg = bus_space_read_4(sc->sc.iot, sc->sc.ioh, USB3_GCTL);
@@ -359,6 +366,22 @@ xhci_snps_init(struct xhci_fdt_softc *sc)
 	reg = bus_space_read_4(sc->sc.iot, sc->sc.ioh, USB3_GUCTL1);
 	if (OF_getpropbool(node, "snps,dis-tx-ipgap-linecheck-quirk"))
 		reg |= USB3_GUCTL1_TX_IPGAP_LINECHECK_DIS;
+
+	/*
+	 * Without a USB3 PHY there is no USB3 clock and the controller
+	 * never comes out of reset.  Make it use the USB2 clock instead.
+	 */
+	id = bus_space_read_4(sc->sc.iot, sc->sc.ioh, USB3_GSNPSID);
+	if (USB3_GSNPSID_CORE(id) == USB3_GSNPSID_CORE_USB3 &&
+	    USB3_GSNPSID_REV(id) >= USB3_GSNPSID_REV_290A) {
+		OF_getprop(node, "maximum-speed", maximum_speed,
+		    sizeof(maximum_speed));
+		if (strcmp(maximum_speed, "high-speed") == 0 ||
+		    strcmp(maximum_speed, "full-speed") == 0)
+			reg |= USB3_GUCTL1_DEV_FORCE_20_CLK_FOR_30_CLK;
+		else
+			reg &= ~USB3_GUCTL1_DEV_FORCE_20_CLK_FOR_30_CLK;
+	}
 	bus_space_write_4(sc->sc.iot, sc->sc.ioh, USB3_GUCTL1, reg);
 
 	return 0;
