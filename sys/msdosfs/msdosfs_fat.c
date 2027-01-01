@@ -1,4 +1,4 @@
-/*	$OpenBSD: msdosfs_fat.c,v 1.37 2026/10/31 21:05:26 miod Exp $	*/
+/*	$OpenBSD: msdosfs_fat.c,v 1.38 2027/01/01 01:30:36 gnezdo Exp $	*/
 /*	$NetBSD: msdosfs_fat.c,v 1.26 1997/10/17 11:24:02 ws Exp $	*/
 
 /*-
@@ -102,7 +102,12 @@ fatblock(struct msdosfsmount *pmp, uint32_t ofs, uint32_t *bnp, uint32_t *sizep,
 	uint32_t bn, size;
 
 	bn = ofs / pmp->pm_fatblocksize * pmp->pm_fatblocksec;
-	size = min(pmp->pm_fatblocksec, pmp->pm_FATsecs - bn) * DEV_BSIZE;
+	/* a block that starts past the end of the FAT has no size */
+	if (bn >= pmp->pm_FATsecs)
+		size = 0;
+	else
+		size = MIN(pmp->pm_fatblocksec, pmp->pm_FATsecs - bn) *
+		    DEV_BSIZE;
 	bn += pmp->pm_fatblk + pmp->pm_curfat * pmp->pm_FATsecs;
 
 	if (bnp)
@@ -221,6 +226,17 @@ pcbmap(struct denode *dep, uint32_t findcn, daddr_t *bnp, uint32_t *cnp,
 			goto hiteof;
 		byteoffset = FATOFS(pmp, cn);
 		fatblock(pmp, byteoffset, &bn, &bsize, &bo);
+		/*
+		 * The entry must lie inside the block: cn comes from a
+		 * directory entry or from the FAT and is not checked
+		 * against pm_maxcluster.  A FAT12 entry is read as 16
+		 * bits.
+		 */
+		if (bo + (FAT32(pmp) ? 4 : 2) > bsize) {
+			if (bp)
+				brelse(bp);
+			return (EIO);
+		}
 		if (bn != bp_bn) {
 			if (bp)
 				brelse(bp);
@@ -232,11 +248,6 @@ pcbmap(struct denode *dep, uint32_t findcn, daddr_t *bnp, uint32_t *cnp,
 			bp_bn = bn;
 		}
 		prevcn = cn;
-		if (bo >= bsize) {
-			if (bp)
-				brelse(bp);
-			return (EIO);
-		}
 		if (FAT32(pmp))
 			cn = getulong(&bp->b_data[bo]);
 		else
