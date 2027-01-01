@@ -1,4 +1,4 @@
-/*	$OpenBSD: artist.c,v 1.1 2026/12/03 16:43:33 miod Exp $	*/
+/*	$OpenBSD: artist.c,v 1.2 2027/01/01 07:59:52 miod Exp $	*/
 /*	$NetBSD: gftfb.c,v 1.41 2026/05/19 09:24:10 macallan Exp $	*/
 
 /*
@@ -631,6 +631,9 @@ artist_setup(struct artist_softc *sc)
 	/* disable cursor sprite */
 	artist_wait_fifo(sc, 2);
 	artist_write4(sc, NGLE_EG_CURSOR, 0);
+
+	/* enable all frame buffer planes */
+	artist_write4(sc, 0x200224, 0xff);
 
 	/* make sure video output is enabled */
 	sc->sc_video_on = 0;
