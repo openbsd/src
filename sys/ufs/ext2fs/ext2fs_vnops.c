@@ -1,4 +1,4 @@
-/*	$OpenBSD: ext2fs_vnops.c,v 1.101 2026/12/02 13:43:19 martijn Exp $	*/
+/*	$OpenBSD: ext2fs_vnops.c,v 1.102 2027/01/01 00:06:21 gnezdo Exp $	*/
 /*	$NetBSD: ext2fs_vnops.c,v 1.1 1997/06/11 09:34:09 bouyer Exp $	*/
 
 /*
@@ -536,14 +536,15 @@ abortit:
 		vput(tvp);
 
 		/* Delete source. */
-		vrele(fdvp);
 		vrele(fvp);
 		fcnp->cn_flags &= ~MODMASK;
 		fcnp->cn_flags |= LOCKPARENT | LOCKLEAF;
 		if ((fcnp->cn_flags & SAVESTART) == 0)
 			panic("ext2fs_rename: lost from startdir");
 		fcnp->cn_nameiop = DELETE;
-		(void) vfs_relookup(fdvp, &fvp, fcnp);
+		if ((error = vfs_relookup(fdvp, &fvp, fcnp)) != 0)
+			return (error);		/* relookup did vrele() */
+		vrele(fdvp);
 		return (VOP_REMOVE(fdvp, fvp, fcnp));
 	}
 	if ((error = vn_lock(fvp, LK_EXCLUSIVE)) != 0)
@@ -587,7 +588,6 @@ abortit:
 		oldparent = dp->i_number;
 		doingdirectory++;
 	}
-	vrele(fdvp);
 
 	/*
 	 * When the target exists, both the directory
@@ -630,13 +630,20 @@ abortit:
 			goto bad;
 		if (xp != NULL)
 			vput(tvp);
+		/*
+		 * Compensate for the reference ext2fs_checkpath() loses.
+		 */
+		vref(tdvp);
 		error = ext2fs_checkpath(ip, dp, tcnp->cn_cred);
-		if (error != 0)
+		if (error != 0) {
+			vrele(tdvp);
 			goto out;
+		}
 		if ((tcnp->cn_flags & SAVESTART) == 0)
 			panic("ext2fs_rename: lost to startdir");
 		if ((error = vfs_relookup(tdvp, &tvp, tcnp)) != 0)
 			goto out;
+		vrele(tdvp);	/* relookup() acquired a reference */
 		dp = VTOI(tdvp);
 		xp = NULL;
 		if (tvp)
@@ -760,7 +767,8 @@ abortit:
 	fcnp->cn_flags |= LOCKPARENT | LOCKLEAF;
 	if ((fcnp->cn_flags & SAVESTART) == 0)
 		panic("ext2fs_rename: lost from startdir");
-	(void) vfs_relookup(fdvp, &fvp, fcnp);
+	if (vfs_relookup(fdvp, &fvp, fcnp) == 0)
+		vrele(fdvp);	/* else relookup did vrele() */
 	if (fvp != NULL) {
 		xp = VTOI(fvp);
 		dp = VTOI(fdvp);
@@ -838,6 +846,7 @@ bad:
 		vput(ITOV(xp));
 	vput(ITOV(dp));
 out:
+	vrele(fdvp);
 	if (doingdirectory)
 		ip->i_flag &= ~IN_RENAME;
 	if (vn_lock(fvp, LK_EXCLUSIVE) == 0) {
