@@ -1,4 +1,4 @@
-/*	$OpenBSD: smtclock.c,v 1.7 2026/08/14 19:49:34 kettenis Exp $	*/
+/*	$OpenBSD: smtclock.c,v 1.8 2027/01/01 15:11:36 kettenis Exp $	*/
 /*
  * Copyright (c) 2026 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -219,6 +219,9 @@
 #define K3_RESET_PCIE_E_SLAVE	94
 #define K3_RESET_PCIE_E_MASTER	95
 
+/* K3 PLL clocks */
+#define K3_CLK_PLL2_D6		24
+
 /* APBC registers */
 #define APBC_UART0_CLK_RST		0x0000
 #define APBC_UART2_CLK_RST		0x0004
@@ -260,6 +263,9 @@
 #define APMU_PCIE_CLK_RES_CTRL_PORTE_K3	0x01e8
 #define APMU_EMAC0_CLK_RST_CTRL		0x03e4
 #define APMU_EMAC1_CLK_RST_CTRL		0x03ec
+
+/* APBS registers */
+#define APBS_PLL2_SWCR2			0x011c
 
 #define HREAD4(sc, reg)							\
 	(bus_space_read_4((sc)->sc_iot, (sc)->sc_ioh, (reg)))
@@ -491,7 +497,11 @@ static struct smtreset k3_apmu_resets[] = {
 	{ -1 },
 };
 
-static struct smtclock k3_pll_clocks[] = { { -1 } };
+static struct smtclock k3_pll_clocks[] = {
+	{ K3_CLK_PLL2_D6, APBS_PLL2_SWCR2, 5 },
+	{ -1 },
+};
+
 static struct smtreset k3_pll_resets[] = { { -1 } };
 
 struct smtclock_softc {
@@ -506,6 +516,9 @@ struct smtclock_softc {
 	struct clock_device	sc_cd;
 	struct reset_device	sc_rd;
 };
+
+/* The K3 PLLs are the parents of some of the APMU clocks. */
+struct smtclock_softc *smtclock_k3_pll;
 
 int	smtclock_match(struct device *, void *, void *);
 void	smtclock_attach(struct device *, struct device *, void *);
@@ -572,6 +585,7 @@ smtclock_attach(struct device *parent, struct device *self, void *aux)
 	} else if (OF_is_compatible(faa->fa_node, "spacemit,k3-pll")) {
 		sc->sc_clocks = k3_pll_clocks;
 		sc->sc_resets = k3_pll_resets;
+		smtclock_k3_pll = sc;
 	}
 	KASSERT(sc->sc_clocks);
 	KASSERT(sc->sc_resets);
@@ -694,6 +708,7 @@ smtclock_enable(void *cookie, uint32_t *cells, int on)
 	struct smtclock_softc *sc = cookie;
 	const struct smtclock *clock;
 	uint32_t idx = cells[0];
+	uint32_t parent;
 
 	for (clock = sc->sc_clocks; clock->idx != -1; clock++) {
 		if (clock->idx == idx)
@@ -721,6 +736,26 @@ smtclock_enable(void *cookie, uint32_t *cells, int on)
 			else
 				HWRITE4(sc, clock->reg, 0);
 			return;
+		}
+	}
+
+	if (OF_is_compatible(sc->sc_node, "spacemit,k3-syscon-apmu")) {
+		switch (idx) {
+		case K3_CLK_PCIE_PORTA_MSTE:
+		case K3_CLK_PCIE_PORTA_SLV:
+		case K3_CLK_PCIE_PORTB_MSTE:
+		case K3_CLK_PCIE_PORTB_SLV:
+		case K3_CLK_PCIE_PORTC_MSTE:
+		case K3_CLK_PCIE_PORTC_SLV:
+		case K3_CLK_PCIE_PORTD_MSTE:
+		case K3_CLK_PCIE_PORTD_SLV:
+		case K3_CLK_PCIE_PORTE_MSTE:
+		case K3_CLK_PCIE_PORTE_SLV:
+			/* The parent is shared, so never disable it. */
+			parent = K3_CLK_PLL2_D6;
+			if (on && smtclock_k3_pll != NULL)
+				smtclock_enable(smtclock_k3_pll, &parent, 1);
+			break;
 		}
 	}
 
