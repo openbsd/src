@@ -1,4 +1,4 @@
-/*	$OpenBSD: msdosfs_fat.c,v 1.38 2027/01/01 01:30:36 gnezdo Exp $	*/
+/*	$OpenBSD: msdosfs_fat.c,v 1.39 2027/01/01 01:32:07 gnezdo Exp $	*/
 /*	$NetBSD: msdosfs_fat.c,v 1.26 1997/10/17 11:24:02 ws Exp $	*/
 
 /*-
@@ -1059,8 +1059,6 @@ extendfile(struct denode *dep, uint32_t count, struct buf **bpp, uint32_t *ncp,
 					 * Do the bmap now, as in msdosfs_write
 					 */
 					if (pcbmap(dep, bp->b_lblkno, &bp->b_blkno, 0, 0))
-						bp->b_blkno = -1;
-					if (bp->b_blkno == -1)
 						panic("extendfile: pcbmap");
 				}
 				clrbuf(bp);
