@@ -1,4 +1,4 @@
-/*	$OpenBSD: xhci_fdt.c,v 1.33 2027/01/01 14:33:25 kettenis Exp $	*/
+/*	$OpenBSD: xhci_fdt.c,v 1.34 2027/01/01 19:32:06 kettenis Exp $	*/
 /*
  * Copyright (c) 2017 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -184,6 +184,7 @@ xhci_fdt_attach(struct device *parent, struct device *self, void *aux)
 
 disestablish_ret:
 	fdt_intr_disestablish(sc->sc_ih);
+	sc->sc_ih = NULL;
 unmap:
 	bus_space_unmap(sc->sc.iot, sc->sc.ioh, sc->sc.sc_size);
 }
@@ -193,6 +194,9 @@ xhci_fdt_activate(struct device *self, int act)
 {
 	struct xhci_fdt_softc *sc = (struct xhci_fdt_softc *)self;
 	int rv = 0;
+
+	if (sc->sc_ih == NULL)
+		return 0;
 
 	switch (act) {
 	case DVACT_POWERDOWN:
