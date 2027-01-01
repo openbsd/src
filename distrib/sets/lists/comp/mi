@@ -1631,7 +1631,6 @@
 ./usr/share/man/man2/armv7/arm_drain_writebuf.2
 ./usr/share/man/man2/armv7/arm_sync_icache.2
 ./usr/share/man/man2/bind.2
-./usr/share/man/man2/brk.2
 ./usr/share/man/man2/chdir.2
 ./usr/share/man/man2/chflags.2
 ./usr/share/man/man2/chmod.2
