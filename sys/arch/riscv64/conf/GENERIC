@@ -1,4 +1,4 @@
-#	$OpenBSD: GENERIC,v 1.66 2026/07/24 10:51:01 kettenis Exp $
+#	$OpenBSD: GENERIC,v 1.67 2027/01/01 15:38:46 kettenis Exp $
 #
 # For further information on compiling OpenBSD kernels, see the config(8)
 # man page.
@@ -81,6 +81,7 @@ smtiic*		at fdt?
 iic*		at smtiic?
 smtpmic*	at iic?
 smtpinctrl*	at fdt? early 1
+smtusbphy*	at fdt? early 1
 
 # StarFive SoCs
 stfclock*	at fdt? early 1

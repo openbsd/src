@@ -1,4 +1,4 @@
-#	$OpenBSD: files.riscv64,v 1.40 2026/07/24 10:51:01 kettenis Exp $
+#	$OpenBSD: files.riscv64,v 1.41 2027/01/01 15:38:46 kettenis Exp $
 
 # Standard stanzas config(8) can't run without
 maxpartitions 16
@@ -145,6 +145,10 @@ file	arch/riscv64/dev/smtclock.c		smtclock
 device	smtcomphy
 attach	smtcomphy at fdt
 file	arch/riscv64/dev/smtcomphy.c		smtcomphy
+
+device	smtusbphy
+attach	smtusbphy at fdt
+file	arch/riscv64/dev/smtusbphy.c		smtusbphy
 
 # SpacemiT EMAC
 device	smte: ether, ifnet, mii, ifmedia
