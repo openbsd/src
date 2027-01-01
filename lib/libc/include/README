@@ -97,14 +97,13 @@ CASE II: external symbols
      First of all, make sure this really is the Right Thing.  Talk
      with kettenis, deraadt, millert, and guenther.
 
-     If the actual syscall doesn't have the same calling convention
-     as the C interface, then maybe it shouldn't be exported at all
-     and you should just have an ASM stub, like SYS___tfork -->
-     __tfork_thread() or SYS_break --> brk() and sbrk().  If it
-     _could_ be called from C, then give the syscall a name different
-     from the C API.  Syscalls that fail this for historical reasons
-     (e.g., exit == _exit(2)) are generated with PSEUDO/PSEUDO_NOERR
-     in libc/sys/Makefile.inc, so the ASM stub has a leading underbar.
-     Go read gen/getlogin.c rev 1.13 for an example of how to do
-     this, but don't pick this option, really.
+     If the actual syscall doesn't have the same calling convention as
+     the C interface, then maybe it shouldn't be exported at all and
+     you should just have an ASM stub, like SYS___tfork -->
+     __tfork_thread().  If it _could_ be called from C, then give the
+     syscall a name different from the C API.  Syscalls that fail this
+     for historical reasons (e.g., exit == _exit(2)) are generated
+     with PSEUDO/PSEUDO_NOERR in libc/sys/Makefile.inc, so the ASM
+     stub has a leading underbar.  Go read gen/getlogin.c rev 1.13 for
+     an example of how to do this, but don't pick this option, really.
 

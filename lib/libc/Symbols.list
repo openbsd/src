@@ -6,9 +6,6 @@
  * static, or renamed it to have a leading underbar.
  */
 
-/* brk/sbrk need this so it can be overridden by the executable's value */
-_end
-
 /*
  * XXX binutils can create corrupt symbol table entries (uninitialized?)
  * in shared libs in at least the samba port if at least the __data_start
@@ -253,7 +250,6 @@ acct
 adjfreq
 adjtime
 bind
-brk
 chdir
 chflags
 chflagsat
@@ -389,7 +385,6 @@ rename
 renameat
 revoke
 rmdir
-sbrk
 sched_yield
 select
 semctl

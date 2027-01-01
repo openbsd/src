@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile.inc,v 1.180 2026/03/09 17:29:24 deraadt Exp $
+#	$OpenBSD: Makefile.inc,v 1.181 2027/01/01 23:52:50 deraadt Exp $
 #	$NetBSD: Makefile.inc,v 1.35 1995/10/16 23:49:07 jtc Exp $
 #	@(#)Makefile.inc	8.1 (Berkeley) 6/17/93
 
@@ -6,8 +6,8 @@
 .PATH: ${LIBCSRCDIR}/arch/${MACHINE_CPU}/sys ${LIBCSRCDIR}/sys
 
 # modules with non-default implementations on at least one architecture:
-SRCS+=	Ovfork.S brk.S ${CERROR} \
-	sbrk.S sigpending.S sigprocmask.S \
+SRCS+=	Ovfork.S ${CERROR} \
+	sigpending.S sigprocmask.S \
 	sigsuspend.S tfork_thread.S
 
 # glue to offer userland wrappers for some syscalls
@@ -178,7 +178,7 @@ ${HIDDEN}:  ; @${GENERATE.rsyscall_hidden} | ${FINISH.o}
 
 
 MAN+=	__get_tcb.2 __thrsigdivert.2 __thrsleep.2 _exit.2 accept.2 \
-	access.2 acct.2 adjfreq.2 adjtime.2 bind.2 brk.2 chdir.2 \
+	access.2 acct.2 adjfreq.2 adjtime.2 bind.2 chdir.2 \
 	chflags.2 chmod.2 chown.2 chroot.2 clock_gettime.2 close.2 \
 	closefrom.2 connect.2 dup.2 execve.2 fcntl.2 fhopen.2 flock.2 \
 	fork.2 fsync.2 futex.2 getentropy.2 getdents.2 getdtablecount.2 \

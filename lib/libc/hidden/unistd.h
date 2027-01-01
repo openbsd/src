@@ -1,4 +1,4 @@
-/*	$OpenBSD: unistd.h,v 1.15 2026/08/31 15:16:21 deraadt Exp $	*/
+/*	$OpenBSD: unistd.h,v 1.16 2027/01/01 23:52:50 deraadt Exp $	*/
 /*
  * Copyright (c) 2015 Philip Guenther <guenther@openbsd.org>
  *
@@ -34,7 +34,6 @@ PROTO_NORMAL(_exit);
 PROTO_NORMAL(access);
 PROTO_NORMAL(acct);
 PROTO_DEPRECATED(alarm);
-PROTO_DEPRECATED(brk);
 PROTO_NORMAL(chdir);
 PROTO_NORMAL(chown);
 PROTO_NORMAL(chroot);
@@ -132,7 +131,6 @@ PROTO_NORMAL(rmdir);
 PROTO_DEPRECATED(rresvport);
 PROTO_NORMAL(rresvport_af);
 PROTO_DEPRECATED(ruserok);
-PROTO_DEPRECATED(sbrk);
 PROTO_DEPRECATED(setdomainname);
 PROTO_NORMAL(setegid);
 PROTO_NORMAL(seteuid);

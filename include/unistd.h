@@ -1,4 +1,4 @@
-/*	$OpenBSD: unistd.h,v 1.115 2026/08/31 15:21:18 deraadt Exp $ */
+/*	$OpenBSD: unistd.h,v 1.116 2027/01/01 23:52:49 deraadt Exp $ */
 /*	$NetBSD: unistd.h,v 1.26.4.1 1996/05/28 02:31:51 mrg Exp $	*/
 
 /*-
@@ -444,12 +444,10 @@ int	 ttyname_r(int, char *, size_t)
 
 #if __BSD_VISIBLE ||  __XPG_VISIBLE <= 500
 /* Interfaces withdrawn by X/Open Issue 5 Version 0 */
-int	 brk(void *);
 int	 chroot(const char *);
 int	 getdtablesize(void);
 int	 getpagesize(void);
 char	*getpass(const char *);
-void	*sbrk(int);
 #endif
 
 #if __POSIX_VISIBLE >= 200112 || __XPG_VISIBLE >= 420
