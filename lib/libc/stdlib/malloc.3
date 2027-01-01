@@ -30,9 +30,9 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.\"	$OpenBSD: malloc.3,v 1.148 2026/08/22 12:22:16 schwarze Exp $
+.\"	$OpenBSD: malloc.3,v 1.149 2027/01/01 16:40:04 deraadt Exp $
 .\"
-.Dd $Mdocdate: August 22 2026 $
+.Dd $Mdocdate: January 1 2027 $
 .Dt MALLOC 3
 .Os
 .Sh NAME
@@ -772,7 +772,6 @@ detected an internal error;
 consult sources and/or wizards.
 .El
 .Sh SEE ALSO
-.Xr brk 2 ,
 .Xr mmap 2 ,
 .Xr munmap 2 ,
 .Xr sysctl 2 ,
@@ -842,8 +841,7 @@ followed by a complete rewrite by Poul-Henning Kamp which appeared in
 and was included in
 .Ox 2.0 .
 These implementations were all
-.Xr sbrk 2
-based.
+sbrk(2) based.
 In
 .Ox 3.8 ,
 Thierry Deval rewrote
