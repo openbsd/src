@@ -1,4 +1,4 @@
-/*	$OpenBSD: imsic.c,v 1.1 2026/07/24 10:51:00 kettenis Exp $	*/
+/*	$OpenBSD: imsic.c,v 1.2 2027/01/01 12:28:58 kettenis Exp $	*/
 /*
  * Copyright (c) 2026 Mark Kettenis <kettenis@openbsd.org>
  *
@@ -68,6 +68,7 @@ struct imsic_intrhand {
 	int			ih_flags;
 	int			ih_msi;
 	struct evcount		ih_count;
+	char			*ih_name;
 	struct cpu_info		*ih_ci;
 };
 
@@ -335,6 +336,7 @@ imsic_intr_establish_msi(void *cookie, uint64_t *addr, uint64_t *data,
 	ih->ih_flags = level & IPL_FLAGMASK;
 	ih->ih_msi = msi;
 	ih->ih_ci = ci;
+	ih->ih_name = name;
 	sc->sc_ih[msi] = ih;
 
 	if (name)
@@ -363,6 +365,8 @@ imsic_intr_disestablish_msi(void *cookie)
 	imsic_csr_write(reg, eie & ~(1ULL << (ih->ih_msi % 64)));
 
 	sc->sc_ih[ih->ih_msi] = NULL;
+	if (ih->ih_name)
+		evcount_detach(&ih->ih_count);
 	free(ih, M_DEVBUF, sizeof(*ih));
 }
 
