@@ -1,7 +1,10 @@
-/*	$OpenBSD: gadget.S,v 1.2 2024/03/13 11:18:42 kettenis Exp $	*/
+/*	$OpenBSD: gadget.S,v 1.3 2027/01/01 12:51:42 bluhm Exp $	*/
 
 #include <sys/syscall.h>
 #include <machine/asm.h>
+#if defined(__sparc64__)
+#include <machine/trap.h>
+#endif
 
 #if !defined(_ASM_TYPE_FUNCTION)
 #define _ASM_TYPE_FUNCTION @function
@@ -23,8 +26,37 @@ gadget_getpid:
 	dsb	nsh
 	isb
 	ret
+#elif defined(__arm__)
+	mov	r12, #SYS_getpid
+	swi	0
+	dsb	nsh
+	isb
+	bx	lr
+#elif defined(__i386__)
+	movl	$SYS_getpid, %eax
+	int	$0x80
+	ret
+#elif defined(__mips64__)
+	li	v0, SYS_getpid
+	syscall
+	j	ra
+#elif defined(__riscv)
+	li	t0, SYS_getpid
+	ecall
+	ret
+#elif defined(__sh__)
+	mov	#SYS_getpid, r0
+	trapa	#0x80
+	rts
+	 nop
+#elif defined(__sparc64__)
+	mov	SYS_getpid, %g1
+	t	ST_SYSCALL
+	retl
+	 nop
 #else
 #error "Missing gadget."
 #endif
 
-	.space 4096
+	/* syscallwx copies a whole page, octeon has 16K pages */
+	.space 16384

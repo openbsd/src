@@ -1,4 +1,4 @@
-# $OpenBSD: Makefile,v 1.11 2023/01/09 11:50:01 anton Exp $
+# $OpenBSD: Makefile,v 1.12 2027/01/01 12:51:42 bluhm Exp $
 
 # Start with a clean /var/account/acct accounting file and turn on
 # process accounting with accton(8).  Each test executes a command
@@ -16,11 +16,27 @@ REGRESS_SKIP_TARGETS +=	run-syscallwx
 .endif
 
 .if ${MACHINE} == amd64
-# calling trapsignal() from syscall path does not work on amd64
-REGRESS_EXPECTED_FAILURES +=	run-callstack run-syscallwx
+# failed stack check in syscall overwrites signal handler in rax with EPERM
+REGRESS_EXPECTED_FAILURES +=	run-callstack
 .endif
+# pinsyscalls(2) kills the process with SIGABRT, no handler is called
+REGRESS_EXPECTED_FAILURES +=	run-syscallwx
 
-PROGS=			crash trapstack callstack syscallwx unveil
+PROGS=			crash unveil
+.if ${MACHINE_ARCH} == aarch64 || ${MACHINE_ARCH} == amd64 || \
+    ${MACHINE_ARCH} == arm || ${MACHINE_ARCH} == i386 || \
+    ${MACHINE_ARCH} == mips64 || ${MACHINE_ARCH} == mips64el || \
+    ${MACHINE_ARCH} == riscv64 || ${MACHINE_ARCH} == sh || \
+    ${MACHINE_ARCH} == sparc64
+PROGS+=			trapstack callstack syscallwx
+.elif ${MACHINE_ARCH} == powerpc || ${MACHINE_ARCH} == powerpc64
+# needs assembler code in gadget.S
+PROGS+=			trapstack callstack
+REGRESS_SKIP_TARGETS +=	run-syscallwx
+.else
+# needs assembler code in pivot.h and gadget.S
+REGRESS_SKIP_TARGETS +=	run-trapstack run-callstack run-syscallwx
+.endif
 WARNINGS=		Yes
 SRCS_syscallwx=		syscallwx.c gadget.S
 LDADD_syscallwx=	-Wl,-z,wxneeded
