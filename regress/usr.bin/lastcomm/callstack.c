@@ -1,4 +1,4 @@
-/*	$OpenBSD: callstack.c,v 1.1 2019/09/23 08:34:07 bluhm Exp $	*/
+/*	$OpenBSD: callstack.c,v 1.2 2027/01/01 11:58:01 bluhm Exp $	*/
 /*
  * Copyright (c) 2018 Todd Mortimer <mortimer@openbsd.org>
  * Copyright (c) 2019 Alexander Bluhm <bluhm@openbsd.org>
@@ -58,6 +58,8 @@ main(int argc, char *argv[])
 
 	if (sigaction(SIGSEGV, &act, NULL) == -1)
 		err(1, "sigaction");
+	/* map the syscall stub, avoid page fault on the new stack */
+	getpid();
 	pivot(&newstack[pagesize/sizeof(*newstack)/2]);
 	return 3;
 }
@@ -71,5 +73,7 @@ handler(int signum)
 void
 doexit(void)
 {
+	/* the first kernel entry on the new stack must be a syscall */
+	getpid();
 	exit(2);
 }
