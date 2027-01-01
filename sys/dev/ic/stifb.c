@@ -1,4 +1,4 @@
-/*	$OpenBSD: stifb.c,v 1.9 2027/01/01 08:02:08 miod Exp $	*/
+/*	$OpenBSD: stifb.c,v 1.10 2027/01/01 10:20:13 miod Exp $	*/
 
 /*
  * Copyright (c) 2000-2003 Michael Shalayeff
@@ -43,6 +43,7 @@
 
 #include <dev/wscons/wsdisplayvar.h>
 #include <dev/wscons/wsconsio.h>
+#include <dev/wsfont/wsfont.h>
 
 #include <dev/ic/stireg.h>
 #include <dev/ic/stivar.h>
@@ -54,13 +55,12 @@ struct stifb_softc {
 
 	int			 sc_bpp;
 
-	struct sti_font		 sc_curfont;
 	struct sti_cfg		 sc_cfg;
 	struct sti_ecfg		 sc_ecfg;
 
-	const void		*sc_romfont;	/* ROM font copy in memory... */
-	u_int			 sc_fontmaxcol;/* ...or in off-screen area */
-	u_int			 sc_fontbase;
+	struct sti_font		 sc_font;	/* font metrics */
+	int			 sc_romfont;	/* using ROM font */
+	struct sti_font		*sc_fontdata;	/* font data in memory */
 
 	u_int8_t		 sc_rcmap[STI_NCMAP],
 				 sc_gcmap[STI_NCMAP],
@@ -155,7 +155,9 @@ int	stifb_setcment(struct sti_rom *, struct sti_cfg *, u_int, u_char,
 
 int	sti_code_setup(struct sti_rom *, bus_space_tag_t, bus_space_handle_t,
 	    const char *);
-int	stifb_fetchfonts(struct stifb_softc *, bus_space_handle_t,
+int	stifb_fetchromfont(struct stifb_softc *, bus_space_handle_t,
+	    struct sti_inqconfout *, u_int32_t, u_int, const char *);
+int	stifb_setupfont(struct stifb_softc *, bus_space_handle_t,
 	    struct sti_inqconfout *, u_int32_t, u_int, const char *);
 int32_t	stifb_gvid(void *, uint32_t, uint32_t *);
 int	stifb_screen_setup_internal(struct sti_rom *, struct sti_cfg *,
@@ -513,7 +515,7 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh,
 #endif
 	}
 
-	if ((error = stifb_fetchfonts(sc, romh, inq, dd->dd_fntaddr, fontindex,
+	if ((error = stifb_setupfont(sc, romh, inq, dd->dd_fntaddr, fontindex,
 	    devname)) != 0) {
 		printf(": cannot fetch fonts (%d)\n", error);
 		goto fail;
@@ -529,11 +531,11 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh,
 	 */
 
 	strlcpy(sc->sc_wsd.name, "std", sizeof(sc->sc_wsd.name));
-	sc->sc_wsd.ncols = inq->width / sc->sc_curfont.width;
-	sc->sc_wsd.nrows = inq->height / sc->sc_curfont.height;
+	sc->sc_wsd.ncols = inq->width / sc->sc_font.width;
+	sc->sc_wsd.nrows = inq->height / sc->sc_font.height;
 	sc->sc_wsd.textops = &stifb_emulops;
-	sc->sc_wsd.fontwidth = sc->sc_curfont.width;
-	sc->sc_wsd.fontheight = sc->sc_curfont.height;
+	sc->sc_wsd.fontwidth = sc->sc_font.width;
+	sc->sc_wsd.fontheight = sc->sc_font.height;
 	sc->sc_wsd.capabilities = WSSCREEN_REVERSE;
 	if (dd->dd_grid[0] != STI_DD_FIREGL)
 		sc->sc_wsd.capabilities |= WSSCREEN_UNDERLINE;
@@ -615,8 +617,8 @@ stifb_screen_setup(struct stifb_softc *sc, bus_space_handle_t romh,
 
 fail:
 	/* free resources */
-	free((void *)sc->sc_romfont, M_DEVBUF, 0);
-	sc->sc_romfont = NULL;
+	free(sc->sc_fontdata, M_DEVBUF, 0);
+	sc->sc_fontdata = NULL;
 	free(sc->sc_ecfg.addr, M_DEVBUF, dd->dd_stimemreq);
 	sc->sc_ecfg.addr = NULL;
 
@@ -624,26 +626,123 @@ fail:
 }
 
 int
-stifb_fetchfonts(struct stifb_softc *sc, bus_space_handle_t romh,
+stifb_setupfont(struct stifb_softc *sc, bus_space_handle_t romh,
+    struct sti_inqconfout *inq, u_int32_t baseaddr, u_int fontindex,
+    const char *devname)
+{
+	struct sti_rom *rom = sc->sc_rom;
+	struct sti_dd *dd = &rom->rom_dd;
+	struct wsdisplay_font *font;
+	int cookie = -1;
+	int fontwidth;
+	size_t fontsize;
+
+	/*
+	 * The FireGL STI ROM only exposes a VGA textmode. It does not make
+	 * any sense to try to pick a different font, as the font data will
+	 * be completely ignored.
+	 */
+	if (dd->dd_grid[0] != STI_DD_FIREGL) {
+		/*
+		 * Pick a font with the most appropriate size. This is roughly
+		 * similar to the logic found in rasops_init(), but giving up
+		 * in favor of the PROM font if we can't find a nice font.
+		 */
+
+		wsfont_init();
+		if (inq->width >= 120 * 16)
+			fontwidth = 16;
+		else if (inq->width >= 80 * 12)
+			fontwidth = 12;
+		else
+			fontwidth = 8;
+		for (; fontwidth >= 8; fontwidth -= 4) {
+			cookie = wsfont_find(NULL, fontwidth, 0, 0);
+			if (cookie < 0)
+				continue;
+			if (wsfont_lock(cookie, &font, WSDISPLAY_FONTORDER_L2R,
+			    WSDISPLAY_FONTORDER_L2R) < 0) {
+				cookie = -1;
+				continue;
+			}
+			if (font->encoding != WSDISPLAY_FONTENC_ISO) {
+				wsfont_unlock(cookie);
+				cookie = -1;
+				continue;
+			}
+			break;
+		}
+	}
+
+	/*
+	 * If no wsfont found, fallback to the most suitable ROM font.
+	 */
+	if (cookie < 0) {
+		return stifb_fetchromfont(sc, romh, inq, baseaddr, fontindex,
+		    devname);
+	}
+
+	/*
+	 * Allocate a copy of the font data, with a sti_font struct
+	 * prepended, to match the ROM expectations.
+	 */
+	fontsize = font->stride * font->fontheight * font->numchars +
+	    sizeof(struct sti_font);
+	if (rom->rom_devtype == STI_DEVTYPE1)
+		fontsize *= 4;
+	sc->sc_fontdata = malloc(fontsize, M_DEVBUF, M_NOWAIT | M_ZERO);
+	if (sc->sc_fontdata == NULL)
+		return ENOMEM;
+
+	sc->sc_font.first = font->firstchar;
+	sc->sc_font.last = font->firstchar + font->numchars - 1;
+	sc->sc_font.width = font->fontwidth;
+	sc->sc_font.height = font->fontheight;
+	/* put a valid font type in case ROM code checks its value */
+	sc->sc_font.type = STI_FONT_HPROMAN8;
+	sc->sc_font.bpc = font->stride * font->fontheight;
+	sc->sc_font.uheight = 1;
+	sc->sc_font.uoffset = font->fontheight - 1;
+	memcpy(sc->sc_fontdata, &sc->sc_font, sizeof(struct sti_font));
+	memcpy(sc->sc_fontdata + 1, font->data,
+	    font->stride * font->fontheight * font->numchars);
+
+	wsfont_unlock(cookie);
+
+	/*
+	 * If this is a byte ROM, stretch the font data to match
+	 * its access pattern.
+	 * This assumes the hardware we are running on is big-endian,
+	 * which is so far the case of all hardware able to use STI
+	 * devices with byte ROM.
+	 */
+	if (rom->rom_devtype == STI_DEVTYPE1) {
+		uint32_t *to = (uint32_t *)sc->sc_fontdata;
+		uint8_t *from = (uint8_t *)sc->sc_fontdata;
+		fontsize /= 4;
+		to += fontsize;
+		from += fontsize;
+		for (; fontsize != 0; fontsize--)
+			*--to = *--from;
+	}
+
+	sc->sc_romfont = 0;
+	return 0;
+}
+
+int
+stifb_fetchromfont(struct stifb_softc *sc, bus_space_handle_t romh,
     struct sti_inqconfout *inq, u_int32_t baseaddr, u_int fontindex,
     const char *devname)
 {
 	struct sti_rom *rom = sc->sc_rom;
 	bus_space_tag_t memt = rom->memt;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 	u_int32_t addr;
 	int size;
-#ifdef notyet
-	int uc;
-	struct {
-		struct sti_unpmvflags flags;
-		struct sti_unpmvin in;
-		struct sti_unpmvout out;
-	} a;
-#endif
 
 	/*
-	 * Get the first PROM font in memory
+	 * Get the first ROM font in memory
 	 */
 
 rescan:
@@ -685,20 +784,21 @@ rescan:
 
 		if (fontindex == 0) {
 			if (rom->rom_copy != NULL) {
-				sc->sc_romfont = rom->rom_copy + addr;
+				sc->sc_fontdata =
+				    (struct sti_font *)(rom->rom_copy + addr);
 			} else {
 				size = sizeof(struct sti_font) +
 				    (fp->last - fp->first + 1) * fp->bpc;
 				if (rom->rom_devtype == STI_DEVTYPE1)
 					size *= 4;
-				sc->sc_romfont =
+				sc->sc_fontdata =
 				    malloc(size, M_DEVBUF, M_NOWAIT);
-				if (sc->sc_romfont == NULL)
+				if (sc->sc_fontdata == NULL)
 					return (ENOMEM);
 
 				STI_ENABLE_ROM(rom);
 				bus_space_read_raw_region_4(memt, romh, addr,
-				    (u_int8_t *)sc->sc_romfont, size);
+				    (u_int8_t *)sc->sc_fontdata, size);
 				STI_DISABLE_ROM(rom);
 			}
 			break;
@@ -712,49 +812,12 @@ rescan:
 	 * If our font index was bogus, we did not find the expected font.
 	 * In this case, pick the first one and be done with it.
 	 */
-	if (fp->next == 0 && sc->sc_romfont == NULL) {
+	if (fp->next == 0 && sc->sc_fontdata == NULL) {
 		fontindex = 0;
 		goto rescan;
 	}
 
-#ifdef notyet
-	/*
-	 * If there is enough room in the off-screen framebuffer memory,
-	 * display all the characters there in order to display them
-	 * faster with blkmv operations rather than unpmv later on.
-	 */
-	if (size <= inq->fbheight *
-	    (inq->fbwidth - inq->width - inq->owidth)) {
-		bzero(&a, sizeof(a));
-		a.flags.flags = STI_UNPMVF_WAIT;
-		a.in.fg_colour = STI_COLOUR_WHITE;
-		a.in.bg_colour = STI_COLOUR_BLACK;
-		a.in.font_addr = sc->sc_romfont;
-
-		sc->sc_fontmaxcol = inq->fbheight / fp->height;
-		sc->sc_fontbase = inq->width + inq->owidth;
-		for (uc = fp->first; uc <= fp->last; uc++) {
-			a.in.x = ((uc - fp->first) / sc->sc_fontmaxcol) *
-			    fp->width + sc->sc_fontbase;
-			a.in.y = ((uc - fp->first) % sc->sc_fontmaxcol) *
-			    fp->height;
-			a.in.index = uc;
-
-			(*rom->unpmv)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
-			if (a.out.errno) {
-#ifdef STIDEBUG
-				printf("sti_unpmv %d returned %d\n",
-				    uc, a.out.errno);
-#endif
-				return (0);
-			}
-		}
-
-		free(sc->sc_romfont, M_DEVBUF, 0);
-		sc->sc_romfont = NULL;
-	}
-#endif
-
+	sc->sc_romfont = 1;
 	return (0);
 }
 
@@ -1108,7 +1171,7 @@ int
 stifb_cursor(void *v, int on, int row, int col)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 
 	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    col * fp->width, row * fp->height,
@@ -1148,7 +1211,7 @@ stifb_mapchar(void *v, int uni, u_int *index)
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_rom *rom = sc->sc_rom;
 	struct sti_dd *dd = &rom->rom_dd;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 	int c;
 
 	if (dd->dd_grid[0] == STI_DD_FIREGL) {
@@ -1160,21 +1223,24 @@ stifb_mapchar(void *v, int uni, u_int *index)
 			c = -1;
 		else
 			c = uni;
-	} else switch (fp->type) {
-	case STI_FONT_HPROMAN8:
-		if (uni >= 0x80 && uni < 0xa0)
-			c = -1;
-		else if (uni >= 0xa0 && uni < 0x100) {
-			c = (int)sti_unitoroman[uni - 0xa0];
-			if (c == 0)
+	} else if (sc->sc_romfont) {
+		switch (fp->type) {
+		case STI_FONT_HPROMAN8:
+			if (uni >= 0x80 && uni < 0xa0)
 				c = -1;
-		} else
+			else if (uni >= 0xa0 && uni < 0x100) {
+				c = (int)sti_unitoroman[uni - 0xa0];
+				if (c == 0)
+					c = -1;
+			} else
+				c = uni;
+			break;
+		default:
 			c = uni;
-		break;
-	default:
+			break;
+		}
+	} else
 		c = uni;
-		break;
-	}
 
 	if (c == -1 || c < fp->first || c > fp->last) {
 		*index = '?';
@@ -1190,60 +1256,32 @@ stifb_putchar(void *v, int row, int col, u_int uc, uint32_t attr)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
 	struct sti_rom *rom = sc->sc_rom;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 	int bg, fg, ul;
 
 	stifb_unpack_attr(sc, attr, &fg, &bg, &ul);
 
-	if (sc->sc_romfont != NULL) {
-		/*
-		 * Font is in memory, use unpmv
-		 */
-		struct {
-			struct sti_unpmvflags flags;
-			struct sti_unpmvin in;
-			struct sti_unpmvout out;
-		} a;
+	/*
+	 * Font is in memory, use unpmv
+	 */
+	struct {
+		struct sti_unpmvflags flags;
+		struct sti_unpmvin in;
+		struct sti_unpmvout out;
+	} a;
 
-		bzero(&a, sizeof(a));
+	bzero(&a, sizeof(a));
 
-		a.flags.flags = STI_UNPMVF_WAIT;
-		a.in.fg_colour = fg;
-		a.in.bg_colour = bg;
+	a.flags.flags = STI_UNPMVF_WAIT;
+	a.in.fg_colour = fg;
+	a.in.bg_colour = bg;
 
-		a.in.x = col * fp->width;
-		a.in.y = row * fp->height;
-		a.in.font_addr = sc->sc_romfont;
-		a.in.index = uc;
+	a.in.x = col * fp->width;
+	a.in.y = row * fp->height;
+	a.in.font_addr = (const void *)sc->sc_fontdata;
+	a.in.index = uc;
 
-		(*rom->unpmv)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
-	} else {
-		/*
-		 * Font is in frame buffer, use blkmv
-		 */
-		struct {
-			struct sti_blkmvflags flags;
-			struct sti_blkmvin in;
-			struct sti_blkmvout out;
-		} a;
-
-		bzero(&a, sizeof(a));
-
-		a.flags.flags = STI_BLKMVF_WAIT;
-		a.in.fg_colour = fg;
-		a.in.bg_colour = bg;
-
-		a.in.srcx = ((uc - fp->first) / sc->sc_fontmaxcol) *
-		    fp->width + sc->sc_fontbase;
-		a.in.srcy = ((uc - fp->first) % sc->sc_fontmaxcol) *
-		    fp->height;
-		a.in.dstx = col * fp->width;
-		a.in.dsty = row * fp->height;
-		a.in.height = fp->height;
-		a.in.width = fp->width;
-
-		(*rom->blkmv)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
-	}
+	(*rom->unpmv)(&a.flags, &a.in, &a.out, &sc->sc_cfg);
 
 	if (ul) {
 		int x = col * fp->width;
@@ -1259,7 +1297,7 @@ int
 stifb_copycols(void *v, int row, int srccol, int dstcol, int ncols)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 
 	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    srccol * fp->width, row * fp->height,
@@ -1273,7 +1311,7 @@ int
 stifb_erasecols(void *v, int row, int startcol, int ncols, uint32_t attr)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 
 	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    startcol * fp->width, row * fp->height,
@@ -1287,7 +1325,7 @@ int
 stifb_copyrows(void *v, int srcrow, int dstrow, int nrows)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 
 	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    0, srcrow * fp->height, 0, dstrow * fp->height,
@@ -1300,7 +1338,7 @@ int
 stifb_eraserows(void *v, int srcrow, int nrows, uint32_t attr)
 {
 	struct stifb_softc *sc = (struct stifb_softc *)v;
-	struct sti_font *fp = &sc->sc_curfont;
+	struct sti_font *fp = &sc->sc_font;
 
 	stifb_bmove(sc->sc_rom, &sc->sc_cfg,
 	    0, srcrow * fp->height, 0, srcrow * fp->height,
@@ -1532,7 +1570,6 @@ stifb_attach(struct device *parent, struct device *self, void *aux)
 	struct sti_attach_args *saa = (struct sti_attach_args *)aux;
 	struct sti_inqconfout inq;
 	struct sti_einqconfout einq;
-	struct sti_font *fp;
 	int flags = saa->console ?  0 : STI_CLEARSCR;
 	struct wsemuldisplaydev_attach_args waa = {};
 
@@ -1553,18 +1590,28 @@ stifb_attach(struct device *parent, struct device *self, void *aux)
 
 	sc->sc_bpp = inq.bppu;
 
-	fp = &sc->sc_curfont;
-	printf("%s: %dx%d font type %d, %d bpc, charset %d-%d\n",
-	    self->dv_xname, fp->width, fp->height,
-	    fp->type, fp->bpc, fp->first, fp->last);
+	if (sc->sc_romfont) {
+		struct sti_font *fp = &sc->sc_font;
+		printf("%s: %dx%d font type %d, %d bpc, charset %d-%d\n",
+		    self->dv_xname, fp->width, fp->height,
+		    fp->type, fp->bpc, fp->first, fp->last);
+	}
 
 	/* attach as console if required */
 	if (saa->console) {
 		uint32_t defattr;
+		int row;
 
 		stifb_pack_attr(sc, 0, 0, 0, &defattr);
-		wsdisplay_cnattach(&sc->sc_wsd, sc,
-		    0, sc->sc_wsd.nrows - 1, defattr);
+		if (sc->sc_romfont)
+			row = sc->sc_wsd.nrows - 1;
+		else {
+			/* clear screen if switching font */
+			stifb_bmove(sc->sc_rom, &sc->sc_cfg,
+			    0, 0, 0, 0, inq.height, inq.width, bmf_clear);
+			row = 0;
+		}
+		wsdisplay_cnattach(&sc->sc_wsd, sc, 0, row, defattr);
 	}
 
 	waa.console = saa->console;
