@@ -1,4 +1,4 @@
-/*	$OpenBSD: msdosfs_denode.c,v 1.69 2026/06/30 14:04:04 kirill Exp $	*/
+/*	$OpenBSD: msdosfs_denode.c,v 1.70 2027/01/01 20:57:33 gnezdo Exp $	*/
 /*	$NetBSD: msdosfs_denode.c,v 1.23 1997/10/17 11:23:58 ws Exp $	*/
 
 /*-
@@ -452,7 +452,7 @@ detrunc(struct denode *dep, uint32_t length, int flags, struct ucred *cred,
 			bn = cntobn(pmp, eofentry);
 			error = bread(pmp->pm_devvp, bn, pmp->pm_bpcluster, &bp);
 		} else {
-			bn = de_blk(pmp, length);
+			bn = de_cluster(pmp, length);
 			error = bread(DETOV(dep), bn, pmp->pm_bpcluster, &bp);
 		}
 		if (error) {
