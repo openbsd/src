@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.142 2027/01/02 17:36:39 armani Exp $ */
+/* $OpenBSD: xhci.c,v 1.143 2027/01/02 17:38:55 armani Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -1347,6 +1347,13 @@ xhci_pipe_open(struct usbd_pipe *pipe)
 		xhci_cmd_slot_control(sc, &slot, 0);
 		return (USBD_IOERROR);
 	}
+
+	/*
+	 * Configuring the endpoint reset our toggle or sequence number,
+	 * reset the device one too.
+	 */
+	if (xfertype == UE_BULK || xfertype == UE_INTERRUPT)
+		usbd_clear_endpoint_stall(pipe);
 
 	return (USBD_NORMAL_COMPLETION);
 }
