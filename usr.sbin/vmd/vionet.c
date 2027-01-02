@@ -1,4 +1,4 @@
-/*	$OpenBSD: vionet.c,v 1.40 2026/10/24 08:01:27 jan Exp $	*/
+/*	$OpenBSD: vionet.c,v 1.41 2027/01/02 13:09:35 dv Exp $	*/
 
 /*
  * Copyright (c) 2023 Dave Voutila <dv@openbsd.org>
@@ -731,11 +731,14 @@ vionet_tx(struct virtio_dev *dev)
 	struct vring_avail *avail;
 	struct vring_used *used;
 	struct virtio_vq_info *vq_info;
-	struct ether_header *eh;
+	struct {
+		struct tun_hdr th;
+		struct ether_header eh;
+	} txh;
+	CTASSERT(sizeof(txh) == sizeof(txh.th) + sizeof(txh.eh));
 	struct iovec *iov;
 	struct packet pkt;
 	struct virtio_net_hdr *vhp;
-	struct tun_hdr th;
 	uint8_t status = 0;
 
 	status = dev->status & VIRTIO_CONFIG_DEVICE_STATUS_DRIVER_OK;
@@ -849,12 +852,12 @@ vionet_tx(struct virtio_dev *dev)
 				    __func__);
 				goto drop;
 			}
-			eh = (struct ether_header *)iov->iov_base;
-			if (memcmp(eh->ether_shost, vionet->mac,
-			    sizeof(eh->ether_shost)) != 0) {
+			memcpy(&txh.eh, iov->iov_base, sizeof(txh.eh));
+			if (memcmp(txh.eh.ether_shost, vionet->mac,
+			    sizeof(txh.eh.ether_shost)) != 0) {
 				log_warnx("%s: bad source address %s",
 				    __func__, ether_ntoa((struct ether_addr *)
-					eh->ether_shost));
+					txh.eh.ether_shost));
 				goto drop;
 			}
 		}
@@ -872,10 +875,16 @@ vionet_tx(struct virtio_dev *dev)
 		 * if we look at more of vhp we might need to copy
 		 * it so it's aligned properly
 		 */
-		vhdr2thdr(vhp, &th, iov_tx + 1, iov_cnt - 1);
+		vhdr2thdr(vhp, &txh.th, iov_tx + 1, iov_cnt - 1);
 
-		iov_tx[0].iov_base = &th;
-		iov_tx[0].iov_len = sizeof(th);
+		iov_tx[0].iov_base = &txh;
+		iov_tx[0].iov_len = sizeof(txh.th);
+		if (vionet->lockedmac) {
+			iov_tx[0].iov_len += sizeof(txh.eh);
+			iov_tx[1].iov_base = (char *)iov_tx[1].iov_base +
+			    sizeof(txh.eh);
+			iov_tx[1].iov_len -= sizeof(txh.eh);
+		}
 
 		/* Write our packet to the tap(4). */
 		sz = writev(vionet->data_fd, iov_tx, iov_cnt);
