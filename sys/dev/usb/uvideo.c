@@ -1,4 +1,4 @@
-/*	$OpenBSD: uvideo.c,v 1.272 2027/01/01 10:50:55 armani Exp $ */
+/*	$OpenBSD: uvideo.c,v 1.273 2027/01/02 06:45:50 mglocker Exp $ */
 
 /*
  * Copyright (c) 2008 Robert Nagy <robert@openbsd.org>
@@ -730,6 +730,9 @@ uvideo_detach(struct device *self, int flags)
 {
 	struct uvideo_softc *sc = (struct uvideo_softc *)self;
 	int rv = 0;
+
+	/* wake up dqbuf, it sees the dying device */
+	wakeup(sc);
 
 	if (sc->sc_videodev != NULL)
 		rv = config_detach(sc->sc_videodev, flags);
@@ -4175,7 +4178,10 @@ uvideo_dqbuf(void *v, struct v4l2_buffer *dqb)
 	 * thread may take the frame first, so check the queue again.
 	 */
 	while (SIMPLEQ_EMPTY(&sc->sc_mmap_q)) {
-		error = tsleep_nsec(sc, PCATCH, "vid_mmap", SEC_TO_NSEC(10));
+		if (usbd_is_dying(sc->sc_udev))
+			return (EIO);
+		/* no PCATCH: a stopped process would block detach */
+		error = tsleep_nsec(sc, PWAIT, "vid_mmap", SEC_TO_NSEC(10));
 		if (error == EWOULDBLOCK)
 			return (EINVAL);
 		if (error)
