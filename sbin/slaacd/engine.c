@@ -1,4 +1,4 @@
-/*	$OpenBSD: engine.c,v 1.106 2026/10/22 04:31:42 bket Exp $	*/
+/*	$OpenBSD: engine.c,v 1.107 2027/01/02 16:14:55 deraadt Exp $	*/
 
 /*
  * Copyright (c) 2017 Florian Obser <florian@openbsd.org>
@@ -1962,7 +1962,7 @@ update_iface_ra_prefix(struct slaacd_iface *iface, struct radv *ra,
 	}
 
 	LIST_FOREACH(addr_proposal, &iface->addr_proposals, entries) {
-		if (prefix->prefix_len == addr_proposal-> prefix_len &&
+		if (prefix->prefix_len != addr_proposal->prefix_len ||
 		    memcmp(&prefix->prefix, &addr_proposal->prefix,
 		    sizeof(struct in6_addr)) != 0)
 			continue;
