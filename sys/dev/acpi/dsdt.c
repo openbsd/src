@@ -1,4 +1,4 @@
-/* $OpenBSD: dsdt.c,v 1.281 2026/07/31 05:13:46 jsg Exp $ */
+/* $OpenBSD: dsdt.c,v 1.282 2027/01/02 06:04:54 mglocker Exp $ */
 /*
  * Copyright (c) 2005 Jordan Hargrave <jordan@openbsd.org>
  *
@@ -21,6 +21,7 @@
 #include <sys/device.h>
 #include <sys/malloc.h>
 #include <sys/time.h>
+#include <sys/timetc.h>
 
 #include <machine/bus.h>
 
@@ -4537,6 +4538,13 @@ aml_parse(struct aml_scope *scope, int ret_type, const char *stype)
 		break;
 	case AMLOP_TIMER:
 		/* Timer: => i */
+		/*
+		 * During cold boot there are no clock interrupts yet to
+		 * call tc_ticktock().  Do it here, to switch from the dummy
+		 * to the real timecounter.
+		 */
+		if (cold == 1)
+			tc_ticktock();
 		nanouptime(&ts);
 		ival = ts.tv_sec * 10000000 + ts.tv_nsec / 100;
 		break;
