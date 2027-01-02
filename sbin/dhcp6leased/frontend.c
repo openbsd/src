@@ -1,4 +1,4 @@
-/*	$OpenBSD: frontend.c,v 1.24 2026/08/04 12:50:43 claudio Exp $	*/
+/*	$OpenBSD: frontend.c,v 1.25 2027/01/02 16:16:18 deraadt Exp $	*/
 
 /*
  * Copyright (c) 2017, 2021, 2024 Florian Obser <florian@openbsd.org>
@@ -719,9 +719,8 @@ udp_receive(int fd, short events, void *arg)
 		log_warn("%s: read", __func__);
 		return;
 	}
-
 	if (len == 0)
-		fatal("%s len == 0", __func__);
+		return;
 
 	imsg_dhcp.if_index = iface->ifinfo.if_index;
 	imsg_dhcp.len = len;
