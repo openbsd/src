@@ -1,4 +1,4 @@
-/* $OpenBSD: ocsp_vfy.c,v 1.26 2026/04/07 13:02:50 tb Exp $ */
+/* $OpenBSD: ocsp_vfy.c,v 1.27 2027/01/02 07:26:19 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project 2000.
  */
@@ -97,11 +97,12 @@ OCSP_basic_verify(OCSP_BASICRESP *bs, STACK_OF(X509) *certs, X509_STORE *st,
 	if (!(flags & OCSP_NOSIGS)) {
 		EVP_PKEY *skey;
 
-		skey = X509_get0_pubkey(signer);
-		if (skey) {
-			ret = OCSP_BASICRESP_verify(bs, skey, 0);
+		if ((skey = X509_get0_pubkey(signer)) == NULL) {
+			OCSPerror(OCSP_R_NO_PUBLIC_KEY);
+			ret = 0;
+			goto end;
 		}
-		if (!skey || ret <= 0) {
+		if ((ret = OCSP_BASICRESP_verify(bs, skey, 0)) <= 0) {
 			OCSPerror(OCSP_R_SIGNATURE_FAILURE);
 			goto end;
 		}
