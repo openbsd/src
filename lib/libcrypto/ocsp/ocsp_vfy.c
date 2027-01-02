@@ -1,4 +1,4 @@
-/* $OpenBSD: ocsp_vfy.c,v 1.27 2027/01/02 07:26:19 tb Exp $ */
+/* $OpenBSD: ocsp_vfy.c,v 1.28 2027/01/02 07:29:08 tb Exp $ */
 /* Written by Dr Stephen N Henson (steve@openssl.org) for the OpenSSL
  * project 2000.
  */
@@ -113,11 +113,16 @@ OCSP_basic_verify(OCSP_BASICRESP *bs, STACK_OF(X509) *certs, X509_STORE *st,
 		if (flags & OCSP_NOCHAIN) {
 			untrusted = NULL;
 		} else if (bs->certs && certs) {
-			untrusted = sk_X509_dup(bs->certs);
+			if ((untrusted = sk_X509_dup(bs->certs)) == NULL) {
+				OCSPerror(ERR_R_MALLOC_FAILURE);
+				ret = -1;
+				goto end;
+			}
 			for (i = 0; i < sk_X509_num(certs); i++) {
 				if (!sk_X509_push(untrusted,
-					sk_X509_value(certs, i))) {
+				    sk_X509_value(certs, i))) {
 					OCSPerror(ERR_R_MALLOC_FAILURE);
+					ret = -1;
 					goto end;
 				}
 			}
