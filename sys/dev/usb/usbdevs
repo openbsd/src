@@ -1,4 +1,4 @@
-$OpenBSD: usbdevs,v 1.792 2026/12/22 09:42:40 jan Exp $
+$OpenBSD: usbdevs,v 1.793 2027/01/02 16:22:04 deraadt Exp $
 /* $NetBSD: usbdevs,v 1.322 2003/05/10 17:47:14 hamajima Exp $ */
 
 /*
@@ -531,6 +531,7 @@ vendor MOBILITY		0x1342	Mobility
 vendor DICKSMITH	0x1371	Dick Smith Electronics
 vendor NETGEAR3		0x1385	Netgear
 vendor VALIDITY		0x138a	Validity Sensors
+vendor BEHRINGER	0x1397	Behringer
 vendor BALTECH		0x13ad	Baltech
 vendor CISCOLINKSYS	0x13b1	Cisco-Linksys
 vendor SHARK		0x13d2	Shark
@@ -1225,6 +1226,9 @@ product BBELECTR 485USBTB_4W	0xac34	485USBTB-4W RS-422/485
 product BBELECTR TTL5USB9M	0xac49	TTL5USB9M
 product BBELECTR TTL3USB9M	0xac50	TTL3USB9M
 product BBELECTR ZZ_PROG1	0xba02	ZZ Programmer
+
+/* Behringer */
+product BEHRINGER UMC202HD	0x0507	UMC202HD Audio I/F
 
 /* Belkin products */
 /*product BELKIN F5U111		0x????	F5U111 Ethernet */
