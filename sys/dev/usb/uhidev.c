@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhidev.c,v 1.121 2026/12/15 19:14:47 armani Exp $	*/
+/*	$OpenBSD: uhidev.c,v 1.122 2027/01/02 17:44:06 armani Exp $	*/
 /*	$NetBSD: uhidev.c,v 1.14 2003/03/11 16:44:00 augustss Exp $	*/
 
 /*
@@ -500,6 +500,7 @@ uhidev_intr(struct usbd_xfer *xfer, void *addr, usbd_status status)
 	u_char *p;
 	u_int rep;
 	u_int32_t cc;
+	uint64_t now;
 
 	if (usbd_is_dying(sc->sc_udev))
 		return;
@@ -518,14 +519,30 @@ uhidev_intr(struct usbd_xfer *xfer, void *addr, usbd_status status)
 	}
 #endif
 
-	if (status == USBD_CANCELLED || status == USBD_IOERROR)
+	if (status == USBD_CANCELLED)
 		return;
+
+	if (status == USBD_IOERROR) {
+		/* Enumerate again a device that stopped answering. */
+		now = getnsecuptime();
+		if (sc->sc_ierr_first == 0 ||
+		    now - sc->sc_ierr_last > UHIDEV_IERR_TIMEOUT)
+			sc->sc_ierr_first = now;
+		else if (now - sc->sc_ierr_first > UHIDEV_IERR_TIMEOUT) {
+			sc->sc_ierr_first = 0;
+			usb_needs_reattach(sc->sc_udev);
+		}
+		sc->sc_ierr_last = now;
+		return;
+	}
 
 	if (status != USBD_NORMAL_COMPLETION) {
 		DPRINTF(("%s: interrupt status=%d\n", DEVNAME(sc), status));
 		usbd_clear_endpoint_stall_async(sc->sc_ipipe);
 		return;
 	}
+
+	sc->sc_ierr_first = 0;
 
 	if (cc == 0)
 		return;
@@ -598,6 +615,7 @@ uhidev_do_open(struct uhidev *scd, int flags)
 	/* Set up input interrupt pipe. */
 	if (sc->sc_isize != 0) {
 		sc->sc_ibuf = malloc(sc->sc_isize, M_USBDEV, M_WAITOK);
+		sc->sc_ierr_first = 0;
 
 		DPRINTF(("uhidev_open: isize=%d, ep=0x%02x\n", sc->sc_isize,
 		    sc->sc_iep_addr));

@@ -1,4 +1,4 @@
-/*	$OpenBSD: uhidev.h,v 1.43 2026/12/12 14:57:46 armani Exp $	*/
+/*	$OpenBSD: uhidev.h,v 1.44 2027/01/02 17:44:06 armani Exp $	*/
 /*	$NetBSD: uhidev.h,v 1.3 2002/10/08 09:56:17 dan Exp $	*/
 
 /*
@@ -42,6 +42,9 @@ struct uhidev_softc {
 
 	u_char *sc_ibuf;
 	u_int sc_isize;
+	uint64_t sc_ierr_first;		/* consecutive input errors */
+	uint64_t sc_ierr_last;
+#define UHIDEV_IERR_TIMEOUT	SEC_TO_NSEC(1)
 
 	struct usbd_pipe *sc_opipe;	/* output interrupt pipe */
 	struct usbd_xfer *sc_oxfer;	/* write request */
