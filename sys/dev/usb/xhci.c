@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.141 2026/12/22 20:19:43 armani Exp $ */
+/* $OpenBSD: xhci.c,v 1.142 2027/01/02 17:36:39 armani Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -985,12 +985,9 @@ xhci_event_xfer_generic(struct xhci_softc *sc, struct usbd_xfer *xfer,
 		break;
 	case XHCI_CODE_TXERR:
 	case XHCI_CODE_SPLITERR:
-		DPRINTF(("%s: txerr? code %d\n", DEVNAME(sc), code));
-		xfer->status = USBD_IOERROR;
-		break;
 	case XHCI_CODE_STALL:
 	case XHCI_CODE_BABBLE:
-		DPRINTF(("%s: babble code %d\n", DEVNAME(sc), code));
+		DPRINTF(("%s: halted, code %d\n", DEVNAME(sc), code));
 		/* Prevent any timeout to kick in. */
 		timeout_del(&xfer->timeout_handle);
 		usb_rem_task(xfer->device, &xfer->abort_task);
@@ -2395,6 +2392,17 @@ xhci_abort_xfer(struct usbd_xfer *xfer, usbd_status status)
 	/* Prevent any timeout to kick in. */
 	timeout_del(&xfer->timeout_handle);
 	usb_rem_task(xfer->device, &xfer->abort_task);
+
+	/*
+	 * The endpoint is being reset after an error, wait for the
+	 * reset path to complete the xfer.
+	 */
+	if (xp->aborted_xfer == xfer) {
+		xp->halted = status;
+		tsleep_nsec(xp, PZERO, "xhciab", XHCI_CMD_TIMEOUT);
+		if (xp->aborted_xfer != xfer)
+			return;
+	}
 
 	/* Indicate that we are aborting this transfer. */
 	xp->halted = status;
