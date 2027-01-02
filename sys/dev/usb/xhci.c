@@ -1,4 +1,4 @@
-/* $OpenBSD: xhci.c,v 1.143 2027/01/02 17:38:55 armani Exp $ */
+/* $OpenBSD: xhci.c,v 1.144 2027/01/02 17:47:40 armani Exp $ */
 
 /*
  * Copyright (c) 2014-2015 Martin Pieuchot
@@ -1344,7 +1344,10 @@ xhci_pipe_open(struct usbd_pipe *pipe)
 	xp->dci = xhci_ed2dci(ed);
 
 	if (xhci_pipe_init(sc, pipe)) {
-		xhci_cmd_slot_control(sc, &slot, 0);
+		if (xfertype == UE_CONTROL) {
+			xhci_cmd_slot_control(sc, &slot, 0);
+			xhci_softdev_free(sc, slot);
+		}
 		return (USBD_IOERROR);
 	}
 
@@ -1644,7 +1647,7 @@ xhci_pipe_init(struct xhci_softc *sc, struct usbd_pipe *pipe)
 
 	error = xhci_context_setup(sc, pipe);
 	if (error)
-		return (error);
+		goto fail;
 
 	if (xp->dci == 1) {
 		/*
@@ -1664,11 +1667,15 @@ xhci_pipe_init(struct xhci_softc *sc, struct usbd_pipe *pipe)
 	}
 
 	if (error) {
-		xhci_ring_put(sc, &xp->ring);
-		return (EIO);
+		error = EIO;
+		goto fail;
 	}
 
 	return (0);
+fail:
+	sdev->pipes[xp->dci - 1] = NULL;
+	xhci_ring_put(sc, &xp->ring);
+	return (error);
 }
 
 void
