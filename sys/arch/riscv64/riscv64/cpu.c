@@ -1,4 +1,4 @@
-/*	$OpenBSD: cpu.c,v 1.30 2026/12/19 21:50:11 chris Exp $	*/
+/*	$OpenBSD: cpu.c,v 1.31 2027/01/02 13:19:03 kettenis Exp $	*/
 
 /*
  * Copyright (c) 2016 Dale Rahn <drahn@dalerahn.com>
@@ -258,6 +258,15 @@ cpu_identify(struct cpu_info *ci)
 		/* Handle errata. */
 		if (mvendorid == CPU_VENDOR_SIFIVE && marchid == CPU_ARCH_U7)
 			cpu_errata_sifive_cip_1200 = 1;
+		if (mvendorid == CPU_VENDOR_SPACEMIT && 
+		    marchid == CPU_ARCH_X100) {
+			/*
+			 * XXXX SFENCE.VMA with an address sometimes
+			 * leaves the old entry in the TLB.  Flush
+			 * everything, like on the U7.
+			 */
+			cpu_errata_sifive_cip_1200 = 1;
+		}
 		if (mvendorid == CPU_VENDOR_THEAD && marchid == 0 && mimpid == 0) {
 			cpu_dcache_wbinv_range = thead_dcache_wbinv_range;
 			cpu_dcache_inv_range = thead_dcache_inv_range;
