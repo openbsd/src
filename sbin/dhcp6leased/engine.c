@@ -1,4 +1,4 @@
-/*	$OpenBSD: engine.c,v 1.43 2026/10/22 04:31:42 bket Exp $	*/
+/*	$OpenBSD: engine.c,v 1.44 2027/01/02 16:17:16 deraadt Exp $	*/
 
 /*
  * Copyright (c) 2017, 2021, 2024 Florian Obser <florian@openbsd.org>
@@ -983,9 +983,9 @@ parse_dhcp(struct dhcp6leased_iface *iface, struct imsg_dhcp *dhcp)
 		    __func__, dhcp_message_type2str(hdr.msg_type));
 		goto out;
 	default:
-		fatalx("%s: %s unhandled",
+		log_warnx("%s: Ignoring unknown message type %s",
 		    __func__, dhcp_message_type2str(hdr.msg_type));
-		break;
+		goto out;
 	}
  out:
 	return;
