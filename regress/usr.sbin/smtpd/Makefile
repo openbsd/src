@@ -1,4 +1,4 @@
-#	$OpenBSD: Makefile,v 1.1 2026/11/04 15:42:44 op Exp $
+#	$OpenBSD: Makefile,v 1.2 2027/01/02 17:11:43 op Exp $
 
 # The following ports must be installed for the regression tests:
 # p5-Socket6		Perl defines relating to AF_INET6 sockets
@@ -53,6 +53,27 @@ run-${test}: ${test}
 	time SUDO="${SUDO}" KTRACE=${KTRACE} SMTPD=${SMTPD} CURDIR=${.CURDIR} \
 		perl ${PERLINC} ${PERLPATH}smtpd.pl ${PERLPATH}${test}
 .endfor
+
+# The TLS tests use a self-signed RSA and EC server certificate.
+
+CLEANFILES +=		*.crt *.key
+
+server.crt:
+	openssl req -batch -new -x509 -nodes -newkey rsa:2048 \
+	    -subj /L=OpenBSD/O=smtpd-regress/OU=server/CN=localhost/ \
+	    -keyout server.key -out server.crt
+	chmod 600 server.key
+	${SUDO} chown root:bin server.key server.crt
+
+server-ec.crt:
+	openssl ecparam -name secp384r1 -genkey -noout -out server-ec.key
+	openssl req -batch -new -x509 -key server-ec.key \
+	    -subj /L=OpenBSD/O=smtpd-regress/OU=server-ec/CN=localhost/ \
+	    -out server-ec.crt
+	chmod 600 server-ec.key
+	${SUDO} chown root:bin server-ec.key server-ec.crt
+
+${REGRESS_TARGETS:M*tls*}: server.crt server-ec.crt
 
 # make perl syntax check for all args files
 

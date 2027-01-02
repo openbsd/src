@@ -19,6 +19,7 @@ use strict;
 use warnings;
 use IO::Socket;
 use IO::Socket::IP;
+use IO::Socket::SSL;
 use Socket6;
 use Sys::Hostname;
 
@@ -139,6 +140,25 @@ sub smtp_client {
 	$code eq '250'
 	    or die ref($self), " EHLO failed: $lines->[-1]";
 
+	# STARTTLS, then EHLO again over the encrypted channel.
+	if ($self->{starttls}) {
+		grep { /^250[ -]STARTTLS$/i } @$lines
+		    or die ref($self), " STARTTLS not offered";
+		_smtp_send("STARTTLS");
+		($code, $lines) = _smtp_read_response();
+		$code eq '220'
+		    or die ref($self), " STARTTLS failed: $lines->[-1]";
+		IO::Socket::SSL->start_SSL($self->{cs},
+		    SSL_verify_mode => SSL_VERIFY_NONE)
+		    or die ref($self), " start_SSL failed: $SSL_ERROR";
+		print STDERR "ssl version: ", $self->{cs}->get_sslversion(), "\n";
+		print STDERR "ssl cipher: ", $self->{cs}->get_cipher(), "\n";
+		_smtp_send("EHLO $hostname");
+		($code, $lines) = _smtp_read_response();
+		$code eq '250'
+		    or die ref($self), " EHLO after STARTTLS failed: $lines->[-1]";
+	}
+
 	# MAIL FROM; a 4xx/5xx here means the server (or a filter) rejected
 	# the sender.  Log it and return cleanly so loggrep can assert on it.
 	_smtp_send("MAIL FROM:<$from>");
@@ -196,17 +216,26 @@ sub smtp_client {
 ########################################################################
 
 sub lmtp_server {
-	my $self = shift;
+	sink_server(shift, "LMTP", "LHLO");
+}
+
+sub smtp_server {
+	sink_server(shift, "ESMTP", "EHLO");
+}
+
+# Accept one message over LMTP or SMTP, depending on the greeting verb.
+sub sink_server {
+	my ($self, $proto, $hello) = @_;
 	my $hostname = hostname();
 
 	# Greeting
-	_smtp_send("220 $hostname LMTP $hostname ready");
+	_smtp_send("220 $hostname $proto $hostname ready");
 
-	# LHLO
+	# LHLO or EHLO
 	my $cmd = _smtp_readline();
-	defined($cmd) or die ref($self), " unexpected EOF waiting for LHLO";
-	$cmd =~ /^LHLO\s/i
-	    or die ref($self), " expected LHLO, got: $cmd";
+	defined($cmd) or die ref($self), " unexpected EOF waiting for $hello";
+	$cmd =~ /^$hello\s/i
+	    or die ref($self), " expected $hello, got: $cmd";
 	_smtp_send("250-$hostname");
 	_smtp_send("250-8BITMIME");
 	_smtp_send("250-ENHANCEDSTATUSCODES");

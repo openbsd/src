@@ -117,8 +117,10 @@ sub new {
 		print $fh "$l\n";
 	}
 
-	# Listen directive optionally attaching a named filter chain.
+	# Listen directive, with optional extra options (e.g. "smtps pki
+	# localhost") and a named filter chain.
 	print $fh "listen on $listenaddr port $listenport";
+	print $fh " $self->{listen_opts}" if $self->{listen_opts};
 	if ($self->{listen_filter}) {
 		print $fh " filter \"$self->{listen_filter}\"";
 	}
