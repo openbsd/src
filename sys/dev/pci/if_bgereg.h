@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_bgereg.h,v 1.137 2026/09/18 17:15:51 bluhm Exp $	*/
+/*	$OpenBSD: if_bgereg.h,v 1.138 2027/01/02 16:49:35 mglocker Exp $	*/
 
 /*
  * Copyright (c) 2001 Wind River Systems
@@ -2882,6 +2882,7 @@ struct bge_softc {
 #define	BGE_JUMBO_RING		0x01000000
 #define	BGE_JUMBO_STD		0x02000000
 #define	BGE_JUMBO_FRAME		0x04000000
+#define	BGE_NO_FIRMWARE		0x08000000
 
 	u_int32_t		bge_phy_flags;
 #define	BGE_PHY_NO_3LED		0x00000001

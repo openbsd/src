@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_bge.c,v 1.409 2026/09/18 17:15:51 bluhm Exp $	*/
+/*	$OpenBSD: if_bge.c,v 1.410 2027/01/02 16:49:35 mglocker Exp $	*/
 
 /*
  * Copyright (c) 2001 Wind River Systems
@@ -2942,6 +2942,9 @@ bge_attach(struct device *parent, struct device *self, void *aux)
 	bge_sig_pre_reset(sc, BGE_RESET_SHUTDOWN);
 	bge_reset(sc);
 
+	if (sc->bge_flags & BGE_NO_FIRMWARE)
+		printf(", no firmware");
+
 	bge_sig_legacy(sc, BGE_RESET_SHUTDOWN);
 	bge_sig_post_reset(sc, BGE_RESET_SHUTDOWN);
 
@@ -3280,7 +3283,7 @@ bge_reset(struct bge_softc *sc)
 	pcireg_t cachesize, command, devctl;
 	u_int32_t reset, mac_mode, mac_mode_mask, val;
 	void (*write_op)(struct bge_softc *, int, int);
-	int i;
+	int i, timo;
 
 	mac_mode_mask = BGE_MACMODE_HALF_DUPLEX | BGE_MACMODE_PORTMODE;
 	if ((sc->bge_mfw_flags & BGE_MFW_ON_APE) != 0)
@@ -3306,7 +3309,8 @@ bge_reset(struct bge_softc *sc)
 				break;
 			DELAY(20);
 		}
-		if (i == 8000)
+		/* Without firmware there is nothing to lock against. */
+		if (i == 8000 && !(sc->bge_flags & BGE_NO_FIRMWARE))
 			printf("%s: nvram lock timed out\n",
 			    sc->bge_dev.dv_xname);
 	}
@@ -3456,24 +3460,36 @@ bge_reset(struct bge_softc *sc)
 
 		if (i >= BGE_TIMEOUT)
 			printf("%s: reset timed out\n", sc->bge_dev.dv_xname);
-	} else {
+	} else if ((sc->bge_flags & BGE_NO_FIRMWARE) == 0) {
 		/*
 		 * Poll until we see 1's complement of the magic number.
 		 * This indicates that the firmware initialization
 		 * is complete.  We expect this to fail if no SEEPROM
 		 * is fitted.
+		 *
+		 * The BCM57766 in Apple T2 machines has no firmware
+		 * running, but works without.  Our magic number is then
+		 * left untouched.  Don't wait for the firmware again.
 		 */
-		for (i = 0; i < BGE_TIMEOUT * 10; i++) {
+		if (BGE_ASICREV(sc->bge_chipid) == BGE_ASICREV_BCM57766)
+			timo = BGE_TIMEOUT;
+		else
+			timo = BGE_TIMEOUT * 10;
+		for (i = 0; i < timo; i++) {
 			val = bge_readmem_ind(sc, BGE_SOFTWARE_GENCOMM);
 			if (val == ~BGE_MAGIC_NUMBER)
 				break;
 			DELAY(10);
 		}
 
-		if ((i >= BGE_TIMEOUT * 10) &&
-		    (!(sc->bge_flags & BGE_NO_EEPROM)))
-			printf("%s: firmware handshake timed out\n",
-			   sc->bge_dev.dv_xname);
+		if (i >= timo) {
+			if (BGE_ASICREV(sc->bge_chipid) ==
+			    BGE_ASICREV_BCM57766 && val == BGE_MAGIC_NUMBER)
+				sc->bge_flags |= BGE_NO_FIRMWARE;
+			else if (!(sc->bge_flags & BGE_NO_EEPROM))
+				printf("%s: firmware handshake timed out\n",
+				    sc->bge_dev.dv_xname);
+		}
 		/* BCM57765 A0 needs additional time before accessing. */
 		if (sc->bge_chipid == BGE_CHIPID_BCM57765_A0)
 			DELAY(10 * 1000);       /* XXX */
