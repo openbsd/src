@@ -1,4 +1,4 @@
-/*	$OpenBSD: usbhid.h,v 1.21 2016/01/09 04:10:36 jcs Exp $ */
+/*	$OpenBSD: usbhid.h,v 1.22 2027/01/02 17:34:54 armani Exp $ */
 /*	$NetBSD: usbhid.h,v 1.11 2001/12/28 00:20:24 augustss Exp $	*/
 /*	$FreeBSD: src/sys/dev/usb/usbhid.h,v 1.7 1999/11/17 22:33:51 n_hibma Exp $ */
 
@@ -33,8 +33,8 @@
  */
 
 
-#ifndef _USBHID_H_
-#define _USBHID_H_
+#ifndef _DEV_USB_USBHID_H_
+#define _DEV_USB_USBHID_H_
 
 #include <dev/hid/hid.h>
 
@@ -67,4 +67,4 @@ struct usb_hid_descriptor {
 #define UHID_OUTPUT_REPORT	0x02
 #define UHID_FEATURE_REPORT	0x03
 
-#endif /* _USBHID_H_ */
+#endif /* _DEV_USB_USBHID_H_ */
