@@ -1,4 +1,4 @@
-/*	$OpenBSD: if_rge.c,v 1.53 2026/12/16 00:50:15 kevlo Exp $	*/
+/*	$OpenBSD: if_rge.c,v 1.54 2027/01/02 14:40:19 kevlo Exp $	*/
 
 /*
  * Copyright (c) 2019, 2020, 2023-2026
@@ -131,6 +131,7 @@ void		rge_ephy_config_mac_r25(struct rge_softc *);
 void		rge_ephy_config_mac_r25b(struct rge_softc *);
 void		rge_ephy_config_mac_r27(struct rge_softc *);
 void		rge_mac_config_mcu(struct rge_softc *, enum rge_mac_type);
+void		rge_mac_disable_mcu(struct rge_softc *);
 uint64_t	rge_mcu_get_bin_version(const struct rge_pair *, uint16_t);
 void		rge_mcu_set_version(struct rge_softc *, uint64_t);
 int		rge_phy_config(struct rge_softc *);
@@ -1280,6 +1281,9 @@ rge_stop(struct ifnet *ifp)
 	RGE_CLRBIT_4(sc, RGE_RXCFG, RGE_RXCFG_ALLPHYS | RGE_RXCFG_INDIV |
 	    RGE_RXCFG_MULTI | RGE_RXCFG_BROAD | RGE_RXCFG_RUNT |
 	    RGE_RXCFG_ERRPKT);
+
+	if (sc->rge_type == MAC_R25B)
+		rge_mac_disable_mcu(sc);
 
 	rge_hw_reset(sc);
 
@@ -2847,6 +2851,19 @@ rge_mac_config_mcu(struct rge_softc *sc, enum rge_mac_type type)
 	}
 }
 
+void
+rge_mac_disable_mcu(struct rge_softc *sc)
+{
+	uint16_t reg;
+
+	rge_disable_aspm_clkreq(sc);
+	rge_write_mac_ocp(sc, 0xfc48, 0);
+	for (reg = 0xfc28; reg < 0xfc48; reg += 2)
+		rge_write_mac_ocp(sc, reg, 0);
+	DELAY(3000);
+	rge_write_mac_ocp(sc, 0xfc26, 0);
+}
+
 uint64_t
 rge_mcu_get_bin_version(const struct rge_pair *macp, uint16_t entries)
 {
@@ -4266,8 +4283,6 @@ rge_get_macaddr(struct rge_softc *sc, uint8_t *addr)
 void
 rge_hw_init(struct rge_softc *sc)
 {
-	uint16_t reg;
-
 	rge_disable_aspm_clkreq(sc);
 	RGE_CLRBIT_1(sc, 0xf1, 0x80);
 
@@ -4277,13 +4292,7 @@ rge_hw_init(struct rge_softc *sc)
 	/* Disable UPS. */
 	RGE_MAC_CLRBIT(sc, 0xd40a, 0x0010);
 
-	/* Disable MAC MCU. */
-	rge_disable_aspm_clkreq(sc);
-	rge_write_mac_ocp(sc, 0xfc48, 0);
-	for (reg = 0xfc28; reg < 0xfc48; reg += 2)
-		rge_write_mac_ocp(sc, reg, 0);
-	DELAY(3000);
-	rge_write_mac_ocp(sc, 0xfc26, 0);
+	rge_mac_disable_mcu(sc);
 
 	rge_mac_config_mcu(sc, sc->rge_type);
 
